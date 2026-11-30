@@ -39,7 +39,7 @@ var preview_spin: Node3D
 var preview_model: Node3D
 var server_host := ""
 var selected_game_mode := "ffa"
-var selected_map_index := 4
+var selected_map_index := 0
 var room_code_field: LineEdit
 ## Typed room code survives tab switches and language changes (the fields are rebuilt).
 var room_code_text := ""
@@ -80,10 +80,7 @@ const MODE_COLORS := {
 	"demolition": Color("#FF4D5E")
 }
 ## One accent color per map, in the same order as ArenaLayout.MAP_NAMES.
-const MAP_COLORS := [
-	Color("#D9A441"), Color("#B65CFF"), Color("#5B8CFF"), Color("#FF6FA8"),
-	Color("#25D7C2"), Color("#58C46A"), Color("#E0653D")
-]
+const MAP_COLORS := [Color("#D9A441")]
 
 func configure(client: Node, restored: Dictionary = {}, configured_server_host: String = "") -> void:
 	backend = client

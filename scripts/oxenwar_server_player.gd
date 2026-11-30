@@ -47,7 +47,7 @@ var match_outcome := "abandoned"
 var emote_id := ""
 var is_swimming := false
 ## The dedicated server builds map 4 (see main.gd), so its swim zone is that map's.
-var swim_map_index := 4
+var swim_map_index := 0
 var xp := 0
 var match_xp := 0
 var collection_counts: Dictionary = {}

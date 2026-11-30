@@ -7,7 +7,7 @@ class OfflineGame extends "res://scripts/main.gd":
 	func _request_player_identity() -> void:
 		local_player_name = "Local capture"
 		player_profile = {"avatar_color_id": "color_cyan", "outfit_id": "outfit_ghost_ops", "accessory_id": "accessory_headphones"}
-		selected_map_index = 4
+		selected_map_index = 0
 		pending_launch_action = "practice"
 
 	func _start_multiplayer_client() -> void:
@@ -114,7 +114,7 @@ func _run() -> void:
 	review.far = 180.0
 	review.current = true
 	var performance: Array[Dictionary] = []
-	for map in range(7):
+	for map in range(1):
 		game.set("active_map_index", map)
 		game.call("_rebuild_arena")
 		await create_timer(0.15).timeout

@@ -8,9 +8,8 @@ extends RefCounted
 ## everything else by the map's own ground.
 
 const SURFACES := ["stone", "metal", "wood", "ice", "dirt", "grass"]
-## Map index -> ground. Matches ArenaLayout's map list: 0 Lost Mall, 1 Neon City, 2 Space Islands,
-## 3 Candy World, 4 Sunken Oasis, 5 Jungle Arena, 6 Redstone Canyon.
-const MAP_GROUND := {0: "stone", 1: "metal", 2: "metal", 3: "ice", 4: "dirt", 5: "grass", 6: "dirt"}
+## Map index -> ground. Matches ArenaLayout's map list: 0 Citadel District.
+const MAP_GROUND := {0: "stone"}
 const WOOD_WORDS := ["bridge", "treehouse", "rope", "plank", "dock", "boardwalk"]
 const META_KEY := "surface_type"
 

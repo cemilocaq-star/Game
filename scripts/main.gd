@@ -41,10 +41,7 @@ const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
 ## Must match the server's grenade cooldown in oxenwar_network.gd (_server_throw_grenade).
 const GRENADE_COOLDOWN_MS := 5000
 const MAP_SKY_PALETTES := [
-	[Color("#263346"), Color("#5B7081")], [Color("#10143B"), Color("#512E6A")],
-	[Color("#07112F"), Color("#273D71")], [Color("#251A4B"), Color("#AD5983")],
-	[Color("#35668C"), Color("#BA8063")], [Color("#203F53"), Color("#607F65")],
-	[Color("#4D5874"), Color("#AD6951")]
+	[Color("#2F5F8F"), Color("#E3B887")]
 ]
 var _arena_sky: ProceduralSkyMaterial
 var local_player_name := "Player"
@@ -160,10 +157,9 @@ var arena_colors: Array[Color] = []
 var map_extras: Array[Node3D] = []
 var arena_bodies: Array[Node] = []
 var _touch_aim_button: Button
-var arena_detail_root: Node3D
-var active_map_index := 4
+var active_map_index := 0
 var selected_game_mode := "ffa"
-var selected_map_index := 4
+var selected_map_index := 0
 var _client_grenade_visuals: Dictionary = {}
 var _last_objective_result := ""
 var _objective_core_visual: Node3D
@@ -307,7 +303,7 @@ func _request_player_identity() -> void:
 	pending_launch_action = str(identity.get("launch_action", "quick_match"))
 	pending_launch_room_code = str(identity.get("room_code", ""))
 	selected_game_mode = str(identity.get("game_mode", "ffa"))
-	selected_map_index = ARENA_LAYOUT.sanitize_map(int(identity.get("map_index", 4)))
+	selected_map_index = ARENA_LAYOUT.sanitize_map(int(identity.get("map_index", 0)))
 	launch_server_host = str(identity.get("server_host", "")).strip_edges()
 	launch_as_guest = bool(identity.get("guest", false))
 	menu.queue_free()
@@ -1209,107 +1205,16 @@ func _build_arena() -> void:
 		var sky_palette: Array = MAP_SKY_PALETTES[ARENA_LAYOUT.sanitize_map(active_map_index)]
 		_arena_sky.sky_top_color = sky_palette[0]
 		_arena_sky.sky_horizon_color = sky_palette[1]
-	var desert_palette := active_map_index in [4, 6]
-	var jungle_palette := active_map_index == 5
 	var role_colors := {
-		"floor": Color("#CDB17D") if desert_palette else (Color("#385846") if jungle_palette else Color(0.07, 0.12, 0.19)),
-		"wall": Color("#806349") if desert_palette else (Color("#263F36") if jungle_palette else Color(0.045, 0.07, 0.12)),
-		"stage": Color("#A77B50") if desert_palette else (Color("#6C8060") if jungle_palette else Color(0.19, 0.26, 0.36)),
-		"platform": Color("#B88C5B") if desert_palette else (Color("#718E65") if jungle_palette else Color(0.22, 0.29, 0.39))
+		"floor": Color("#8E8573"),
+		"wall": Color("#6B6963"),
+		"stage": Color("#A59B88"),
+		"platform": Color("#9A8F7C")
 	}
 	# The base boxes come from ArenaLayout, which the dedicated server also uses for every room.
 	for box in ARENA_LAYOUT.base_boxes(active_map_index):
 		_make_box(str(box.name), box.size, box.position, role_colors[str(box.role)])
 	_apply_map_variant()
-	if active_map_index == ARENA_LAYOUT.JUNGLE_MAP:
-		# Jungle Arena builds its own floor, river and platforms in MapWorldBuilder.
-		return
-	if not OS.get_cmdline_user_args().has("--server"):
-		_build_arena_detail_pass()
-
-func _build_arena_detail_pass() -> void:
-	# Lightweight, collision-free art pass; dedicated servers skip all decorative nodes.
-	var root := Node3D.new()
-	root.name = "ArenaArtDetailPass"
-	add_child(root)
-	arena_detail_root = root
-	var trim := Color("#21DCCB")
-	var pale := Color("#8BEAFF")
-	var dark := Color("#18283A")
-	_add_detail_box(root, "NorthFloorTrim", Vector3(34.8, 0.035, 0.10), Vector3(0, 0.025, -14.02), trim, 0.65)
-	_add_detail_box(root, "SouthFloorTrim", Vector3(34.8, 0.035, 0.10), Vector3(0, 0.025, 14.02), trim, 0.65)
-	_add_detail_box(root, "EastFloorTrim", Vector3(0.10, 0.035, 27.8), Vector3(17.02, 0.025, 0), pale, 0.55)
-	_add_detail_box(root, "WestFloorTrim", Vector3(0.10, 0.035, 27.8), Vector3(-17.02, 0.025, 0), pale, 0.55)
-	for x_index in range(-5, 6):
-		var x := float(x_index) * 3.0
-		_add_detail_box(root, "FloorGridX_%d" % x_index, Vector3(0.018, 0.012, 27.0), Vector3(x, 0.012, 0), dark, 0.0)
-	for z_index in range(-4, 5):
-		var z := float(z_index) * 3.0
-		_add_detail_box(root, "FloorGridZ_%d" % z_index, Vector3(33.0, 0.012, 0.018), Vector3(0, 0.012, z), dark, 0.0)
-	for corner in [Vector2(-16.2, -13.0), Vector2(16.2, -13.0), Vector2(-16.2, 13.0), Vector2(16.2, 13.0)]:
-		_add_detail_box(root, "CornerBeaconHousing", Vector3(0.42, 3.0, 0.42), Vector3(corner.x, 1.5, corner.y), dark, 0.0)
-		_add_detail_box(root, "CornerBeaconCap", Vector3(0.54, 0.12, 0.54), Vector3(corner.x, 2.95, corner.y), pale, 1.1)
-		var beacon := OmniLight3D.new()
-		beacon.name = "CornerBeaconLight"
-		beacon.position = Vector3(corner.x, 2.65, corner.y)
-		beacon.light_color = trim
-		beacon.light_energy = 0.48 if graphics.resolved_quality in ["HIGH", "ULTRA"] else 0.22
-		beacon.omni_range = 5.5
-		beacon.shadow_enabled = graphics.resolved_quality == "ULTRA"
-		root.add_child(beacon)
-	_add_detail_box(root, "WestGardenPathInlay", Vector3(2.2, 0.018, 0.08), Vector3(-11.0, 0.205, -13.0), Color("#D7B77B"), 0.3)
-	_add_detail_box(root, "EastGardenPathInlay", Vector3(2.2, 0.018, 0.08), Vector3(11.0, 0.205, 13.0), Color("#8FC7B7"), 0.3)
-	_add_detail_box(root, "Mid_Inlay", Vector3(0.08, 0.018, 2.2), Vector3(0, 0.205, -4.0), pale, 0.25)
-	_add_detail_box(root, "Hill_North_Beam", Vector3(10.0, 0.045, 0.12), Vector3(0, 0.24, -5.0), Color("#F5C65D"), 1.2)
-	_add_detail_box(root, "Hill_South_Beam", Vector3(10.0, 0.045, 0.12), Vector3(0, 0.24, 5.0), Color("#F5C65D"), 1.2)
-	_add_detail_box(root, "Hill_East_Beam", Vector3(0.12, 0.045, 10.0), Vector3(5.0, 0.24, 0), Color("#F5C65D"), 1.2)
-	_add_detail_box(root, "Hill_West_Beam", Vector3(0.12, 0.045, 10.0), Vector3(-5.0, 0.24, 0), Color("#F5C65D"), 1.2)
-
-func _add_detail_box(parent: Node3D, node_name: String, size: Vector3, position: Vector3, color: Color, emission_strength: float) -> MeshInstance3D:
-	var mesh_node := MeshInstance3D.new()
-	mesh_node.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh_node.mesh = mesh
-	mesh_node.position = position
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.42
-	material.metallic = 0.28
-	if emission_strength > 0.0:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = emission_strength
-	mesh_node.material_override = material
-	parent.add_child(mesh_node)
-	return mesh_node
-
-func _build_swimming_pool() -> void:
-	var water := MeshInstance3D.new()
-	water.name = "BeachPoolWater"
-	var water_mesh := BoxMesh.new()
-	water_mesh.size = Vector3(8.0, 0.12, 8.0)
-	water.mesh = water_mesh
-	water.position = Vector3(-12.0, 0.12, -9.0)
-	var water_material := StandardMaterial3D.new()
-	water_material.albedo_color = Color(0.05, 0.48, 0.78, 0.78)
-	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_material.roughness = 0.18
-	water_material.metallic = 0.12
-	water_material.emission_enabled = true
-	water_material.emission = Color(0.02, 0.16, 0.25)
-	water_material.emission_energy_multiplier = 0.25
-	water.material_override = water_material
-	add_child(water)
-	var pool_label := Label3D.new()
-	pool_label.name = "SwimZoneLabel"
-	pool_label.text = "BEACH / SWIM ZONE"
-	pool_label.position = Vector3(-12.0, 0.45, -13.1)
-	pool_label.font_size = 30
-	pool_label.outline_size = 6
-	pool_label.pixel_size = 0.008
-	pool_label.modulate = Color("#BCEFFF")
-	add_child(pool_label)
 
 func _make_box(node_name: String, size: Vector3, position: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
@@ -1837,9 +1742,6 @@ func _rebuild_arena() -> void:
 		if is_instance_valid(extra):
 			extra.queue_free()
 	map_extras.clear()
-	if is_instance_valid(arena_detail_root):
-		arena_detail_root.queue_free()
-		arena_detail_root = null
 	_build_arena()
 
 func _map_name() -> String:

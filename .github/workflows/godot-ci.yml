@@ -214,9 +214,6 @@ jobs:
       - name: Test movement and grenade physics
         run: timeout 60s godot --headless --path . --script tests/test_movement_physics.gd
 
-      - name: Test Jungle Arena map
-        run: timeout 90s godot --headless --path . --script tests/test_jungle_arena.gd
-
       - name: Test authoritative event policy and presentation
         run: timeout 45s godot --headless --path . --script tests/test_meme_events.gd
 
@@ -225,9 +222,6 @@ jobs:
 
       - name: Test phase 2 presentation
         run: timeout 45s godot --headless --path . --script tests/test_phase2_presentation.gd
-
-      - name: Test imported canyon landmarks
-        run: timeout 45s godot --headless --path . --script tests/test_canyon_landmarks.gd
 
       - name: Test layered weapon audio, occlusion and recorded sounds
         run: timeout 120s godot --headless --path . --script tests/test_weapon_audio.gd

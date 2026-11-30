@@ -26,11 +26,11 @@ func _run() -> void:
 	network.name = "OxenWarNet"
 	root.add_child(network)
 	var rooms: Dictionary = network.get("_rooms")
-	rooms["JUNGLE"] = network.call("_new_room", "JUNGLE", "u1", true, "ffa", 5)
+	rooms["ARENA"] = network.call("_new_room", "ARENA", "u1", true, "ffa", 0)
 	# In a bare SceneTree the remote sender id is 0, so the shooter is peer 0 here. Only the shooter
 	# is in the room, so no per-client effect RPCs are sent.
 	var shooter = network.call("_create_server_player", 0, {}, {})
-	network.call("_assign_user_to_room", "u1", 0, "JUNGLE")
+	network.call("_assign_user_to_room", "u1", 0, "ARENA")
 	# Authentication normally records which user a peer is; do the same here.
 	var peer_users: Dictionary = network.get("_peer_users")
 	peer_users[0] = "u1"

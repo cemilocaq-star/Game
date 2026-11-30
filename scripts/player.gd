@@ -151,7 +151,7 @@ var _motion_rig: Node3D
 var _motion_clock := 0.0
 var is_swimming := false
 ## Which map's swim zone applies (see MapWorldBuilder.in_swim_zone); set by main.
-var swim_map_index := 4
+var swim_map_index := 0
 
 func _ready() -> void:
 	preload("res://scripts/input_bindings.gd").ensure()

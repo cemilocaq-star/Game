@@ -383,7 +383,7 @@ func _server_objective_interact() -> void:
 	else:
 		if team != "red":
 			return
-		var site_map := int(room.get("map_index", 4))
+		var site_map := int(room.get("map_index", 0))
 		var site_a: Vector3 = ARENA_LAYOUT.objective_site(site_map, "A") + Vector3(0.0, 1.5, 0.0)
 		var site_b: Vector3 = ARENA_LAYOUT.objective_site(site_map, "B") + Vector3(0.0, 1.5, 0.0)
 		var dist_a: float = actor.global_position.distance_to(site_a)
@@ -449,7 +449,7 @@ func _server_step_objective(room_code: String, room: Dictionary, delta: float) -
 		var planted_position: Vector3 = room.get("bomb_position", Vector3.ZERO)
 		valid = bool(room.get("bomb_planted", false)) and str(actor.team_id) == "blue" and actor.global_position.distance_to(planted_position) <= 3.0
 	else:
-		var site: Vector3 = ARENA_LAYOUT.objective_site(int(room.get("map_index", 4)), "A" if action == "plant_a" else "B") + Vector3(0.0, 1.5, 0.0)
+		var site: Vector3 = ARENA_LAYOUT.objective_site(int(room.get("map_index", 0)), "A" if action == "plant_a" else "B") + Vector3(0.0, 1.5, 0.0)
 		valid = not bool(room.get("bomb_planted", false)) and str(actor.team_id) == "red" and actor.global_position.distance_to(site) <= 3.0
 	if not valid:
 		room.objective_interactor = 0
@@ -466,7 +466,7 @@ func _server_step_objective(room_code: String, room: Dictionary, delta: float) -
 		else:
 			room.bomb_planted = true
 			room.bomb_site = "A" if action == "plant_a" else "B"
-			room.bomb_position = ARENA_LAYOUT.objective_site(int(room.get("map_index", 4)), str(room.bomb_site)) + Vector3(0.0, 1.5, 0.0)
+			room.bomb_position = ARENA_LAYOUT.objective_site(int(room.get("map_index", 0)), str(room.bomb_site)) + Vector3(0.0, 1.5, 0.0)
 			room.bomb_fuse = 35.0
 			room.objective_result = "ENERGY CORE PLANTED • SITE " + str(room.bomb_site)
 		room.objective_interactor = 0
@@ -1316,7 +1316,7 @@ func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index:
 	var target := ""
 	for code in _rooms.keys():
 		var room: Dictionary = _rooms[code]
-		if bool(room.is_public) and str(room.get("mode", "ffa")) == _sanitize_mode(mode) and int(room.get("map_index", 4)) == ARENA_LAYOUT.sanitize_map(map_index) and not bool(room.round_finished) and room.members.size() < int(room.max_players):
+		if bool(room.is_public) and str(room.get("mode", "ffa")) == _sanitize_mode(mode) and int(room.get("map_index", 0)) == ARENA_LAYOUT.sanitize_map(map_index) and not bool(room.round_finished) and room.members.size() < int(room.max_players):
 			target = str(code)
 			break
 	if target.is_empty():
@@ -1399,7 +1399,7 @@ func _ensure_room_world(code: String) -> SubViewport:
 	viewport.audio_listener_enable_3d = false
 	add_child(viewport)
 	PhysicsServer3D.space_set_active(viewport.find_world_3d().space, true)
-	ARENA_LAYOUT.build_collision(viewport, int(_rooms[code].get("map_index", 4)))
+	ARENA_LAYOUT.build_collision(viewport, int(_rooms[code].get("map_index", 0)))
 	_room_worlds[code] = viewport
 	return viewport
 
@@ -1414,7 +1414,7 @@ func _move_player_to_room_world(peer_id: int, code: String) -> void:
 		return
 	var player = _server_players[peer_id]
 	if _rooms.has(code):
-		player.swim_map_index = int(_rooms[code].get("map_index", 4))
+		player.swim_map_index = int(_rooms[code].get("map_index", 0))
 	var world := _ensure_room_world(code)
 	if world != null and player.get_parent() != world:
 		player.reparent(world, false)
@@ -1455,7 +1455,7 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		_pos_history.erase(peer_id)
 		_shot_trackers.erase(peer_id)
 		_last_blaster_ms.erase(peer_id)
-		var assigned_map := int(room.get("map_index", 4))
+		var assigned_map := int(room.get("map_index", 0))
 		_server_players[peer_id].respawn_at(ARENA_LAYOUT.spawn_position(assigned_map, str(_server_players[peer_id].team_id), room.members.size() - 1))
 		_server_players[peer_id].emote_id = ""
 		_server_players[peer_id].score = 0
@@ -1558,7 +1558,7 @@ func _sync_directory(signature: String) -> void:
 		rooms.append({
 			"code": str(code),
 			"mode": _sanitize_mode(str(room.get("mode", "ffa"))),
-			"map_index": ARENA_LAYOUT.sanitize_map(int(room.get("map_index", 4)))
+			"map_index": ARENA_LAYOUT.sanitize_map(int(room.get("map_index", 0)))
 		})
 	var headers := PackedStringArray([
 		"apikey: " + SUPABASE_KEY,
@@ -1649,7 +1649,7 @@ func _server_process_rooms(delta: float) -> void:
 			if respawn_player.is_dead and str(room.get("mode", "")) != "demolition":
 				respawn_player.respawn_left = maxf(0.0, respawn_player.respawn_left - delta)
 				if respawn_player.respawn_left <= 0.0:
-					respawn_player.respawn_at(ARENA_LAYOUT.spawn_position(int(room.get("map_index", 4)), str(respawn_player.team_id), respawn_peer))
+					respawn_player.respawn_at(ARENA_LAYOUT.spawn_position(int(room.get("map_index", 0)), str(respawn_player.team_id), respawn_peer))
 		if str(room.get("mode", "ffa")) == "king_of_the_hill":
 			var red_inside := 0
 			var blue_inside := 0
@@ -1943,7 +1943,7 @@ func _broadcast_room_state(code: String) -> void:
 			"online": peer_id > 0,
 			"team_id": str(_server_players[peer_id].team_id) if peer_id > 0 and _server_players.has(peer_id) else ""
 		})
-	var state := {"code": code, "is_public": bool(room.is_public), "mode": str(room.get("mode", "ffa")), "map_index": int(room.get("map_index", 4)), "members": roster, "max_players": int(room.max_players)}
+	var state := {"code": code, "is_public": bool(room.is_public), "mode": str(room.get("mode", "ffa")), "map_index": int(room.get("map_index", 0)), "members": roster, "max_players": int(room.max_players)}
 	for user_id in room.members.keys():
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:

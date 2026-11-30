@@ -137,8 +137,16 @@ static func _mat(color: Color) -> StandardMaterial3D:
 	var key := color.to_html()
 	var material := _mats.get(key) as StandardMaterial3D
 	if material == null:
-		material = MapWorldBuilder._material(color)
+		material = _new_material(color)
 		_mats[key] = material
+	return material
+
+
+static func _new_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.76
+	material.metallic = 0.04
 	return material
 
 
@@ -303,7 +311,7 @@ static func _lamp(nm: String, x: float, z: float) -> void:
 		return
 	_b(nm + "P", Vector3(0.14, 3.6, 0.14), Vector3(x, 1.8, z), C_IRON, false)
 	if _glow == null:
-		_glow = MapWorldBuilder._material(C_GLOW)
+		_glow = _new_material(C_GLOW)
 		_glow.emission_enabled = true
 		_glow.emission = C_GLOW
 		_glow.emission_energy_multiplier = 1.4
@@ -557,3 +565,170 @@ static func _avenue_center() -> void:
 	for k in range(2):
 		var bz := -1.0 if k == 0 else 1.0
 		_lamp("BrLamp%d" % k, bz * 3.4, -35.0)
+
+
+# ---------------------------------------------------------------- team base (blue frame, -X)
+
+static func _base() -> void:
+	var team := _team_stone()
+	var acc := _accent()
+	_b("SpawnPad", Vector3(9.0, 0.05, 13.0), Vector3(-46.0, 0.025, 0.0), acc, false)
+	# Compound walls (3.4 m, not jumpable) with a door each to the north and south lanes.
+	_wall("CmpN", true, -17.0, -60.0, -34.5, 0.8, 0.0, 3.4, C_STONE, [Vector3(-44.0, 3.0, 2.8)])
+	_wall("CmpS", true, 17.0, -60.0, -34.5, 0.8, 0.0, 3.4, C_STONE, [Vector3(-44.0, 3.0, 2.8)])
+	# Gatehouse wall: 3 m thick, walkable top at y 5, main gate plus two posterns.
+	var gate_doors: Array = [Vector3(-9.5, 2.4, 2.6), Vector3(0.0, 6.0, 3.4), Vector3(9.5, 2.4, 2.6)]
+	_wall("Gate", false, -36.0, -17.4, 17.4, 3.0, 0.0, 5.0, team, gate_doors)
+	_b("GateParE", Vector3(0.4, 1.0, 34.0), Vector3(-34.9, 5.5, 0.0), C_STONE_D)
+	_b("GateParW", Vector3(0.4, 0.5, 34.0), Vector3(-37.3, 5.25, 0.0), C_STONE_D, false)
+	_steps("GateStN", Vector3(-44.7, 0.0, -13.0), Vector3(1.0, 0.0, 0.0), 12, 0.4167, 0.6, 2.0, C_STONE_D)
+	_steps("GateStS", Vector3(-44.7, 0.0, 13.0), Vector3(1.0, 0.0, 0.0), 12, 0.4167, 0.6, 2.0, C_STONE_D)
+	_hoard("GateScreen", -32.0, 0.0, false, 3.2, C_WOOD_D)
+	_banner("GateBanN", -34.4, 3.8, -6.0, acc, true)
+	_banner("GateBanS", -34.4, 3.8, 6.0, acc, true)
+	# West wall-walk (y 5) joins the keep roof.
+	_b("WallWalk", Vector3(2.5, 5.0, 34.8), Vector3(-58.75, 2.5, 0.0), C_STONE_D)
+	_b("WalkRail", Vector3(0.3, 0.9, 34.8), Vector3(-57.65, 5.45, 0.0), C_STONE_D, false)
+	# Keep: two rooms joined by a door, two doors to the courtyard, roof at y 5.
+	var keep_doors: Array = [Vector3(-4.0, 1.9, 2.5), Vector3(4.0, 1.9, 2.5)]
+	_room("Keep", -56.5, -50.5, -9.0, 9.0, 4.6, 0.6, team, [], [], [], keep_doors)
+	_wall("KeepMid", true, 0.0, -56.2, -50.8, 0.4, 0.0, 4.6, C_STONE_D, [Vector3(-53.5, 1.8, 2.4)])
+	_b("KeepRoof", Vector3(7.5, 0.4, 19.0), Vector3(-53.75, 4.8, 0.0), team)
+	_b("KeepParE", Vector3(0.4, 1.0, 19.0), Vector3(-50.2, 5.5, 0.0), C_STONE_D)
+	_b("KeepParN", Vector3(7.5, 0.7, 0.3), Vector3(-53.75, 5.35, -9.4), C_STONE_D, false)
+	_b("KeepParS", Vector3(7.5, 0.7, 0.3), Vector3(-53.75, 5.35, 9.4), C_STONE_D, false)
+	_steps("KeepStN", Vector3(-54.0, 0.0, -16.3), Vector3(0.0, 0.0, 1.0), 12, 0.4167, 0.6, 2.4, C_STONE_D)
+	_steps("KeepStS", Vector3(-54.0, 0.0, 16.3), Vector3(0.0, 0.0, -1.0), 12, 0.4167, 0.6, 2.4, C_STONE_D)
+	_banner("KeepBan", -50.35, 3.0, 0.0, acc, true)
+	_cyl("FlagPole", 0.1, 5.0, Vector3(-54.0, 7.5, 0.0), C_IRON, false)
+	_b("Flag", Vector3(0.05, 1.4, 2.2), Vector3(-54.0, 9.2, -1.2), acc, false)
+	_crate("KeepCr0", -55.0, -5.0)
+	_crate("KeepCr1", -52.0, 5.5)
+	_b("KeepTable", Vector3(1.8, 0.8, 1.0), Vector3(-53.5, 0.4, -6.5), C_WOOD)
+	_b("KeepCot", Vector3(2.0, 0.5, 0.9), Vector3(-54.5, 0.25, 7.5), C_WOOD_D)
+	# Courtyard cover (spawn grid x -49..-43, z -6..6 stays clear).
+	_hoard("CyHoardN", -40.5, -7.5, false, 3.4, C_WOOD_D)
+	_hoard("CyHoardS", -40.5, 7.5, false, 3.4, C_WOOD_D)
+	_crate("CyCr0", -48.6, -9.6)
+	_crate("CyCr1", -47.3, -10.2, Vector3(0.9, 0.9, 0.9))
+	_barrel("CyBr0", -49.2, 10.0)
+	_barrel("CyBr1", -48.1, 10.6)
+	_cart("CyCart", -42.0, 10.8, true)
+	_lamp("CyLamp0", -44.0, -8.0)
+	_lamp("CyLamp1", -44.0, 8.0)
+	_tree("CyTree0", -39.0, -15.0)
+	_tree("CyTree1", -39.0, 15.0)
+
+
+# ---------------------------------------------------------------- north lane (canal street)
+
+static func _north_lane() -> void:
+	_bridge("BridgeW", -30.0)
+	# Narrow ramps against the north canal lining lead from the sewer bed up to the bank.
+	_ramp("SewA", Vector3(-46.0, -2.0, -41.0), Vector3(-40.0, 0.0, -41.0), 2.0, 1.0, C_STONE_D)
+	_ramp("SewB", Vector3(-20.0, -2.0, -41.0), Vector3(-26.0, 0.0, -41.0), 2.0, 1.0, C_STONE_D)
+	_ramp("SewC", Vector3(-12.0, -2.0, -41.0), Vector3(-6.0, 0.0, -41.0), 2.0, 1.0, C_STONE_D)
+	# Houses on the south bank face the canal; their balconies are reached by west ramps.
+	_house("NHouseA", -52.0, -35.5, 6.0, 8.0, -1.0, HOUSE_COLORS[0], C_TERRA, false)
+	_house("NHouseB", -40.0, -35.5, 6.0, 8.0, -1.0, HOUSE_COLORS[2], C_SLATE, true)
+	# Storage shed in the town-hall yard.
+	_room("Shed", -24.0, -17.0, -33.0, -28.0, 2.8, 0.5, C_BRICK, [], [Vector3(-20.5, 1.8, 2.4)])
+	_b("ShedRoof", Vector3(7.5, 0.3, 5.5), Vector3(-20.5, 2.95, -30.5), C_SLATE)
+	# North bank: quay cover.
+	_hoard("NBankH0", -36.0, -44.8, true, 3.2, C_WOOD_D)
+	_crate("NBankCr0", -23.0, -44.6)
+	_crate("NBankCr1", -22.0, -45.8, Vector3(0.9, 0.9, 0.9))
+	_barrel("NBankBr0", -25.0, -45.0)
+	_cart("NBankCart", -14.0, -44.5, true)
+	_lamp("QuayL0", -26.0, -33.5)
+	_lamp("QuayL1", -18.0, -35.5)
+	_lamp("QuayL2", -10.0, -35.5)
+	_lamp("NBankL0", -20.0, -43.0)
+	_lamp("NBankL1", -36.0, -43.0)
+
+
+# ---------------------------------------------------------------- mid blocks (underpass, arcade, bell access)
+
+static func _mid_blocks() -> void:
+	# Landing + ramp that feed the bell-tower stairs (they start at y 3.2).
+	_b("BellLand", Vector3(3.0, 3.2, 2.0), Vector3(-32.5, 1.6, 12.5), C_STONE)
+	_ramp("BellRp", Vector3(-32.5, 0.0, 19.4), Vector3(-32.5, 3.2, 13.5), 2.0, 0.5, C_STONE_D)
+	# Underpass block: a 3.2 m tunnel runs north-south through it, the roof (y 4.2) is a sniper perch.
+	_b("UbWest", Vector3(3.9, 4.2, 9.0), Vector3(-18.05, 2.1, 21.5), C_BRICK)
+	_b("UbEast", Vector3(3.9, 4.2, 9.0), Vector3(-10.95, 2.1, 21.5), C_BRICK)
+	_b("UbLintel", Vector3(3.2, 1.4, 9.0), Vector3(-14.5, 3.5, 21.5), C_BRICK)
+	_steps("UbSt", Vector3(-26.0, 0.0, 21.5), Vector3(1.0, 0.0, 0.0), 10, 0.42, 0.6, 2.2, C_STONE_D)
+	_b("UbParS", Vector3(11.0, 0.9, 0.4), Vector3(-14.5, 4.65, 25.8), C_STONE_D)
+	_b("UbParE", Vector3(0.4, 0.9, 9.0), Vector3(-9.2, 4.65, 21.5), C_STONE_D)
+	_b("UbParN", Vector3(11.0, 0.6, 0.3), Vector3(-14.5, 4.5, 17.2), C_STONE_D, false)
+	_banner("UbBan", -14.5, 2.6, 17.0, _accent(), false)
+	_lamp("UbLamp0", -17.5, 16.5)
+	_lamp("UbLamp1", -11.5, 16.5)
+	# Arcade north of the avenue: pillars, roof and a back wall with two doors.
+	for i in range(4):
+		var px := -31.0 + 4.0 * float(i)
+		_b("ArcP%dA" % i, Vector3(0.8, 2.8, 0.8), Vector3(px, 1.4, -12.0), C_STONE_D)
+		_b("ArcP%dB" % i, Vector3(0.8, 2.8, 0.8), Vector3(px, 1.4, -8.0), C_STONE_D)
+	_b("ArcRoof", Vector3(13.6, 0.3, 5.4), Vector3(-25.0, 2.95, -10.0), C_SLATE)
+	_wall("ArcBack", true, -13.2, -31.8, -18.2, 0.4, 0.0, 2.8, C_STONE, [Vector3(-28.0, 1.8, 2.2), Vector3(-22.0, 1.8, 2.2)])
+	_crate("ArcCr0", -29.0, -10.0)
+	_barrel("ArcBr0", -20.0, -11.0)
+	# Avenue sight-breakers and cover.
+	_hoard("AveH0", -27.0, 2.5, false, 4.0, C_WOOD_D)
+	_hoard("AveH1", -21.0, -3.0, false, 4.0, C_WOOD_D)
+	_crate("AveCr0", -29.5, -4.4)
+	_crate("AveCr1", -28.3, -4.4, Vector3(0.9, 0.9, 0.9))
+	_cart("AveCart", -23.5, 4.5, true)
+	_barrel("AveBr0", -19.0, 4.8)
+	_barrel("AveBr1", -18.0, 4.4)
+
+
+# ---------------------------------------------------------------- south district (alley, balconies)
+
+static func _south_district() -> void:
+	_house("SHouseA", -53.0, 24.5, 6.0, 8.0, 1.0, HOUSE_COLORS[1], C_TERRA, false)
+	_house("SHouseB", -40.0, 24.5, 6.0, 8.0, 1.0, HOUSE_COLORS[3], C_SLATE, true)
+	_house("SHouseC", -52.0, 39.5, 6.0, 7.0, -1.0, HOUSE_COLORS[4], C_TERRA, true)
+	_house("SHouseD", -38.0, 39.5, 6.0, 7.0, -1.0, HOUSE_COLORS[5], C_SLATE, false)
+	# Alley (z 34..38): sight-breakers, cover and lamps.
+	_hoard("AlleyH0", -45.0, 36.0, false, 2.2, C_WOOD_D)
+	_hoard("AlleyH1", -33.0, 36.0, false, 2.2, C_WOOD_D)
+	_crate("AlleyCr0", -56.0, 35.4)
+	_crate("AlleyCr1", -54.8, 35.0, Vector3(0.9, 0.9, 0.9))
+	_barrel("AlleyBr0", -50.5, 35.0)
+	_barrel("AlleyBr1", -41.0, 37.0)
+	_cart("AlleyCart", -55.0, 36.8, true)
+	_lamp("AlleyL0", -39.0, 36.0)
+	_lamp("AlleyL1", -49.0, 36.0)
+	_lamp("AlleyL2", -29.0, 36.0)
+	# South yard west of the inn.
+	_crate("SYardW0", -28.0, 26.0)
+	_crate("SYardW1", -26.8, 26.6, Vector3(0.9, 0.9, 0.9))
+	_barrel("SYardWB", -29.0, 31.0)
+	_cart("SYardWC", -30.0, 40.0, false)
+	_hoard("SYardWH", -22.0, 29.0, true, 3.2, C_WOOD_D)
+
+
+# ---------------------------------------------------------------- scenery props
+
+static func _props() -> void:
+	_lamp("AveLamp0", -30.0, 5.2)
+	_lamp("AveLamp1", -22.0, 5.2)
+	_lamp("AveLamp2", -16.5, -5.2)
+	_lamp("AveLamp3", -30.0, -5.2)
+	_tree("PTree0", -27.0, 31.0)
+	_tree("PTree1", -24.0, 41.0)
+	_tree("PTree2", -19.0, 33.0)
+	_tree("PTree3", -29.0, 46.0)
+	_tree("PTreeN0", -28.0, -24.0)
+	_tree("PTreeN1", -22.0, -22.0)
+	_crate("PCrN0", -12.0, -31.0)
+	_barrel("PBrN0", -13.0, -31.5)
+	_hoard("PHoardN", -14.0, -27.0, true, 3.0, C_WOOD_D)
+	_b("PRubA", Vector3(1.4, 0.6, 1.1), Vector3(-33.0, 0.3, -21.0), C_STONE_D)
+	_b("PRubB", Vector3(1.0, 0.45, 1.3), Vector3(-31.8, 0.22, -20.4), C_STONE_D)
+	_b("PRubC", Vector3(1.2, 0.5, 1.0), Vector3(-8.0, 0.25, 19.5), C_STONE_D)
+	_b("PFenceA", Vector3(5.0, 0.9, 0.12), Vector3(-26.0, 0.45, 20.0), C_WOOD_D)
+	_b("PFenceB", Vector3(5.0, 0.9, 0.12), Vector3(-26.0, 0.45, -18.0), C_WOOD_D)
+	for i in range(3):
+		_banner("PWallBan%d" % i, -59.4, 7.0, -30.0 + 20.0 * float(i), _accent(), true)

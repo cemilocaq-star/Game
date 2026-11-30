@@ -11,8 +11,8 @@ extends RefCounted
 ##  - comfort: tight squeezes, jump-only steps on the main route, drop-in traps.
 
 const CELL := 0.5
-const HALF_X := 17.0
-const HALF_Z := 14.0
+const HALF_X := 60.0
+const HALF_Z := 48.0
 const TOP_Y := 10.0
 const BOTTOM_Y := -4.0
 const STEP_WALK := 0.55

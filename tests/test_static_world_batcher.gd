@@ -11,7 +11,7 @@ func run() -> void:
 		print("NOT VERIFIED in this run: GPU transform readback (dummy renderer); run this test with a display for that assertion")
 	var host := Node3D.new()
 	root.add_child(host)
-	for map in range(7):
+	for map in range(1):
 		var world := WORLD.build(host,map)
 		var solids := world.find_children("*","CollisionShape3D",true,false)
 		var before: Array[Transform3D] = []

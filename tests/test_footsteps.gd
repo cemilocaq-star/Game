@@ -76,8 +76,8 @@ func _run() -> void:
 	_check(str(deep.get_meta("surface_type")) == "wood", "a nested bridge is wood")
 	_check(FOOTSTEPS.tag_tree(tree_root, 4) == 0, "tagging twice changes nothing")
 
-	# Generated maps: every solid body ends up with a surface, and the Jungle has wooden parts.
-	for map_index in range(7):
+	# Generated map: every solid body ends up with a surface.
+	for map_index in range(ARENA_LAYOUT.MAP_COUNT):
 		var holder := Node3D.new()
 		root.add_child(holder)
 		var world: Node3D = MAP_WORLD.build(holder, map_index, false)
@@ -92,8 +92,6 @@ func _run() -> void:
 				wooden += 1
 		_check(count > 10, "map %d: bodies were tagged (%d)" % [map_index, count])
 		_check(untagged == 0, "map %d: every solid has a surface (%d without)" % [map_index, untagged])
-		if map_index == 5:
-			_check(wooden > 0, "the Jungle Arena has wooden walkways (%d)" % wooden)
 		holder.queue_free()
 
 	# Detection with real physics. The tagging floors above sit at the origin too, so remove them first.

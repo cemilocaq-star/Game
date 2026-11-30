@@ -1,13 +1,15 @@
 extends RefCounted
 ## Shared arena description. The client (main.gd) draws it, and the dedicated server builds the
 ## same collision for every room, so both sides always agree on the walls, floors and spawn points.
+## OxenWar currently ships one large map, CITADEL DISTRICT; `map_index` stays in the API so rooms,
+## menus and the network protocol keep working when more maps are added.
 
 const MAP_WORLD_SCRIPT := preload("res://scripts/map_world_builder.gd")
+const CITADEL := preload("res://scripts/maps/map_citadel.gd")
 
-const MAP_NAMES := ["LOST MALL", "NEON CITY", "SPACE ISLANDS", "CANDY WORLD", "SUNKEN OASIS", "JUNGLE ARENA", "REDSTONE CANYON"]
-const MAP_COUNT := 7
-const DEFAULT_MAP := 4
-const JUNGLE_MAP := 5
+const MAP_NAMES := ["CITADEL DISTRICT"]
+const MAP_COUNT := 1
+const DEFAULT_MAP := 0
 
 
 static func sanitize_map(map_index: int) -> int:
@@ -26,54 +28,14 @@ static func objective_site(map_index: int, site_id: String) -> Vector3:
 
 
 ## Where a player appears. `slot` spreads players that spawn together a little.
-static func spawn_position(map_index: int, team_id: String, slot: int = 0) -> Vector3:
-	if map_index == JUNGLE_MAP:
-		# Opposite river banks, blue on the south-west
-		# bank in front of its flag, red on the north-east bank in front of its flag. (Both teams
-		# used to share the 2.4 m causeway.) Free-for-all alternates between the two banks.
-		var on_blue_bank := team_id == "blue" or (team_id != "red" and slot % 2 == 0)
-		var index := slot if team_id == "red" or team_id == "blue" else int(slot / 2)
-		if on_blue_bank:
-			return Vector3(-8.4 + float(index % 4) * 1.2, 1.5, 9.5 + float(int(index / 4) % 2) * 1.4)
-		# The waterfall basin rules out a plain mirror image, so the red bank has its own block.
-		return Vector3(8.8 - float(index % 4) * 0.95, 1.5, -7.9 - float(int(index / 4) % 2) * 1.0)
-	var offset := Vector3(float(slot % 4) * 1.6 - 2.4, 0.0, float(int(slot / 4) % 4) * 1.6)
-	var team_x := -10.0 if team_id == "red" else (10.0 if team_id == "blue" else 0.0)
-	return Vector3(team_x, 1.5, 6.0) + offset
+static func spawn_position(_map_index: int, team_id: String, slot: int = 0) -> Vector3:
+	return CITADEL.spawn_position(team_id, slot)
 
 
 ## The solid base of the arena: {name, size, position, role}. Role is "floor", "wall", "stage" or
 ## "platform" so the client can pick a color for it.
-static func base_boxes(map_index: int) -> Array[Dictionary]:
-	var boxes: Array[Dictionary] = []
-	var jungle := map_index == JUNGLE_MAP
-	if not jungle:
-		boxes.append({"name": "ArenaFloor", "size": Vector3(36, 0.8, 30), "position": Vector3(0, -0.4, 0), "role": "floor"})
-	# Jungle Arena has 3 m high platforms next to the walls, so its walls are tall enough that
-	# nobody can jump over them from a treehouse or pyramid.
-	var wall_height := 9.0 if jungle else 3.6
-	boxes.append({"name": "NorthWall", "size": Vector3(36, wall_height, 0.9), "position": Vector3(0, wall_height * 0.5, -14.55), "role": "wall"})
-	boxes.append({"name": "SouthWall", "size": Vector3(36, wall_height, 0.9), "position": Vector3(0, wall_height * 0.5, 14.55), "role": "wall"})
-	boxes.append({"name": "EastWall", "size": Vector3(0.9, wall_height, 28.2), "position": Vector3(17.55, wall_height * 0.5, 0), "role": "wall"})
-	boxes.append({"name": "WestWall", "size": Vector3(0.9, wall_height, 28.2), "position": Vector3(-17.55, wall_height * 0.5, 0), "role": "wall"})
-	if jungle:
-		# Jungle Arena builds its own floor, river and platforms in MapWorldBuilder.
-		return boxes
-	# A pillar in the south lane, between the stage and the south platform: it breaks the straight
-	# line of sight between the two spawns and splits the lane into two 1.5 m passages.
-	boxes.append({"name": "SouthLanePillar", "size": Vector3(1.6, 3.0, 1.6), "position": Vector3(0, 1.5, 5.3), "role": "wall"})
-	boxes.append({"name": "CentralStage", "size": Vector3(9, 1.2, 6.2), "position": Vector3(0, 0.6, 0), "role": "stage"})
-	boxes.append({"name": "WestUpperPlatform", "size": Vector3(6.5, 1.2, 5.2), "position": Vector3(-11.2, 1.9, -5.6), "role": "platform"})
-	boxes.append({"name": "EastUpperPlatform", "size": Vector3(6.5, 1.2, 5.2), "position": Vector3(11.2, 1.9, -5.6), "role": "platform"})
-	boxes.append({"name": "SouthPlatform", "size": Vector3(8.2, 1.2, 4.0), "position": Vector3(0, 1.5, 9.5), "role": "platform"})
-	boxes.append({"name": "NorthBridge", "size": Vector3(12, 0.8, 2.2), "position": Vector3(0, 1.8, -10), "role": "platform"})
-	boxes.append({"name": "WestHop", "size": Vector3(2.2, 1.3, 2.2), "position": Vector3(-5.2, 0.65, -3.8), "role": "platform"})
-	boxes.append({"name": "EastHop", "size": Vector3(2.2, 1.3, 2.2), "position": Vector3(5.2, 0.65, -3.8), "role": "platform"})
-	boxes.append({"name": "SouthHop", "size": Vector3(2.2, 1.3, 2.2), "position": Vector3(-5.2, 0.65, 3.8), "role": "platform"})
-	boxes.append({"name": "NorthHop", "size": Vector3(2.2, 1.3, 2.2), "position": Vector3(5.2, 0.65, 3.8), "role": "platform"})
-	boxes.append({"name": "WestRampBlock", "size": Vector3(7, 0.7, 3.0), "position": Vector3(-8.3, 0.55, 0.8), "role": "platform"})
-	boxes.append({"name": "EastRampBlock", "size": Vector3(7, 0.7, 3.0), "position": Vector3(8.3, 0.55, 0.8), "role": "platform"})
-	return boxes
+static func base_boxes(_map_index: int) -> Array[Dictionary]:
+	return CITADEL.base_boxes()
 
 
 ## Builds the collision of a whole map (base boxes plus the map layout) under `parent`. The server

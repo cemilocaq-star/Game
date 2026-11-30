@@ -23,7 +23,7 @@ OxenWar is a free-to-play Godot 4.4.1 parkour arena project. Its visual directio
 - Weapon mastery is awarded by the game server from accepted combat events. Match XP is synced through the authenticated server-sync function into `player_weapon_mastery`; the Career Stats page reads persistent Aether Blaster and Grenade totals and shows Recruit/Bronze/Silver/Gold progression (100/300/600 XP). The migration `20261109193000_oxenwar_weapon_mastery.sql` and updated `oxenwar-server-sync` Edge Function must be deployed before hosted persistence works. Weapon skin unlock/equip is not yet implemented.
 - Free-for-all and Team Deathmatch room modes. Team assignment is server-owned, with team spawns, team HUD colours and friendly-fire protection.
 - Server-simulated grenades with a 2.5-second fuse, 5-metre blast radius, distance-scaled damage, cooldown validation and replicated projectile/explosion visuals.
-- Seven themed procedural arena variants, including Sunken Oasis, Jungle Arena and Redstone Canyon. The new maps add sandstone courtyards, market stalls, palm trees, river bridges, temple ruins, a waterfall, canyon arches and lookout structures.
+- One large map, **Citadel District** (120 x 96 m): a walled industrial-medieval town with a central plaza, fountain and clock tower, two fortified team bases (blue west, red east) with gatehouse, keep and wall-walks, a sunken canal that doubles as a sewer route, a south alley district with balcony houses, an underpass block, an arcade and a bell-tower sniper perch. Gameplay is mirror-symmetric between the teams. The seven earlier small maps were removed.
 - Match results are persisted through a Supabase Edge Function using one-time HMAC game tickets and a server-only session/secret.
 - Free starter cosmetics plus two original hero-inspired outfits: Iron Vanguard (red/gold armored hero) and Web Sentinel (red/blue masked agility hero); outfit selection uses the existing character customization tab and is replicated to remote players.
 - Azerbaijani, English, Turkish and Russian menu localization.
@@ -107,7 +107,7 @@ GitHub Actions validates the structure, imports/parses the project with Godot he
 
 ## Visual quality pass
 
-The client arena uses a lightweight procedural environment builder with themed props and traversal pieces. Sunken Oasis adds sandstone halls, market awnings, palms, a fountain and rock gardens; Jungle Arena adds a swimmable river trench with a waterfall, a stepped pyramid and a ruined temple that mirror each other around the two energy sites, treehouses with rope bridges, log and stone crossings, flag bases, crates and jungle foliage; Redstone Canyon adds rock formations, an aqueduct walkway, caravan tents and a lookout. These are original low-poly procedural blockouts with collision on major structures, not finished AAA or imported production map assets.
+The client arena uses a lightweight procedural environment builder (`scripts/maps/map_citadel.gd`, shared by client and server collision). It is an original low-poly procedural map with collision on every structure, not an imported production map asset. It has not been run in Godot in this change, so treat its layout and balance as NOT VERIFIED until `tests/test_room_worlds.gd` and `tests/test_map_flow.gd` pass in CI.
 
 ## Character model detail pass
 The local player, remote players and 3D customization preview now share the same original cartoon-troll detail model: rounded oversized heads, expressive eyes and brows, ears, cheeks, smiles, hair and outfit accents. Pilot/goggle, neon and other costume variations reuse the selected cosmetic outfit. The meshes are procedural low-poly visuals, not imported character assets; the existing movement capsule, server physics and network snapshots remain unchanged.
@@ -134,7 +134,7 @@ Local and remote characters share the articulated procedural limb rig. It animat
 
 ## Beach / swimwear
 
-The previous beach/swim outfit visual remains in the codebase for compatibility, but the current themed arenas do not enable a dedicated swim trigger or swimming physics. Oasis water and jungle river surfaces are environmental scenery in this pass.
+The previous beach/swim outfit visual remains in the codebase for compatibility; Citadel District has no swimming zone (the canal bed is shallow and walkable).
 
 ## Emotes
 Players can trigger four distinct emotes: Griddy (**B** / mobile **GRIDDY**), Goofy (**N** / **GOOFY**), Robot (**M** / **ROBOT**) and Wave (**J** / **WAVE**). Each has a different procedural limb/body pattern; selecting the active emote again stops it and sends the stopped state to the server. The server replicates all four states to other players. Griddy retains its short original synthesized beat; no third-party dance audio or character animation assets are bundled.
