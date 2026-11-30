@@ -11,8 +11,11 @@ extends RefCounted
 ##  - comfort: tight squeezes, jump-only steps on the main route, drop-in traps.
 
 const CELL := 0.5
-const HALF_X := 60.0
-const HALF_Z := 48.0
+const HALF_X := 17.0
+const HALF_Z := 14.0
+## Half extents of the analysed area; the defaults suit the small test arenas, large maps raise them.
+var half_x := HALF_X
+var half_z := HALF_Z
 const TOP_Y := 10.0
 const BOTTOM_Y := -4.0
 const STEP_WALK := 0.55
@@ -48,12 +51,12 @@ func build(direct_space: PhysicsDirectSpaceState3D) -> void:
 	cells.clear()
 	adjacency.clear()
 	reverse_adjacency.clear()
-	var cells_x := int(round(HALF_X * 2.0 / CELL))
-	var cells_z := int(round(HALF_Z * 2.0 / CELL))
+	var cells_x := int(round(half_x * 2.0 / CELL))
+	var cells_z := int(round(half_z * 2.0 / CELL))
 	for ix in range(cells_x):
 		for iz in range(cells_z):
-			var x := -HALF_X + (float(ix) + 0.5) * CELL
-			var z := -HALF_Z + (float(iz) + 0.5) * CELL
+			var x := -half_x + (float(ix) + 0.5) * CELL
+			var z := -half_z + (float(iz) + 0.5) * CELL
 			var ids: Array[int] = []
 			for y in _surfaces(x, z):
 				var spot := Vector3(x, y, z)
@@ -139,7 +142,7 @@ func _add_gap_jumps() -> void:
 			var distance := 1.0
 			while distance <= 6.2 and not landed:
 				var sample := Vector2(origin.x, origin.z) + direction * distance
-				var key := Vector2i(int(floor((sample.x + HALF_X) / CELL)), int(floor((sample.y + HALF_Z) / CELL)))
+				var key := Vector2i(int(floor((sample.x + half_x) / CELL)), int(floor((sample.y + half_z) / CELL)))
 				if cells.has(key):
 					for b: int in cells[key]:
 						var rise := positions[b].y - origin.y
@@ -224,8 +227,8 @@ func node_count() -> int:
 
 ## Nearest standable node to a world point (prefers the matching floor level).
 func nearest_node(point: Vector3) -> int:
-	var ix := int(floor((point.x + HALF_X) / CELL))
-	var iz := int(floor((point.z + HALF_Z) / CELL))
+	var ix := int(floor((point.x + half_x) / CELL))
+	var iz := int(floor((point.z + half_z) / CELL))
 	var best := -1
 	var best_score := INF
 	for radius in range(0, 6):
@@ -427,8 +430,8 @@ func distinct_routes(from: int, to: int, corridor: float = 3.5, end_margin: floa
 func _block_around(centre: int, radius: float, blocked: Dictionary, from: int, to: int, end_margin: float) -> void:
 	var centre_position := positions[centre]
 	var cell_radius := int(ceil(radius / CELL))
-	var ix := int(floor((centre_position.x + HALF_X) / CELL))
-	var iz := int(floor((centre_position.z + HALF_Z) / CELL))
+	var ix := int(floor((centre_position.x + half_x) / CELL))
+	var iz := int(floor((centre_position.z + half_z) / CELL))
 	for dx in range(-cell_radius, cell_radius + 1):
 		for dz in range(-cell_radius, cell_radius + 1):
 			var key := Vector2i(ix + dx, iz + dz)
@@ -499,8 +502,8 @@ func costs_to(target: int) -> PackedFloat32Array:
 ## level. Small values mean a corridor or doorway, large values open ground.
 func passage_half_width(point: Vector3, radius: float = 1.2) -> float:
 	var widest := 0.0
-	var ix := int(floor((point.x + HALF_X) / CELL))
-	var iz := int(floor((point.z + HALF_Z) / CELL))
+	var ix := int(floor((point.x + half_x) / CELL))
+	var iz := int(floor((point.z + half_z) / CELL))
 	var reach := int(ceil(radius / CELL))
 	for dx in range(-reach, reach + 1):
 		for dz in range(-reach, reach + 1):

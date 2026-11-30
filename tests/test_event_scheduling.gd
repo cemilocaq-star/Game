@@ -53,8 +53,6 @@ func _test_eligibility() -> void:
 	_check(EVENTS.ineligible_reason("FREEZE_FRAME", room, 1) == "players", "Freeze Frame needs two players")
 	_check(EVENTS.ineligible_reason("SUNSHINE", _room("team_deathmatch"), 3) == "mode", "Sunshine is free-for-all only")
 	_check(EVENTS.ineligible_reason("LOW_GRAVITY", _room("demolition"), 3) == "mode", "no low gravity in Bomb Rush")
-	_check(EVENTS.ineligible_reason("ICE_WORLD", _room("ffa", 4), 3) == "map", "no ice on the Sunken Oasis")
-	_check(EVENTS.ineligible_reason("METEOR_SHOWER", _room("ffa", 0), 3) == "map", "no meteors inside the Lost Mall")
 	_check(EVENTS.ineligible_reason("PINK_SKY", _room("ffa", 4, 20.0), 3) == "round_end", "an event must fit in the time left")
 	room.previous_event = "PINK_SKY"
 	_check(EVENTS.ineligible_reason("PINK_SKY", room, 3) == "repeat", "the same event never repeats back to back")

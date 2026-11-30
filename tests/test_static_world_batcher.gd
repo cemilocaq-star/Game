@@ -37,5 +37,5 @@ func run() -> void:
 		world.free()
 	host.free()
 	for failure in failures: push_error(failure)
-	if failures.is_empty():print("PASS: static batching preserves transforms, collisions, and idempotence on seven maps")
+	if failures.is_empty():print("PASS: static batching preserves transforms, collisions, and idempotence on the Citadel District")
 	quit(0 if failures.is_empty() else 1)

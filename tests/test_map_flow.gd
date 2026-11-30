@@ -61,6 +61,8 @@ func _analyse_map(map_index: int) -> void:
 	await physics_frame
 	var started := Time.get_ticks_msec()
 	var analysis = ANALYSIS.new()
+	analysis.half_x = LAYOUT.CITADEL.SIZE.x * 0.5
+	analysis.half_z = LAYOUT.CITADEL.SIZE.y * 0.5
 	analysis.build(root.get_world_3d().direct_space_state)
 	var name := "%d %s" % [map_index, LAYOUT.map_name(map_index)]
 	report.append("== MAP %s: %d nodes, %d jump steps, %d gap jumps, built in %d ms" % [name, analysis.node_count(), analysis.step_jump_edges, analysis.gap_jump_edges, Time.get_ticks_msec() - started])

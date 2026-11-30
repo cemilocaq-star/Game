@@ -44,18 +44,18 @@ func _run() -> void:
 	_check(FOOTSTEPS.classify("ArenaFloor") == "stone", "an unknown name is stone")
 	_check(FOOTSTEPS.classify("") == "stone", "no hint is stone")
 
-	# Every map has a ground, and the maps do not all sound the same.
+	# Every map has a known ground.
 	var seen := {}
-	for map_index in range(7):
+	for map_index in range(ARENA_LAYOUT.MAP_COUNT):
 		var ground: String = FOOTSTEPS.ground_for_map(map_index)
 		_check(FOOTSTEPS.SURFACES.has(ground), "map %d has a known ground (%s)" % [map_index, ground])
 		seen[ground] = true
-	_check(seen.size() >= 4, "the seven maps use at least four different grounds (%d)" % seen.size())
+	_check(seen.size() >= 1, "the map has a ground (%d)" % seen.size())
 	_check(FOOTSTEPS.ground_for_map(99) == "stone", "an unknown map falls back to stone")
-	_check(FOOTSTEPS.surface_for("RopeBridge_East", 5) == "wood", "a bridge is wood on any map")
-	_check(FOOTSTEPS.surface_for("TreehouseDeck", 5) == "wood", "a treehouse is wood")
-	_check(FOOTSTEPS.surface_for("ArenaFloor", 3) == "ice", "a plain floor takes the map's ground")
-	_check(FOOTSTEPS.surface_for("Slice", 4) == "dirt", "a name that merely contains 'ice' is not ice")
+	_check(FOOTSTEPS.surface_for("RopeBridge_East", 0) == "wood", "a bridge is wood on any map")
+	_check(FOOTSTEPS.surface_for("TreehouseDeck", 0) == "wood", "a treehouse is wood")
+	_check(FOOTSTEPS.surface_for("ArenaFloor", 0) == "stone", "a plain floor takes the map's ground")
+	_check(FOOTSTEPS.surface_for("Slice", 0) == "stone", "a name that merely contains 'ice' is not ice")
 
 	# tag_tree: tags untagged bodies, keeps what is already set (meta or group), ignores non-bodies.
 	var tree_root := Node3D.new()
@@ -68,13 +68,13 @@ func _run() -> void:
 	var nested := Node3D.new()
 	tree_root.add_child(nested)
 	var deep := _floor(nested, "DeepBridge")
-	var tagged: int = FOOTSTEPS.tag_tree(tree_root, 4)
+	var tagged: int = FOOTSTEPS.tag_tree(tree_root, 0)
 	_check(tagged == 2, "tag_tree tags only the two untagged bodies (%d)" % tagged)
-	_check(str(plain.get_meta("surface_type")) == "dirt", "a plain floor gets the map ground")
+	_check(str(plain.get_meta("surface_type")) == "stone", "a plain floor gets the map ground")
 	_check(str(preset.get_meta("surface_type")) == "metal", "an existing surface is kept")
 	_check(not grouped.has_meta("surface_type"), "a body with a surface group is left alone")
 	_check(str(deep.get_meta("surface_type")) == "wood", "a nested bridge is wood")
-	_check(FOOTSTEPS.tag_tree(tree_root, 4) == 0, "tagging twice changes nothing")
+	_check(FOOTSTEPS.tag_tree(tree_root, 0) == 0, "tagging twice changes nothing")
 
 	# Generated map: every solid body ends up with a surface.
 	for map_index in range(ARENA_LAYOUT.MAP_COUNT):

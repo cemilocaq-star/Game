@@ -58,5 +58,5 @@ func _run() -> void:
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
-		print("PASS: all seven map landmarks, imported costume parts, shared arsenal models and K.O. transitions")
+		print("PASS: the map landmark, imported costume parts, shared arsenal models and K.O. transitions")
 	quit(0 if failures.is_empty() else 1)

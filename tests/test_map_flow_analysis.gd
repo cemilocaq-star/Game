@@ -109,7 +109,7 @@ func _test_extras() -> void:
 	_check(analysis.positions[high_top].y > 1.9 and not members.has(high_top), "a 2.0 m block cannot be reached from the floor")
 	var under_ceiling: int = analysis.nearest_node(Vector3(-10, 0.0, -5))
 	var floor_under := false
-	for node in analysis.cells.get(Vector2i(int(floor((-10.0 + analysis.HALF_X) / analysis.CELL)), int(floor((-5.0 + analysis.HALF_Z) / analysis.CELL))), []):
+	for node in analysis.cells.get(Vector2i(int(floor((-10.0 + analysis.half_x) / analysis.CELL)), int(floor((-5.0 + analysis.half_z) / analysis.CELL))), []):
 		if absf(analysis.positions[node].y) < 0.05:
 			floor_under = true
 	_check(not floor_under, "no standing room under a 1.35 m ceiling (nearest node %d)" % under_ceiling)

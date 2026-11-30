@@ -386,7 +386,7 @@ static func _house(nm: String, x0: float, z0: float, w: float, d: float, face: f
 	else:
 		_b(nm + "G", Vector3(w, 3.2, d), Vector3(cx, 1.6, cz), wall_color)
 	var bz := zf + face * 0.8
-	_b(nm + "Bal", Vector3(w + 0.4, 0.4, 1.6), Vector3(cx, 3.0, bz), C_WOOD)
+	_b(nm + "PlankBal", Vector3(w + 0.4, 0.4, 1.6), Vector3(cx, 3.0, bz), C_WOOD)
 	_b(nm + "Rail", Vector3(w + 0.4, 0.9, 0.16), Vector3(cx, 3.65, zf + face * 1.52), C_WOOD_D)
 	var ud := d * 0.62
 	var uz := zb + face * ud * 0.5
@@ -436,7 +436,7 @@ static func _canal_center() -> void:
 	_b("CanalWater", Vector3(SIZE.x - 1.0, 0.1, 4.6), Vector3(0.0, -1.65, -39.5), C_WATER, false)
 	_b("LiningS", Vector3(SIZE.x - 1.0, 1.9, 0.1), Vector3(0.0, -1.0, -37.05), C_STONE_D, false)
 	_b("LiningN", Vector3(SIZE.x - 1.0, 1.9, 0.1), Vector3(0.0, -1.0, -41.95), C_STONE_D, false)
-	_b("Weir", Vector3(1.4, 1.0, 5.0), Vector3(0.0, -1.5, -39.5), C_STONE)
+	_b("Weir", Vector3(1.4, 0.6, 5.0), Vector3(0.0, -1.7, -39.5), C_STONE, false)
 	for sx: float in [1.0, -1.0]:
 		_side(sx, "CB" if sx > 0.0 else "CR")
 		_b("Grate", Vector3(0.2, 2.2, 4.6), Vector3(-59.5, -0.9, -39.5), C_IRON, false)
@@ -561,7 +561,7 @@ static func _avenue_center() -> void:
 	_b("CrossInlayN", Vector3(12.0, 0.04, 24.0), Vector3(0.0, 0.02, -26.0), C_PAVE, false)
 	_cyl("SiteMarkA", 3.4, 0.05, Vector3(0.0, 0.03, -29.0), C_SAND, false)
 	_cyl("SiteMarkB", 3.4, 0.05, Vector3(0.0, 0.03, 28.0), C_SAND, false)
-	_bridge("BridgeC", 0.0)
+	_bridge("SpanC", 0.0)
 	for k in range(2):
 		var bz := -1.0 if k == 0 else 1.0
 		_lamp("BrLamp%d" % k, bz * 3.4, -35.0)
@@ -623,7 +623,7 @@ static func _base() -> void:
 # ---------------------------------------------------------------- north lane (canal street)
 
 static func _north_lane() -> void:
-	_bridge("BridgeW", -30.0)
+	_bridge("SpanW", -30.0)
 	# Narrow ramps against the north canal lining lead from the sewer bed up to the bank.
 	_ramp("SewA", Vector3(-46.0, -2.0, -41.0), Vector3(-40.0, 0.0, -41.0), 2.0, 1.0, C_STONE_D)
 	_ramp("SewB", Vector3(-20.0, -2.0, -41.0), Vector3(-26.0, 0.0, -41.0), 2.0, 1.0, C_STONE_D)
