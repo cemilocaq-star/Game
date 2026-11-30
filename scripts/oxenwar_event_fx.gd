@@ -29,8 +29,8 @@ func set_event(event_id: String) -> void:
 			_build_confetti()
 		"LOW_GRAVITY":
 			_build_low_gravity()
-		"GOLDEN_ORB_RUSH", "DOUBLE_XP":
-			_build_reward_aura(event_id == "GOLDEN_ORB_RUSH")
+		"DOUBLE_XP":
+			_build_reward_aura()
 		"METEOR_SHOWER":
 			_build_stars()
 		"PINK_SKY":
@@ -42,7 +42,7 @@ func set_event(event_id: String) -> void:
 		"DUCK_PARADE", "DUCK_EXE":
 			_build_duck_sparkles()
 	_build_event_artifact(event_id)
-	if event_id in ["ICE_WORLD", "FREEZE_FRAME", "CONFETTI_STORM", "LOW_GRAVITY", "GOLDEN_ORB_RUSH", "DOUBLE_XP", "METEOR_SHOWER", "DUCK_PARADE", "DUCK_EXE", "BONK_MODE", "PINK_SKY", "NPC_MODE"]:
+	if event_id in ["ICE_WORLD", "FREEZE_FRAME", "CONFETTI_STORM", "LOW_GRAVITY", "DOUBLE_XP", "METEOR_SHOWER", "DUCK_PARADE", "DUCK_EXE", "BONK_MODE", "PINK_SKY", "NPC_MODE"]:
 		_start_synth_music(event_id)
 
 func _clear_effects() -> void:
@@ -62,7 +62,7 @@ func _event_cue_file(event_id: String) -> String:
 		return "event-freeze.ogg"
 	if event_id == "BONK_MODE":
 		return "event-bonk.ogg"
-	if event_id in ["GOLDEN_ORB_RUSH", "DOUBLE_XP"]:
+	if event_id == "DOUBLE_XP":
 		return "event-reward.ogg"
 	return "event-start.ogg"
 
@@ -126,12 +126,12 @@ func _build_event_artifact(event_id: String) -> void:
 				low_ring.outer_radius = low_ring.inner_radius + 0.055
 				var low_part := _artifact_part(artifact, low_ring, color.lightened(float(i) * 0.12), Vector3.ZERO)
 				low_part.rotation_degrees.x = 55.0 + float(i) * 35.0
-		"GOLDEN_ORB_RUSH", "DOUBLE_XP":
-			color = Color(1.0, 0.72, 0.16) if event_id == "GOLDEN_ORB_RUSH" else Color(0.35, 1.0, 0.68)
-			var reward_orb := SphereMesh.new()
-			reward_orb.radius = 0.68
-			reward_orb.height = 1.36
-			_artifact_part(artifact, reward_orb, color, Vector3.ZERO)
+		"DOUBLE_XP":
+			color = Color(0.35, 1.0, 0.68)
+			var reward_core := SphereMesh.new()
+			reward_core.radius = 0.68
+			reward_core.height = 1.36
+			_artifact_part(artifact, reward_core, color, Vector3.ZERO)
 			for i in range(2):
 				var reward_halo := TorusMesh.new()
 				reward_halo.inner_radius = 0.86 + float(i) * 0.18
@@ -282,29 +282,8 @@ func _build_low_gravity() -> void:
 		tween.tween_property(ring, "position:y", ring.position.y, 1.6)
 		tween.parallel().tween_property(ring, "rotation:z", 0.0, 1.6)
 
-func _build_reward_aura(golden: bool) -> void:
-	var color := Color(1.0, 0.68, 0.12) if golden else Color(0.36, 1.0, 0.68)
-	_add_particles("reward_sparks", color, 90)
-	var orb_positions: Array[Vector3] = [
-		Vector3(-12, 1.0, -8), Vector3(-7, 2.0, -5), Vector3(0, 2.0, -10),
-		Vector3(7, 2.0, -5), Vector3(12, 1.0, -8), Vector3(-10, 1.0, 5),
-		Vector3(-4, 1.8, 1), Vector3(4, 1.8, 1), Vector3(10, 1.0, 5),
-		Vector3(0, 2.2, 10), Vector3(-2, 1.2, -2), Vector3(2, 1.2, -2)
-	]
-	for i in range(orb_positions.size()):
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.35
-		torus.outer_radius = 0.39
-		ring.mesh = torus
-		ring.position = orb_positions[i] + Vector3(0, 0.22, 0)
-		ring.scale = Vector3.ONE * 0.85
-		ring.material_override = _emissive_material(color)
-		_effect_root.add_child(ring)
-		var tween := create_tween().set_loops()
-		tween.tween_property(ring, "rotation:y", TAU, 2.2 + float(i) * 0.08)
-		tween.parallel().tween_property(ring, "scale", Vector3.ONE * 1.15, 0.6)
-		tween.tween_property(ring, "scale", Vector3.ONE * 0.85, 0.6)
+func _build_reward_aura() -> void:
+	_add_particles("reward_sparks", Color(0.36, 1.0, 0.68), 90)
 
 func _build_stars() -> void:
 	_add_particles("meteor_trails", Color(1.0, 0.48, 0.16, 0.9), 70)
@@ -427,7 +406,7 @@ func _start_synth_music(event_id: String) -> void:
 			notes = [392.0, 493.88, 587.33, 493.88, 440.0, 523.25, 659.25, 523.25]
 		"LOW_GRAVITY":
 			notes = [220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 293.66, 220.0]
-		"GOLDEN_ORB_RUSH", "DOUBLE_XP":
+		"DOUBLE_XP":
 			notes = [329.63, 392.0, 493.88, 659.25, 493.88, 392.0, 440.0, 523.25]
 		"METEOR_SHOWER":
 			notes = [146.83, 174.61, 220.0, 261.63, 220.0, 174.61, 196.0, 146.83]

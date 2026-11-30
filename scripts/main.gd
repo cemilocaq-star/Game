@@ -137,10 +137,6 @@ var player: ArcadePlayer
 var sfx
 var score_label: Label
 var event_label: Label
-var collectibles_label: Label
-var local_orb_collections := 0
-var online_orb_collections := 0
-var online_secret_found := false
 var stamina_bar: Control
 var health_bar: Control
 var health_label: Label
@@ -150,7 +146,6 @@ var round_left := ROUND_SECONDS
 var event_clock := EVENT_INTERVAL
 var event_left := 0.0
 var active_event := ""
-var orb_spawns: Array[Vector3] = []
 var rng := RandomNumberGenerator.new()
 var hud_layer: CanvasLayer
 var _round_finished := false
@@ -247,7 +242,6 @@ const EVENT_NAMES := {
 	"REVERSE_PANIC": "REVERSE CONTROLS PANIC",
 	"DUCK_PARADE": "DUCK PARADE!",
 	"PINK_SKY": "PINK SKY!",
-	"GOLDEN_ORB_RUSH": "GOLDEN ORB RUSH — 2X POINTS!",
 	"CONFETTI_STORM": "CONFETTI STORM!",
 	"LOW_GRAVITY": "LOW GRAVITY!",
 	"BONK_MODE": "BONK MODE — SPEED BOOST!",
@@ -288,7 +282,6 @@ func _ready() -> void:
 	player.load_input_settings()
 	_start_multiplayer_client()
 	_build_hud()
-	_build_collectibles()
 	_update_hud()
 	var heartbeat := Timer.new()
 	heartbeat.name = "OnlinePresenceHeartbeat"
@@ -517,9 +510,6 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 		# Predict locally using the shared movement rules. Server snapshots reconcile
 		# the result and remain authoritative for health, rewards and room membership.
 		player.set_physics_process(true)
-		for area in get_tree().get_nodes_in_group("local_collectibles"):
-			if area is Area3D:
-				area.monitoring = false
 		if pending_launch_action.is_empty():
 			# A reconnect may already have restored the previous room on the server.
 			# Only re-queue when no valid reconnect reservation was restored.
@@ -579,12 +569,6 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 	if is_instance_valid(team_label):
 		var team := str(state.get("team_id", "")).to_upper()
 		team_label.text = "TEAM " + ("FREE" if team.is_empty() else team)
-	var collections: Dictionary = state.get("collections", {})
-	online_orb_collections = 0
-	for collection_id in collections.keys():
-		if str(collection_id).begins_with("orb_"):
-			online_orb_collections += int(collections[collection_id])
-	online_secret_found = bool(state.get("secret_404_found", false))
 	if is_instance_valid(progression):
 		progression.sync_server_total_xp(int(state.get("xp", progression.total_xp)))
 	_update_hud()
@@ -634,11 +618,6 @@ func _on_network_room_state(state: Dictionary) -> void:
 				objective_label.text = "HILL %s  •  RED %02d / BLUE %02d  •  CAPTURE %d%%" % [hill_owner, int(hill_points_red), int(hill_points_blue), int(absf(hill_control))]
 		if round_left <= 0.0 and not _round_finished:
 			_finish_round()
-		var available: Dictionary = state.get("orb_available", {})
-		for index in range(orb_spawns.size()):
-			var orb = get_node_or_null("GoldenOrb_%02d" % index)
-			if is_instance_valid(orb) and available.has(index):
-				orb.visible = bool(available[index])
 	if state.has("members"):
 		var members: Array = state.get("members", [])
 		var names: Array[String] = []
@@ -749,7 +728,6 @@ func _on_server_event_changed(event_id: String) -> void:
 		"DOUBLE_XP": "DOUBLE XP IS ACTIVE",
 		"BONK_MODE": "BONK MODE: SERVER SPEED BOOST",
 		"NPC_MODE": "NPC MODE: MOVEMENT MODIFIER",
-		"GOLDEN_ORB_RUSH": "GOLDEN ORB RUSH: BONUS REWARDS",
 		"CONFETTI_STORM": "CONFETTI STORM!",
 		"DUCK_PARADE": "DUCK PARADE!",
 		"DUCK_EXE": "DUCK.EXE HAS STOPPED RESPONDING",
@@ -1382,71 +1360,10 @@ func _spawn_player() -> void:
 	player.collected.connect(_on_collected)
 	add_child(player)
 
-func _build_collectibles() -> void:
-	orb_spawns.assign(ARENA_LAYOUT.orb_positions(active_map_index))
-	for i in orb_spawns.size():
-		_spawn_orb(i)
-
-func _spawn_orb(index: int) -> void:
-	var area := Area3D.new()
-	area.name = "GoldenOrb_%02d" % index
-	area.add_to_group("local_collectibles")
-	area.position = orb_spawns[index]
-	area.collision_layer = 0
-	area.collision_mask = 1
-	var collision := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = 0.8
-	collision.shape = sphere
-	area.add_child(collision)
-	var visual: Node3D
-	var packed: PackedScene = load("res://assets/GoldenOrb_Collectible.glb")
-	if packed:
-		visual = packed.instantiate()
-		visual.scale = Vector3.ONE * 0.01
-	else:
-		var mesh_node := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.32
-		mesh.height = 0.64
-		mesh_node.mesh = mesh
-		visual = mesh_node
-	area.add_child(visual)
-	var bob := area.create_tween()
-	bob.set_loops()
-	bob.tween_property(visual, "rotation:y", TAU, 2.4)
-	bob.tween_property(visual, "position:y", 0.22, 0.65)
-	bob.tween_property(visual, "position:y", 0.0, 0.65)
-	area.body_entered.connect(_on_orb_body_entered.bind(area, index))
-	add_child(area)
-
-func _on_orb_body_entered(body: Node3D, orb: Area3D, index: int) -> void:
-	if is_instance_valid(network) and network.is_authenticated:
-		return
-	if body != player or not is_instance_valid(orb):
-		return
-	local_orb_collections += 1
-	var points := 20 if active_event == "GOLDEN_ORB_RUSH" else 10
-	var xp_gain := (25 if active_event == "GOLDEN_ORB_RUSH" else 15) * (2 if active_event == "DOUBLE_XP" else 1)
-	player.add_score(points)
-	progression.add_xp(xp_gain)
-	round_match_xp += xp_gain
-	if index == 11 and progression.discover_secret():
-		round_match_xp += 100
-		_show_meme_toast("SECRET FOUND: 404 SKILL NOT FOUND  •  +100 XP")
-	_update_hud()
-	orb.set_deferred("monitoring", false)
-	orb.visible = false
-	await get_tree().create_timer(8.0).timeout
-	if is_instance_valid(orb):
-		orb.queue_free()
-	if not _round_finished:
-		_spawn_orb(index)
-
 func _start_random_event() -> void:
 	if is_instance_valid(network) and network.is_authenticated:
 		return
-	var choices: Array[String] = ["DUCK_PARADE", "PINK_SKY", "GOLDEN_ORB_RUSH", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
+	var choices: Array[String] = ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
 	active_event = choices[rng.randi_range(0, choices.size() - 1)]
 	event_left = EVENT_DURATION
 	event_clock = EVENT_INTERVAL
@@ -1516,7 +1433,6 @@ func _build_hud() -> void:
 	health_bar = parts.health_bar
 	stamina_bar = parts.stamina_bar
 	team_label = parts.team_label
-	collectibles_label = parts.collectibles_label
 	round_label = parts.round_label
 	event_label = parts.event_label
 	event_icon = parts.event_icon
@@ -1925,15 +1841,6 @@ func _rebuild_arena() -> void:
 		arena_detail_root.queue_free()
 		arena_detail_root = null
 	_build_arena()
-	# The orbs follow the map: the Jungle Arena has its own pickup spots.
-	for orb in get_tree().get_nodes_in_group("local_collectibles"):
-		orb.queue_free()
-	_build_collectibles()
-	if is_instance_valid(network) and network.is_authenticated:
-		# Online pickups are decided by the server, so the local overlap check stays off.
-		for area in get_tree().get_nodes_in_group("local_collectibles"):
-			if area is Area3D and not area.is_queued_for_deletion():
-				area.monitoring = false
 
 func _map_name() -> String:
 	return MAP_NAMES[clampi(active_map_index, 0, MAP_NAMES.size() - 1)]
@@ -2472,14 +2379,6 @@ func _refresh_graphics_materials(_new_quality: String = "") -> void:
 func _on_collected(_points: int) -> void:
 	_update_hud()
 
-func _update_collectibles_hud() -> void:
-	if not is_instance_valid(collectibles_label):
-		return
-	var is_online: bool = is_instance_valid(network) and bool(network.get("is_authenticated"))
-	var orb_count: int = online_orb_collections if is_online else local_orb_collections
-	var secret_found: bool = online_secret_found if is_online else (is_instance_valid(progression) and progression.secret_404_found)
-	collectibles_label.text = "ORBS %d  •  404 %s" % [orb_count, "FOUND" if secret_found else "HIDDEN"]
-
 func _update_hud() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(score_label):
 		return
@@ -2496,8 +2395,8 @@ func _update_hud() -> void:
 		death_label.text = "K.O.  •  RESPAWNING IN %d" % ceili(player.respawn_left) if player.is_dead else ""
 	if active_event.is_empty():
 		var event_countdown := ceili(event_clock)
-		event_label.text = "ORBS  •  EVENT %02ds" % event_countdown if is_instance_valid(_ui_root) and _ui_root.is_touch else "COLLECT THE ORBS  •  NEXT EVENT %02d" % event_countdown
-		event_icon.texture = UI_ICONS.texture("e_golden_orb_rush")
+		event_label.text = "EVENT %02ds" % event_countdown if is_instance_valid(_ui_root) and _ui_root.is_touch else "NEXT EVENT %02d" % event_countdown
+		event_icon.texture = UI_ICONS.texture("e_confetti_storm")
 	else:
 		event_label.text = "%s  %02d" % [EVENT_NAMES.get(active_event, active_event), ceili(event_left)]
 		var event_texture := UI_ICONS.texture(UI_ICONS.event_name(active_event))
@@ -2517,4 +2416,3 @@ func _update_hud() -> void:
 		_touch_use_button.visible = objective_label.visible
 	if is_instance_valid(lobby_button):
 		lobby_button.badge = UI_THEME.OK if is_instance_valid(network) and network.is_authenticated else UI_THEME.WARM
-	_update_collectibles_hud()

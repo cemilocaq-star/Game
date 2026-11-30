@@ -121,9 +121,6 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	vitals.add_child(team_icon)
 	w.team_label = label(vitals, "TEAM FREE", THEME.SIZE_XS, THEME.MUTED, "bold")
 	w.team_label.position = Vector2(36.0, 74.0)
-	w.collectibles_label = label(vitals, "ORBS 0  •  404 HIDDEN", THEME.SIZE_XS, THEME.WARM, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
-	w.collectibles_label.position = Vector2(vitals.size.x - 174.0, 74.0)
-	w.collectibles_label.size = Vector2(160.0, 18.0)
 
 	# --- top centre: clock, event chip, objective, streak -----------------------------------------
 	var clock := plate(root, "RoundPlate", 0.5, 0.0, -170.0, 8.0, 340.0, 70.0, THEME.ACCENT)
@@ -133,10 +130,10 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	w.round_label = label(clock, "05:00", THEME.SIZE_XL, THEME.INK, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	w.round_label.position = Vector2(0.0, -4.0)
 	w.round_label.size = Vector2(clock.size.x, 40.0)
-	w.event_icon = ICONS.make("e_golden_orb_rush", 22.0, THEME.WARM)
+	w.event_icon = ICONS.make("e_confetti_storm", 22.0, THEME.WARM)
 	w.event_icon.position = Vector2(14.0, 42.0)
 	clock.add_child(w.event_icon)
-	w.event_label = label(clock, "COLLECT THE ORBS", THEME.SIZE_S, THEME.INK, "bold")
+	w.event_label = label(clock, "NEXT EVENT", THEME.SIZE_S, THEME.INK, "bold")
 	w.event_label.position = Vector2(44.0, 41.0)
 	w.event_label.size = Vector2(clock.size.x - 58.0, 22.0)
 	w.event_label.clip_text = true

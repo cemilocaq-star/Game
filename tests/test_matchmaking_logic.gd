@@ -33,11 +33,6 @@ func _run_tests() -> void:
 	_assert_equal("new room round timer", float(room.get("round_left", 0.0)), 300.0)
 	_assert_equal("new room event starts empty", str(room.get("event_id", "x")), "")
 
-	var available: Dictionary = room.get("orb_available", {})
-	_assert_equal("all room collectibles initially available", available.size(), 12)
-	for index in range(12):
-		_assert_equal("collectible %d initially available" % index, bool(available.get(index, false)), true)
-
 	var network_source_file := FileAccess.open("res://scripts/oxenwar_network.gd", FileAccess.READ)
 	_assert_true("network source readable", network_source_file != null)
 	var network_source := network_source_file.get_as_text() if network_source_file != null else ""

@@ -7,7 +7,6 @@ const DEFINITIONS := {
 	"PINK_SKY": [20, 12.0, "Common"],
 	"CONFETTI_STORM": [20, 12.0, "Common"],
 	"LOW_GRAVITY": [16, 12.0, "Common"],
-	"GOLDEN_ORB_RUSH": [10, 12.0, "Uncommon"],
 	"BONK_MODE": [9, 9.0, "Uncommon"],
 	"NPC_MODE": [8, 9.0, "Uncommon"],
 	"ICE_WORLD": [7, 10.0, "Uncommon"],

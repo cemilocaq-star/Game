@@ -135,7 +135,7 @@ static func hit_impact(parent: Node3D, world_position: Vector3, weapon_id: Strin
 
 	# Distinct silhouettes make the 27 archetypes readable without changing hit logic.
 	var shard_count := 6
-	var shard_shape := "orb"
+	var shard_shape := "sphere"
 	match weapon_id:
 		"pixel_storm", "glitch_ray":
 			shard_count = 8
@@ -176,10 +176,10 @@ static func hit_impact(parent: Node3D, world_position: Vector3, weapon_id: Strin
 			disc.height = 0.025
 			shard_mesh = disc
 		else:
-			var orb := SphereMesh.new()
-			orb.radius = 0.045 if shard_shape == "spark" else 0.06
-			orb.height = orb.radius * 2.0
-			shard_mesh = orb
+			var bead := SphereMesh.new()
+			bead.radius = 0.045 if shard_shape == "spark" else 0.06
+			bead.height = bead.radius * 2.0
+			shard_mesh = bead
 		shard.mesh = shard_mesh
 		shard.material_override = material
 		var angle := TAU * float(index) / float(shard_count)

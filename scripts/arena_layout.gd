@@ -9,21 +9,6 @@ const MAP_COUNT := 7
 const DEFAULT_MAP := 4
 const JUNGLE_MAP := 5
 
-const ORBS_DEFAULT: Array[Vector3] = [
-	Vector3(-12, 1.0, -8), Vector3(-7, 2.0, -5), Vector3(0, 2.0, -10),
-	Vector3(7, 2.0, -5), Vector3(12, 1.0, -8), Vector3(-10, 1.0, 5),
-	Vector3(-4, 1.8, 1), Vector3(4, 1.8, 1), Vector3(10, 1.0, 5),
-	Vector3(0, 2.2, 10), Vector3(-2, 1.2, -2), Vector3(2, 1.2, -2)
-]
-## The Jungle Arena has a river, a waterfall cliff and raised platforms where the default orbs would
-## sit inside solid rock, so it has its own pickup spots on the banks, bridges, platforms and river.
-const ORBS_JUNGLE: Array[Vector3] = [
-	Vector3(-12, 0.6, 0), Vector3(12, 0.6, 0), Vector3(-7, 0.6, 4),
-	Vector3(7, 0.6, -4), Vector3(-7.1, 3.6, -11.85), Vector3(7.1, 3.6, 11.85),
-	Vector3(-14.3, 3.6, -9.5), Vector3(14.3, 3.6, 9.5), Vector3(0, 1.1, -2.4),
-	Vector3(0, -0.6, -6), Vector3(0, -0.6, 10.5), Vector3(-12, 0.6, 6)
-]
-
 
 static func sanitize_map(map_index: int) -> int:
 	if map_index >= 0 and map_index < MAP_COUNT:
@@ -38,10 +23,6 @@ static func map_name(map_index: int) -> String:
 ## Floor-level centre of an energy site ("A" or "B") for the demolition mode.
 static func objective_site(map_index: int, site_id: String) -> Vector3:
 	return MAP_WORLD_SCRIPT.objective_site(map_index, site_id)
-
-
-static func orb_positions(map_index: int) -> Array[Vector3]:
-	return ORBS_JUNGLE if map_index == JUNGLE_MAP else ORBS_DEFAULT
 
 
 ## Where a player appears. `slot` spreads players that spawn together a little.

@@ -1,7 +1,7 @@
 extends Node
 ## Server-authoritative OxenWar networking.
 ## Client sends input only. Server authenticates Supabase sessions, simulates physics,
-## owns room membership, score, event timers and collectible respawns.
+## owns room membership, score, event timers and round state.
 
 signal player_state_received(peer_id: int, state: Dictionary)
 signal player_disconnected(peer_id: int)
@@ -41,7 +41,7 @@ const GUEST_USER_PREFIX := "guest-"
 const OPEN_IDLE_QUIT_SECONDS := 600.0
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
-const EVENTS := ["DUCK_PARADE", "PINK_SKY", "GOLDEN_ORB_RUSH", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
+const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
 const ARCADE_WEAPONS := {
 	"aether": {"name":"AETHER", "damage":34.0, "cooldown_ms":240, "range":65.0},
 	"minicore": {"name":"MINICORE", "damage":10.0, "cooldown_ms":90, "range":46.0},
@@ -1365,16 +1365,11 @@ func _server_are_friends(user_id: String, other_id: String, session_token: Strin
 	return bool(data.get("is_friend", false))
 
 func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
-	var availability := {}
-	var respawn := {}
 	map_index = ARENA_LAYOUT.sanitize_map(map_index)
-	for i in range(ARENA_LAYOUT.orb_positions(map_index).size()):
-		availability[i] = true
-		respawn[i] = 0
 	return {
 		"code": code, "owner_uid": owner_uid, "is_public": public_room, "mode": _sanitize_mode(mode), "map_index": map_index, "grenades": [],
-		"max_players": ROOM_CAPACITY, "members": {}, "orb_available": availability,
-		"orb_respawn": respawn, "event_id": "", "event_left": 0.0,
+		"max_players": ROOM_CAPACITY, "members": {},
+		"event_id": "", "event_left": 0.0,
 		"event_clock": MEME_EVENTS.next_gap(_rng, false, true), "event_cooldowns": {}, "event_fail_streak": 0, "event_history": [], "previous_event": "", "round_left": 180.0 if _sanitize_mode(mode) == "demolition" else ROUND_SECONDS,
 		"round_id": str(Time.get_unix_time_from_system()) + "-" + code,
 		"started_at_ms": Time.get_ticks_msec(),
@@ -1678,36 +1673,6 @@ func _server_process_rooms(delta: float) -> void:
 				room.hill_points_red = float(room.hill_points_red) + delta
 			elif float(room.hill_control) <= -100.0 and blue_inside > 0 and red_inside == 0:
 				room.hill_points_blue = float(room.hill_points_blue) + delta
-		var room_orbs: Array[Vector3] = ARENA_LAYOUT.orb_positions(int(room.get("map_index", 4)))
-		for orb_index in range(room_orbs.size()):
-			if not bool(room.orb_available[orb_index]) and now >= int(room.orb_respawn[orb_index]):
-				room.orb_available[orb_index] = true
-			if bool(room.orb_available[orb_index]):
-				for uid in room.members.keys():
-					var pid := int(room.members[uid])
-					if pid <= 0 or not _server_players.has(pid):
-						continue
-					var player = _server_players[pid]
-					if player.is_dead:
-						continue
-					if player.global_position.distance_to(room_orbs[orb_index]) <= 1.15:
-						room.orb_available[orb_index] = false
-						room.orb_respawn[orb_index] = now + 8000
-						var points := 20 if str(room.event_id) == "GOLDEN_ORB_RUSH" else 10
-						var xp_gain := 30 if str(room.event_id) == "DOUBLE_XP" else 15
-						if str(room.event_id) == "GOLDEN_ORB_RUSH":
-							xp_gain *= 2
-						player.score += points
-						player.xp += xp_gain
-						player.match_xp += xp_gain
-						var collection_id := "orb_%02d" % orb_index
-						player.collection_counts[collection_id] = int(player.collection_counts.get(collection_id, 0)) + 1
-						if orb_index == 11 and not player.secret_404_found:
-							player.secret_404_found = true
-							player.xp += 100
-							player.match_xp += 100
-							player.collection_counts["secret_404"] = 1
-						break
 		if float(room.round_left) <= 0.0 and not bool(room.round_finished):
 			room.round_finished = true
 			room["snap_counter"] = 0
@@ -1963,7 +1928,7 @@ func _broadcast_snapshot(code: String) -> void:
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:
 			rpc_id(peer_id, "_client_receive_snapshot", states, str(room.event_id),
-				float(room.event_left), float(room.round_left), room.orb_available, str(room.code), str(room.mode), float(room.hill_control), float(room.hill_points_red), float(room.hill_points_blue), bool(room.get("bomb_planted", false)), str(room.get("bomb_site", "")), float(room.get("bomb_fuse", 0.0)), float(room.get("objective_progress", 0.0)), str(room.get("objective_action", "")), str(room.get("objective_result", "PLANT THE ENERGY CORE")), _meme_snapshot(room))
+				float(room.event_left), float(room.round_left), str(room.code), str(room.mode), float(room.hill_control), float(room.hill_points_red), float(room.hill_points_blue), bool(room.get("bomb_planted", false)), str(room.get("bomb_site", "")), float(room.get("bomb_fuse", 0.0)), float(room.get("objective_progress", 0.0)), str(room.get("objective_action", "")), str(room.get("objective_result", "PLANT THE ENERGY CORE")), _meme_snapshot(room))
 
 func _broadcast_room_state(code: String) -> void:
 	if not _rooms.has(code):
@@ -2025,7 +1990,7 @@ func _client_room_invite(owner_name: String, room_code: String) -> void:
 		invite_received.emit(owner_name, room_code)
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: float, round_left: float, orb_available: Dictionary, room_code: String, mode: String, hill_control: float, hill_points_red: float, hill_points_blue: float, bomb_planted: bool, bomb_site: String, bomb_fuse: float, objective_progress: float, objective_action: String, objective_result: String, meme: Dictionary = {}) -> void:
+func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: float, round_left: float, room_code: String, mode: String, hill_control: float, hill_points_red: float, hill_points_blue: float, bomb_planted: bool, bomb_site: String, bomb_fuse: float, objective_progress: float, objective_action: String, objective_result: String, meme: Dictionary = {}) -> void:
 	if multiplayer.is_server():
 		return
 	# The reliable roster selects the active room. An in-flight snapshot from
@@ -2054,7 +2019,7 @@ func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: 
 			_forget_client_peer(int(peer_id))
 	room_state_changed.emit({
 		"code": room_code, "meme": meme, "event_id": event_id, "event_left": event_left,
-		"round_left": round_left, "orb_available": orb_available, "mode": mode,
+		"round_left": round_left, "mode": mode,
 		"hill_control": hill_control, "hill_points_red": hill_points_red, "hill_points_blue": hill_points_blue,
 		"bomb_planted": bomb_planted, "bomb_site": bomb_site, "bomb_fuse": bomb_fuse,
 		"objective_progress": objective_progress, "objective_action": objective_action, "objective_result": objective_result

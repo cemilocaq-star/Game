@@ -26,19 +26,6 @@
     "provenance": "supplied project; rights not independently established in this pass"
   },
   {
-    "path": "assets/GoldenOrb_Collectible.glb",
-    "bytes": 29252,
-    "sha256": "19b7441f6c78e22da25486446756d6e50dac8126c0bb625a150f6e4a07ef208a",
-    "meshes": 3,
-    "vertices": 610,
-    "triangles": 1216,
-    "materials": 1,
-    "uv_primitives": 0,
-    "skins": 0,
-    "animation_clips": 0,
-    "provenance": "supplied project; rights not independently established in this pass"
-  },
-  {
     "path": "assets/LostFoodCourt_Arena_Blockout.glb",
     "bytes": 14004,
     "sha256": "455ca43ccd87a0883feaed92a0120cd12a733d22cfe11a7642a0b5fae2b63b60",
@@ -939,19 +926,6 @@
     "path": "assets/ui/icons/e_freeze_frame.svg",
     "bytes": 1506,
     "sha256": "fb4ec50c8098e81280d93c5b27544b3dbd1196f3abf5c18f8f73dc5cf860030f",
-    "meshes": "",
-    "vertices": "",
-    "triangles": "",
-    "materials": "",
-    "uv_primitives": "",
-    "skins": "",
-    "animation_clips": "",
-    "provenance": "supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files"
-  },
-  {
-    "path": "assets/ui/icons/e_golden_orb_rush.svg",
-    "bytes": 2036,
-    "sha256": "9d8f502112b91bc71b6185a039cc8c33fb3d2030b285d76b4db85c5f240788ef",
     "meshes": "",
     "vertices": "",
     "triangles": "",

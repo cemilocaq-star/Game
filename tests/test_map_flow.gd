@@ -91,17 +91,7 @@ func _analyse_map(map_index: int) -> void:
 		if not members.has(node) and not safe.pits.has(node):
 			dead_nodes += 1
 	report.append("  space: %d safe nodes of %d, %d drop-in pits %s, %d unreachable-from-floor nodes (tops of tall props)" % [members.size(), analysis.node_count(), safe.pits.size(), str(pit_samples), dead_nodes])
-	# Pickups and objective sites.
-	var lost_orbs := 0
-	for orb in LAYOUT.orb_positions(map_index):
-		var node: int = analysis.nearest_node(Vector3(orb.x, maxf(0.0, orb.y - 1.2), orb.z))
-		var horizontal := 99.0
-		if node >= 0:
-			horizontal = Vector2(analysis.positions[node].x - orb.x, analysis.positions[node].z - orb.z).length()
-		if node < 0 or not members.has(node) or horizontal > 1.0:
-			lost_orbs += 1
-			report.append("  pickup %s is not on safe ground (nearest %s)" % [_fmt(orb), _fmt(analysis.positions[node]) if node >= 0 else "none"])
-	_check(lost_orbs == 0, "%s: %d pickups are out of reach" % [name, lost_orbs])
+	# Objective sites.
 	var site_nodes := {}
 	var balance_numbers := {}
 	for site_id in ["A", "B"]:

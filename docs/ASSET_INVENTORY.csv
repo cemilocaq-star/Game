@@ -1,7 +1,6 @@
 path,bytes,sha256,meshes,vertices,triangles,materials,uv_primitives,skins,animation_clips,provenance
 assets/CosmicHalo_Cosmetic.glb,20032,42a56727c91ceee42341c33135d4123298b8f3e041e4a34863c8b86c2a72eb45,2,448,896,1,0,0,0,supplied project; rights not independently established in this pass
 assets/DuckBeacon_Mascot.glb,32716,3a2b809ec46c55ca24e863525e9b279373d0f3a7fa9888970079aff145833c76,9,806,1576,1,0,0,0,supplied project; rights not independently established in this pass
-assets/GoldenOrb_Collectible.glb,29252,19b7441f6c78e22da25486446756d6e50dac8126c0bb625a150f6e4a07ef208a,3,610,1216,1,0,0,0,supplied project; rights not independently established in this pass
 assets/LostFoodCourt_Arena_Blockout.glb,14004,455ca43ccd87a0883feaed92a0120cd12a733d22cfe11a7642a0b5fae2b63b60,25,200,300,0,0,0,0,supplied project; rights not independently established in this pass
 assets/audio/event-bonk.ogg,8323,2379b58f953e3d86982aa8cddcae763022c6258e9820171bf905ce58b4e97766,,,,,,,,supplied project; see docs/EVENT_AUDIO_ASSETS.md for verified subset
 assets/audio/event-end.ogg,13944,889d4c2b76c7edd63138b3a976c3f7337aaba3de90019d19bca70ec958c93014,,,,,,,,supplied project; see docs/EVENT_AUDIO_ASSETS.md for verified subset
@@ -72,7 +71,6 @@ assets/ui/icons/e_double_xp.svg,292,bf7be6abe81e0c189e6fe7fbaba1bdda6014c2a08381
 assets/ui/icons/e_duck_exe.svg,1390,1e4fcb652a5ec12b9f7d0f8503ad65f48afcd46483bb4b78c1ddca4bf669e010,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
 assets/ui/icons/e_duck_parade.svg,1474,7d051519f5b6bbc153dbf942639068533e6a6d710211321370adec158dd2e96d,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
 assets/ui/icons/e_freeze_frame.svg,1506,fb4ec50c8098e81280d93c5b27544b3dbd1196f3abf5c18f8f73dc5cf860030f,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
-assets/ui/icons/e_golden_orb_rush.svg,2036,9d8f502112b91bc71b6185a039cc8c33fb3d2030b285d76b4db85c5f240788ef,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
 assets/ui/icons/e_ice_world.svg,2786,bab324304a74e3a53a94b633b5869a453ccd827cb932609b161ab72e5008a0fc,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
 assets/ui/icons/e_low_gravity.svg,835,3a6f31c9ea6fd1e3b45cdb88cbcfa0036989e972276d3e21bd54275ce5b646ff,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files
 assets/ui/icons/e_meteor_shower.svg,1439,46417ebd68b5b7980aa1f66c70b1a19d49111793af84bbf9499b083b9ab613e1,,,,,,,,supplied project; see assets/ui/ICON_CREDITS.md; font provenance requires original license files

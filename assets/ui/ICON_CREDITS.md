@@ -31,7 +31,6 @@ Regenerate with `python3 tools/build_ui_icons.py <clone of game-icons/icons>`.
 | e_duck_exe | ghost | Lorc |
 | e_duck_parade | duck | Delapouite |
 | e_freeze_frame | frozen-orb | Lorc |
-| e_golden_orb_rush | gold-nuggets | Delapouite |
 | e_ice_world | ice-cube | Lorc |
 | e_low_gravity | feather | Lorc |
 | e_meteor_shower | meteor-impact | Lorc |

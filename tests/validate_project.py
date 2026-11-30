@@ -21,7 +21,7 @@ required = [
     "supabase/migrations/20261109114858_oxenwar_free_accessories.sql",
     "supabase/migrations/20261109143000_oxenwar_hero_inspired_outfits.sql",
     "supabase/migrations/20261109170000_oxenwar_career_statistics.sql",
-    "assets/LostFoodCourt_Arena_Blockout.glb", "assets/GoldenOrb_Collectible.glb",
+    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
     "assets/audio/event-start.ogg", "assets/audio/event-freeze.ogg",
     "assets/audio/event-reward.ogg", "assets/audio/event-bonk.ogg",
@@ -38,7 +38,7 @@ for rel in required:
         errors.append(f"missing: {rel}")
 
 for rel in [
-    "assets/LostFoodCourt_Arena_Blockout.glb", "assets/GoldenOrb_Collectible.glb",
+    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
 ]:
     path = ROOT / rel
@@ -130,7 +130,6 @@ checks = [
     ("if pending_launch_action.is_empty():", main, "reconnect does not blindly start a second match"),
     ("if not network.session_restored_on_auth:", main, "only new sessions are auto-queued after reconnect"),
     ("ROOM_GRACE_SECONDS := 30.0", read("scripts/oxenwar_network.gd"), "reconnect reservation"),
-    ("orb_available", read("scripts/oxenwar_network.gd"), "server collectible state"),
     ("player_stats", read("supabase/migrations/20261109123936_oxenwar_server_authoritative_stats.sql"), "server-owned stats schema"),
     ("total_kills", read("supabase/migrations/20261109170000_oxenwar_career_statistics.sql"), "career kill aggregates"),
     ("matches_won", read("supabase/migrations/20261109170000_oxenwar_career_statistics.sql"), "career win/loss aggregates"),
@@ -144,7 +143,6 @@ checks = [
     ("_rank_for_total_xp", read("scripts/main.gd"), "post-match rank transition calculation"),
     ("_add_match_xp_card", read("scripts/main.gd"), "match XP reward and rank badge UI"),
     ("RANK UP!", read("scripts/main.gd"), "rank-up celebration state"),
-    ("round_match_xp += 100", read("scripts/main.gd"), "offline secret XP included in match reward"),
     ("rank_diamond", read("scripts/oxenwar_i18n.gd"), "localized rank labels"),
 
     ("p_playtime_seconds", read("supabase/functions/oxenwar-server-sync/index.ts"), "validated playtime persistence"),
@@ -243,7 +241,6 @@ checks = [
     ("EMOTE_CATALOG.sanitize", read("scripts/oxenwar_network.gd"), "server validates wave emote"),
     ('state["collections"] = player.collection_counts.duplicate(true)', read("scripts/oxenwar_network.gd"), "authoritative collectible count snapshot"),
     ('state["secret_404_found"] = player.secret_404_found', read("scripts/oxenwar_network.gd"), "authoritative secret discovery snapshot"),
-    ("ORBS %d  •  404", main, "clear non-currency orb counter"),
     ("_server_throw_grenade", read("scripts/oxenwar_network.gd"), "server-validated grenade throw"),
     ("_server_detonate_grenade", read("scripts/oxenwar_network.gd"), "server-authoritative grenade blast"),
     ("_server_step_grenades", read("scripts/oxenwar_network.gd"), "server grenade fuse and movement"),

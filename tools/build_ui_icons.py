@@ -39,7 +39,7 @@ ICONS = {
     "objective": "flag-objective", "timer": "stopwatch", "hourglass": "hourglass", "team": "shield", "coins": "coins",
     # events
     "e_duck_parade": "duck", "e_pink_sky": "sunset", "e_confetti_storm": "party-flags", "e_low_gravity": "feather",
-    "e_golden_orb_rush": "gold-nuggets", "e_bonk_mode": "hammer-drop", "e_npc_mode": "robot-helmet", "e_ice_world": "ice-cube",
+    "e_bonk_mode": "hammer-drop", "e_npc_mode": "robot-helmet", "e_ice_world": "ice-cube",
     "e_big_head": "brain", "e_duck_exe": "ghost", "e_meteor_shower": "meteor-impact", "e_freeze_frame": "frozen-orb",
     "e_reverse_panic": "cycle", "e_double_xp": "upgrade", "e_sunshine": "sun",
 }

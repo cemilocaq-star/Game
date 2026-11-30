@@ -6,14 +6,14 @@ OxenWar is a free-to-play Godot 4.4.1 parkour arena project. Its visual directio
 
 ## Current features
 
-- Godot 4.4.1 parkour arena, server-owned movement physics, dash, slide, collectibles, rounds and gameplay events.
+- Godot 4.4.1 parkour arena, server-owned movement physics, dash, slide, rounds and gameplay events.
 - Username/password accounts with no user-facing email field. A server-only Edge Function maps usernames to Supabase Auth identities, creates accounts with a non-routable internal alias, applies database-backed attempt limits, and returns normal Supabase sessions. Existing email-based accounts can continue signing in with their existing password using their OxenWar username. Supabase Auth verifies the player's token over HTTPS and issues a one-time game ticket; the dedicated server redeems that ticket before spawning a player.
 - Friend search, friend requests, friend list and online presence.
 - Private friend rooms with six-character join codes; private-room joins are checked against the Supabase friendship table.
 - Public quick-match rooms, lobby roster and 8-player room capacity.
 - Dual networking transport: ENet over UDP for dedicated hosts, or WebSocket for hosted web services that expose HTTPS/WSS.
 - 30-second reconnect reservation for a disconnected player.
-- Server-owned score, XP awards, collectible inventory and event timers.
+- Server-owned score, XP awards and event timers.
 - Event-specific procedural 3D centerpieces, animated particles, original synthesized motifs, and hash-verified CC0 event cues/music.
 - Local 3D footsteps with distinct generated sound profiles for stone, wood, metal, grass, dirt and ice; surfaces can be identified by `surface_type` metadata or `surface_<type>` groups.
 - Twenty-seven selectable weapon archetypes: the original 23 arcade props plus Ranger Rifle, Heavy Sidearm, Longshot and Rotary Arc. The four additions are original, non-functional first-person game props with separate silhouettes, colors, synthetic audio and cosmetic impact styles.
@@ -102,7 +102,7 @@ GitHub Actions validates the structure, imports/parses the project with Godot he
 - Never commit a secret/service-role key.
 - Keep RLS enabled on every exposed table.
 - Supabase Auth validates the player's JWT; the server never trusts a client-provided user ID or display name.
-- The server owns movement, collision, scores, XP, event timing and collectible awards. Never re-enable client-side online movement or score awards.
+- The server owns movement, collision, scores, XP and event timing. Never re-enable client-side online movement or score awards.
 
 
 ## Visual quality pass
@@ -155,7 +155,7 @@ The authenticated profile menu now has a Career Statistics tab. It reads the pla
 The Career Statistics tab derives a player's rank directly from the existing server-persisted `total_xp` field; no second XP wallet or client-side rank writes are introduced. Thresholds are Bronze (0), Silver (500), Gold (1,500), Platinum (3,500), Diamond (7,000) and Master (12,000). The profile shows the current rank, XP progress toward the next tier and remaining XP. Rank labels are localized in Azerbaijani, English, Turkish and Russian. The rank is a display tier, not a separate competitive matchmaking rating.
 
 ## Match XP reward and rank-up presentation
-The server snapshot now includes the authoritative per-match XP total. The results overlay shows XP earned, career XP, the rank badge and progress bar, and animates the card when a rank threshold is crossed. Offline orb and secret rewards are counted in the local match summary as well. Online rank progress uses server-synchronized career XP; clients cannot award themselves online XP.
+The server snapshot now includes the authoritative per-match XP total. The results overlay shows XP earned, career XP, the rank badge and progress bar, and animates the card when a rank threshold is crossed. Online rank progress uses server-synchronized career XP; clients cannot award themselves online XP.
 
 ## King of the Hill mode
 A third multiplayer mode, King of the Hill, assigns players to balanced red/blue teams. The dedicated server tracks players inside the central capture zone, pauses capture while contested, awards control points while one team holds the zone, and determines match outcomes from objective control time. Capture progress and team totals are replicated to the HUD; the arena marks the central objective with a luminous boundary. Capture and scoring are server-authoritative.
@@ -187,7 +187,7 @@ The roster has 27 server-registered weapon archetypes plus the separate grenade 
 - In-game HUD text is still English-only; only the menu is localized.
 
 ### Model fixes in this pass
-`DuckBeacon_Mascot.glb`, `GoldenOrb_Collectible.glb` and `CosmicHalo_Cosmetic.glb` were exported Z-up without normals or materials, so the duck lay on its side and shaded flat. They now have a Y-up root rotation, smooth vertex normals and a PBR material (vertex colours are kept). Knees now flex backwards in the run/slide/jump/emote animations, and the limb/torso primitives of the shared character rig use far lower sphere/capsule tessellation (Godot's 64-segment defaults were costly with several avatars on a phone). Characters, weapons and maps are still procedural primitive meshes, not imported production assets.
+`DuckBeacon_Mascot.glb` and `CosmicHalo_Cosmetic.glb` were exported Z-up without normals or materials, so the duck lay on its side and shaded flat. They now have a Y-up root rotation, smooth vertex normals and a PBR material (vertex colours are kept). Knees now flex backwards in the run/slide/jump/emote animations, and the limb/torso primitives of the shared character rig use far lower sphere/capsule tessellation (Godot's 64-segment defaults were costly with several avatars on a phone). Characters, weapons and maps are still procedural primitive meshes, not imported production assets.
 
 ## Android phone testing
 
@@ -200,8 +200,3 @@ The Android preset exports an **ARM64 debug APK**. GitHub Actions now checks the
 5. For an online LAN test, run the dedicated server on a PC connected to the same Wi-Fi and enter that PC's LAN IP in the game's server field. The server listens on UDP port 2456. Ticket-based multiplayer also requires the same server-only `OXENWAR_SERVER_SECRET` on the server and Supabase Edge Function; never put it in the client.
 
 **Important:** the uploaded build is a debug build for device testing, not a Play Store release. CI now reuses a persistent cached debug signing key and assigns each APK a monotonically increasing Android version code based on the workflow run number. When moving from older builds made before the stable key was introduced, uninstall that older APK once if Android reports a signature conflict; consecutive builds from the stable-key series use the same signing certificate and can update in place. A successful APK export proves packaging/signing, not that the app has been exercised on a real phone. Touch responsiveness, frame rate, device thermals, login and live multiplayer still require physical-device testing.
-
-
-## Collectibles and the 404 secret
-
-Gold orbs are match collectibles that award score and XP; they are **not spendable coins or a currency wallet**. The HUD shows how many orbs were collected in the current session and whether the hidden 404 orb has been found. In online matches, these values are taken from the dedicated server snapshot; the secret is once per match. Offline progression keeps the local 404 discovery in the local save.

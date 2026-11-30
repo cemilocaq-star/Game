@@ -42,14 +42,13 @@ func _run_tests() -> void:
 	_test_players_are_in_their_room_worlds(p1, p2, p3)
 	_test_jungle_spawn_and_landing(p1, p2)
 	_test_rooms_are_isolated()
-	_test_orbs_are_reachable()
 	_test_spawn_points_free()
 	await _test_hitscan_blocked_by_jungle_geometry()
 	await _test_grenade_bounces_on_jungle_geometry()
 	await _test_players_leave_and_world_is_freed(p1)
 
 	if failures.is_empty():
-		print("PASS: per-room maps, isolated physics worlds, orbs, spawns, hitscan and grenades on the Jungle Arena")
+		print("PASS: per-room maps, isolated physics worlds, spawns, hitscan and grenades on the Jungle Arena")
 		quit(0)
 	else:
 		for failure in failures:
@@ -62,8 +61,6 @@ func _test_layout_helpers() -> void:
 	_assert_equal("negative map falls back", ARENA_LAYOUT.sanitize_map(-1), ARENA_LAYOUT.DEFAULT_MAP)
 	_assert_equal("too large map falls back", ARENA_LAYOUT.sanitize_map(7), ARENA_LAYOUT.DEFAULT_MAP)
 	_assert_equal("jungle name", ARENA_LAYOUT.map_name(JUNGLE), "JUNGLE ARENA")
-	_assert_equal("12 jungle orbs", ARENA_LAYOUT.orb_positions(JUNGLE).size(), 12)
-	_assert_equal("12 default orbs", ARENA_LAYOUT.orb_positions(4).size(), 12)
 	_assert_true("jungle has a floor-less base", not _box_names(JUNGLE).has("ArenaFloor"))
 	_assert_true("jungle walls exist", _box_names(JUNGLE).has("NorthWall"))
 	_assert_true("other maps keep the floor", _box_names(4).has("ArenaFloor"))
@@ -115,22 +112,6 @@ func _test_rooms_are_isolated() -> void:
 	var other := _ray(_room_space("SUNKEN"), Vector3(0, 12, -12.2), Vector3(0, -3, -12.2))
 	_assert_true("jungle room sees the waterfall cliff", not jungle.is_empty() and absf(jungle.position.y - 6.0) < 0.1)
 	_assert_true("the other room does not contain the waterfall cliff", other.is_empty() or other.position.y < 4.0)
-
-
-func _test_orbs_are_reachable() -> void:
-	var space := _room_space("JUNGLE")
-	var sphere := SphereShape3D.new()
-	sphere.radius = 0.3
-	var index := 0
-	for orb in ARENA_LAYOUT.orb_positions(JUNGLE):
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = sphere
-		query.collision_mask = 1
-		query.transform = Transform3D(Basis.IDENTITY, orb)
-		_assert_equal("jungle orb %d is not inside a solid" % index, space.intersect_shape(query, 4).size(), 0)
-		var ground := _ray(space, orb, orb + Vector3.DOWN * 3.0, [], 1)
-		_assert_true("jungle orb %d has ground within reach below it" % index, not ground.is_empty() and orb.y - ground.position.y <= 1.15)
-		index += 1
 
 
 func _test_spawn_points_free() -> void:

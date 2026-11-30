@@ -17,7 +17,6 @@ func _check() -> void:
 	for path in [
 		"res://assets/CosmicHalo_Cosmetic.glb",
 		"res://assets/DuckBeacon_Mascot.glb",
-		"res://assets/GoldenOrb_Collectible.glb",
 		"res://assets/LostFoodCourt_Arena_Blockout.glb",
 	]:
 		var model_scene := load(path) as PackedScene
