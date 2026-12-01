@@ -75,6 +75,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 	_bell_tower()
 	_avenue_center()
 	_details_center()
+	_details_more_center()
 	for side in [1.0, -1.0]:
 		_side(side, "B" if side > 0.0 else "R")
 		_base()
@@ -83,6 +84,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 		_south_district()
 		_props()
 		_details_side()
+		_details_more_side()
 	_root = null
 
 
@@ -324,6 +326,7 @@ static func _lamp(nm: String, x: float, z: float) -> void:
 static func _tree(nm: String, x: float, z: float, h: float = 3.2) -> void:
 	_cyl(nm + "T", 0.28, h, Vector3(x, h * 0.5, z), C_WOOD_D)
 	_blob(nm + "C", Vector3(3.4, 2.6, 3.4), Vector3(x, h + 0.7, z), C_LEAF)
+	_blob(nm + "C2", Vector3(2.3, 1.9, 2.3), Vector3(x + 0.75, h + 0.15, z + 0.4), C_LEAF.lightened(0.12))
 	_cyl(nm + "Pad", 1.7, 0.06, Vector3(x, 0.03, z), C_LEAF.darkened(0.3), false)
 
 
@@ -407,6 +410,21 @@ static func _house(nm: String, x0: float, z0: float, w: float, d: float, face: f
 			_window("%sWf%d" % [nm, k], Vector3(upper_x, 4.7, front_z), true, lit)
 			_window("%sWb%d" % [nm, k], Vector3(upper_x, 4.7, back_z), true, not lit)
 			_window("%sWg%d" % [nm, k], Vector3(lower_x, 1.5, zf + face * 0.03), true, lit)
+			_b("%sSillF%d" % [nm, k], Vector3(1.35, 0.1, 0.22), Vector3(upper_x, 3.9, front_z + face * 0.08), C_STONE, false)
+			_b("%sSillB%d" % [nm, k], Vector3(1.35, 0.1, 0.22), Vector3(upper_x, 3.9, back_z - face * 0.08), C_STONE, false)
+			_b("%sSillG%d" % [nm, k], Vector3(1.35, 0.1, 0.22), Vector3(lower_x, 0.72, zf + face * 0.11), C_STONE, false)
+			_b("%sLintF%d" % [nm, k], Vector3(1.4, 0.14, 0.2), Vector3(upper_x, 5.55, front_z + face * 0.06), C_STONE_D, false)
+		_b(nm + "Plinth", Vector3(w + 0.2, 0.4, d + 0.2), Vector3(cx, 0.2, cz), C_STONE_D, false)
+		_b(nm + "Belt", Vector3(w + 0.2, 0.2, d + 0.2), Vector3(cx, 3.3, cz), C_STONE_D, false)
+		_b(nm + "Corn", Vector3(w + 0.3, 0.22, ud + 0.3), Vector3(cx, 6.05, uz), C_STONE_D, false)
+		_b(nm + "Ridge", Vector3(0.22, 0.18, ud + 1.0), Vector3(cx, 7.9, uz), C_WOOD_D, false)
+		_b(nm + "Gutter", Vector3(0.1, 3.2, 0.1), Vector3(x0 + w + 0.05, 1.6, zf + face * 0.05), C_IRON, false)
+		_b(nm + "FlBox", Vector3(w * 0.55, 0.3, 0.35), Vector3(cx, 4.25, zf + face * 1.52), C_WOOD_D, false)
+		var blossoms: Array[Color] = [C_TERRA, C_OCHRE, C_CREAM, C_TERRA]
+		for k in range(4):
+			_b("%sBlos%d" % [nm, k], Vector3(0.22, 0.22, 0.22), Vector3(cx + (float(k) - 1.5) * w * 0.14, 4.5, zf + face * 1.52), blossoms[k], false)
+		if enter:
+			_door_frame(nm + "Door", cx, zf + face * 0.22, 1.9, 2.5, true)
 
 
 ## Arched stone bridge over the canal (deck top y 1.2 so the sewer bed stays walkable underneath).
@@ -818,3 +836,195 @@ static func _details_side() -> void:
 	_b("AlleyPave", Vector3(28.0, 0.06, 3.4), Vector3(-45.0, 0.03, 36.0), C_STONE_D.lightened(0.1), false)
 	_b("NBankPave", Vector3(58.0, 0.06, 2.6), Vector3(-30.0, 0.03, -44.8), C_STONE.lightened(0.1), false)
 	_b("AvePaveStripe", Vector3(22.0, 0.06, 0.5), Vector3(-26.0, 0.03, 0.0), C_SAND, false)
+
+
+# ---------------------------------------------------------------- extra visual detail (no collision)
+
+## A glowing box (lanterns, torches).
+static func _glow_box(nm: String, size: Vector3, pos: Vector3) -> void:
+	if not _full:
+		return
+	var host := _b(nm, size, pos, C_GLOW, false)
+	if host == null:
+		return
+	if _glow == null:
+		_glow = _new_material(C_GLOW)
+		_glow.emission_enabled = true
+		_glow.emission = C_GLOW
+		_glow.emission_energy_multiplier = 1.4
+	(host.get_child(0) as MeshInstance3D).material_override = _glow
+
+
+## Wall torch: an iron bracket and a flame.
+static func _torch(nm: String, pos: Vector3, faces_z: bool) -> void:
+	var bracket := Vector3(0.16, 0.5, 0.16)
+	_b(nm + "Br", bracket, pos, C_IRON, false)
+	_glow_box(nm + "Fl", Vector3(0.22, 0.3, 0.22), pos + Vector3(0.0, 0.38, 0.0))
+
+
+## Door frame: two posts and a lintel. `faces_z` doors sit in walls that run along x.
+static func _door_frame(nm: String, a: float, b_pos: float, width: float, height: float, faces_z: bool) -> void:
+	if not _full:
+		return
+	var half := width * 0.5 + 0.08
+	if faces_z:
+		_b(nm + "L", Vector3(width + 0.4, 0.2, 0.16), Vector3(a, height + 0.1, b_pos), C_WOOD_D, false)
+		_b(nm + "P0", Vector3(0.16, height, 0.16), Vector3(a - half, height * 0.5, b_pos), C_WOOD_D, false)
+		_b(nm + "P1", Vector3(0.16, height, 0.16), Vector3(a + half, height * 0.5, b_pos), C_WOOD_D, false)
+	else:
+		_b(nm + "L", Vector3(0.16, 0.2, width + 0.4), Vector3(a, height + 0.1, b_pos), C_WOOD_D, false)
+		_b(nm + "P0", Vector3(0.16, height, 0.16), Vector3(a, height * 0.5, b_pos - half), C_WOOD_D, false)
+		_b(nm + "P1", Vector3(0.16, height, 0.16), Vector3(a, height * 0.5, b_pos + half), C_WOOD_D, false)
+
+
+## Posts, a front flap and goods for one market stall (rot is the stall's rotation about y).
+static func _stall_extras(nm: String, x: float, z: float, rot: float, color: Color) -> void:
+	var fwd := Vector3(sin(rot), 0.0, cos(rot))
+	var right := Vector3(cos(rot), 0.0, -sin(rot))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var post_pos: Vector3 = Vector3(x, 1.2, z) + right * (1.4 * sx) + fwd * (0.85 * sz)
+			_b("%sPost%d%d" % [nm, int(sx), int(sz)], Vector3(0.12, 2.4, 0.12), post_pos, C_WOOD_D, false)
+	var flap := _b(nm + "Flap", Vector3(3.0, 0.35, 0.06), Vector3(x, 2.2, z) + fwd * 0.95, color.lightened(0.18), false)
+	if flap != null:
+		flap.rotation.y = rot
+	var fruit: Array[Color] = [C_TERRA, C_OCHRE, C_LEAF]
+	for k in range(3):
+		var goods := _b("%sGood%d" % [nm, k], Vector3(0.3, 0.22, 0.3), Vector3(x, 1.0, z) + right * ((float(k) - 1.0) * 0.7), fruit[k], false)
+		if goods != null:
+			goods.rotation.y = rot
+
+
+static func _details_more_center() -> void:
+	if not _full:
+		return
+	_side(1.0, "C")
+	# Fountain: rim, spouts.
+	_cyl("FountRim", 3.6, 0.15, Vector3(0.0, 0.97, 0.0), C_STONE.lightened(0.1), false)
+	for k in range(4):
+		var ang := PI * 0.5 * float(k)
+		_b("FountSpout%d" % k, Vector3(0.22, 0.22, 0.5), Vector3(sin(ang) * 0.8, 2.6, cos(ang) * 0.8), C_TEAL, false).rotation.y = ang
+	# Plaza checker paving outside the sand ring.
+	for ix in range(-8, 7):
+		for iz in range(-7, 7):
+			var tx := float(ix) * 2.0 + 1.0
+			var tz := float(iz) * 2.0 + 1.0
+			if absf(tx) < 7.5 and absf(tz) < 7.5:
+				continue
+			if (ix + iz) % 2 == 0:
+				_b("PlzTile_%d_%d" % [ix, iz], Vector3(1.9, 0.05, 1.9), Vector3(tx, 0.03, tz), C_PAVE.darkened(0.09), false)
+	var k := 0
+	var stall_colors: Array[Color] = [C_TERRA, C_TEAL, C_OCHRE, C_BRICK]
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			_stall_extras("Stall%d" % k, sx * 8.0, sz * 9.5, PI * 0.25 * sx * sz, stall_colors[k])
+			_b("BenchBack%d" % k, Vector3(0.15, 0.6, 2.4), Vector3(sx * 13.95, 0.8, sz * 5.0), C_WOOD_D, false)
+			_b("PlanterTop%d" % k, Vector3(2.2, 0.25, 0.8), Vector3(sx * 5.5, 0.92, sz * 3.4), C_LEAF, false)
+			for d in range(3):
+				var fc: Color = C_TERRA if d != 1 else C_OCHRE
+				_b("PlanterBlos%d_%d" % [k, d], Vector3(0.22, 0.22, 0.22), Vector3(sx * 5.5 + (float(d) - 1.0) * 0.7, 1.15, sz * 3.4), fc, false)
+			k += 1
+	# Town hall: column bases and capitals, door frames, roof merlons, flags.
+	for i in range(3):
+		var px := -6.0 + 6.0 * float(i)
+		_b("HallPilBase%d" % i, Vector3(1.1, 0.25, 1.1), Vector3(px, 0.125, -19.5), C_STONE, false)
+		_b("HallPilCap%d" % i, Vector3(1.1, 0.25, 1.1), Vector3(px, 2.7, -19.5), C_STONE, false)
+	for dx: float in [-3.5, 3.5]:
+		_door_frame("HallDoorS%d" % int(dx), dx, -15.62, 2.2, 2.2, true)
+		_door_frame("HallDoorN%d" % int(dx), dx, -23.38, 2.2, 2.2, true)
+	for i in range(10):
+		var mx := -8.1 + 1.8 * float(i)
+		_b("HallMerS%d" % i, Vector3(0.9, 0.6, 0.4), Vector3(mx, 4.4, -15.8), C_STONE, false)
+		_b("HallMerN%d" % i, Vector3(0.9, 0.6, 0.4), Vector3(mx, 4.4, -23.2), C_STONE, false)
+	for fx: float in [-8.6, 8.6]:
+		_b("HallPole%d" % int(fx), Vector3(0.1, 4.0, 0.1), Vector3(fx, 5.2, -22.6), C_IRON, false)
+		_b("HallFlag%d" % int(fx), Vector3(1.3, 0.8, 0.05), Vector3(fx + signf(fx) * -0.7, 6.6, -22.6), Color("#3F6FD6") if fx < 0.0 else Color("#D2483A"), false)
+	# Clock tower: corner pilasters, slit windows, hands.
+	for cx: float in [-2.05, 2.05]:
+		for cz: float in [-2.05, 2.05]:
+			_b("ClockPil%d%d" % [int(cx), int(cz)], Vector3(0.5, 11.0, 0.5), Vector3(cx, 8.7, -19.5 + cz), C_STONE_D, false)
+	for f in range(2):
+		var sgn := (float(f) - 0.5) * 2.0
+		_b("ClockHandMZ%d" % f, Vector3(0.1, 0.85, 0.05), Vector3(0.0, 11.9, -19.5 + sgn * 2.2), C_IRON, false)
+		_b("ClockHandHZ%d" % f, Vector3(0.7, 0.1, 0.05), Vector3(0.3, 11.5, -19.5 + sgn * 2.2), C_IRON, false)
+		_b("ClockHandMX%d" % f, Vector3(0.05, 0.85, 0.1), Vector3(sgn * 2.2, 11.9, -19.5), C_IRON, false)
+		_b("ClockHandHX%d" % f, Vector3(0.05, 0.1, 0.7), Vector3(sgn * 2.2, 11.5, -19.2), C_IRON, false)
+		_b("ClockSlitZ%d" % f, Vector3(0.7, 2.0, 0.08), Vector3(0.0, 7.5, -19.5 + sgn * 2.02), C_IRON, false)
+		_b("ClockSlitX%d" % f, Vector3(0.08, 2.0, 0.7), Vector3(sgn * 2.02, 7.5, -19.5), C_IRON, false)
+	# Inn: door frames and a window box, hanging-sign arm.
+	for dx: float in [-3.5, 3.5]:
+		_door_frame("InnDoorN%d" % int(dx), dx, 36.62, 1.8, 1.8, true)
+	_door_frame("InnDoorS", 0.0, 43.38, 1.8, 1.8, true)
+	_b("InnWinBox", Vector3(1.2, 0.25, 0.35), Vector3(0.0, 0.75, 36.5), C_WOOD_D, false)
+	_b("InnWinBoxTop", Vector3(1.1, 0.15, 0.3), Vector3(0.0, 0.92, 36.5), C_LEAF, false)
+	_b("InnSignArm", Vector3(0.1, 0.1, 0.9), Vector3(0.0, 3.4, 36.2), C_IRON, false)
+	# Canal: stone courses on both linings, bridge lanterns, sewer grates.
+	for cy: float in [-1.0, -1.6]:
+		_b("CanalCourseN%d" % int(cy * 10.0), Vector3(118.0, 0.12, 0.06), Vector3(0.0, cy, -41.96), C_STONE_D, false)
+		_b("CanalCourseS%d" % int(cy * 10.0), Vector3(118.0, 0.12, 0.06), Vector3(0.0, cy, -37.04), C_STONE_D, false)
+	for lx: float in [-2.0, 2.0]:
+		for lz: float in [-37.5, -41.5]:
+			_lamp("SpanCL%d%d" % [int(lx), int(lz)], lx, lz)
+	# Stone bands on the hall shaft hint at floors.
+	_b("ClockBandLow", Vector3(4.4, 0.3, 4.4), Vector3(0.0, 6.0, -19.5), C_STONE_D, false)
+	# Torches along the north and south walls (between the buttresses).
+	for tx: float in [-46.0, -28.0, -8.0, 8.0, 28.0, 46.0]:
+		_torch("TorchN%d" % int(tx), Vector3(tx, 6.3, -47.8), true)
+		_torch("TorchS%d" % int(tx), Vector3(tx, 6.3, 47.8), true)
+	# Arcade lanterns.
+	for lx: float in [-29.0, -21.0]:
+		_b("ArcCord%d" % int(lx), Vector3(0.04, 0.5, 0.04), Vector3(lx, 2.55, -10.0), C_IRON, false)
+		_glow_box("ArcLantern%d" % int(lx), Vector3(0.3, 0.4, 0.3), Vector3(lx, 2.15, -10.0))
+
+
+static func _details_more_side() -> void:
+	if not _full:
+		return
+	# Avenue checker paving (blue half of the avenue, x -53..-17).
+	for ix in range(0, 19):
+		for iz in range(-3, 3):
+			if (ix + iz) % 2 == 0:
+				_b("AveTile_%d_%d" % [ix, iz], Vector3(1.9, 0.05, 1.9), Vector3(-53.0 + 2.0 * float(ix), 0.03, 2.0 * float(iz) + 1.0), C_PAVE.darkened(0.1), false)
+	# Courtyard checker paving, leaving the spawn pad clear.
+	for ix in range(0, 10):
+		for iz in range(-8, 8):
+			var tx := -56.5 + 2.0 * float(ix)
+			var tz := 2.0 * float(iz) + 1.0
+			if tx > -51.0 and tx < -41.0 and absf(tz) < 7.0:
+				continue
+			if (ix + iz) % 2 == 0:
+				_b("CyTile_%d_%d" % [ix, iz], Vector3(1.9, 0.05, 1.9), Vector3(tx, 0.045, tz), C_PAVE.darkened(0.2), false)
+	# West wall: pilasters and torches.
+	for z: float in [-36.0, -24.0, -12.0, 12.0, 24.0, 36.0]:
+		_b("WestPil%d" % int(z), Vector3(1.2, 10.0, 1.6), Vector3(-59.4, 5.0, z), C_STONE_D, false)
+		_torch("TorchW%d" % int(z), Vector3(-59.7, 6.3, z + 3.0), false)
+	# Keep: door frames, corner turrets, arrow slits.
+	for dz: float in [-4.0, 4.0]:
+		_door_frame("KeepDoor%d" % int(dz), -50.13, dz, 1.9, 2.5, false)
+	for tz: float in [-8.3, 8.3]:
+		_cyl("KeepTur%d" % int(tz), 1.1, 2.4, Vector3(-56.3, 6.2, tz), C_STONE, false)
+		_b("KeepTurCap%d" % int(tz), Vector3(1.9, 0.25, 1.9), Vector3(-56.3, 7.5, tz), C_SLATE, false)
+	for sz: float in [-9.33, 9.33]:
+		for k in range(3):
+			_b("KeepSlit%d_%d" % [int(sz), k], Vector3(0.25, 1.1, 0.06), Vector3(-55.2 + 2.2 * float(k), 2.8, sz), C_IRON, false)
+	# Gate: sconces beside the main gate and hay bales in the courtyard corner.
+	for gz: float in [-3.7, 3.7]:
+		_torch("GateTorch%d" % int(gz * 10.0), Vector3(-34.4, 3.2, gz), false)
+	for hz in range(2):
+		_cyl("Hay%d" % hz, 0.55, 0.8, Vector3(-55.5 + 0.3 * float(hz), 0.4, 12.5 + 1.3 * float(hz)), C_SAND, false)
+	# Sewer grate at the west end of the canal.
+	for k in range(8):
+		_b("Grate%d" % k, Vector3(0.08, 1.6, 0.08), Vector3(-59.6, -1.1, -41.8 + 0.6 * float(k)), C_IRON, false)
+	_b("GrateTop", Vector3(0.1, 0.1, 5.0), Vector3(-59.6, -0.3, -39.5), C_IRON, false)
+	# Bridge lanterns on the west span.
+	for lx: float in [-32.0, -28.0]:
+		for lz: float in [-37.5, -41.5]:
+			_lamp("SpanWL%d%d" % [int(lx), int(lz)], lx, lz)
+	# Underpass: jambs and keystones on both mouths, a roof vent.
+	for uz: float in [16.95, 26.05]:
+		for jx: float in [-16.1, -12.9]:
+			_b("UbJamb%d%d" % [int(uz), int(jx)], Vector3(0.25, 2.8, 0.2), Vector3(jx, 1.4, uz), C_STONE_D, false)
+		_b("UbKey%d" % int(uz), Vector3(0.6, 0.5, 0.15), Vector3(-14.5, 2.95, uz), C_STONE, false)
+	_b("UbVent", Vector3(0.8, 1.2, 0.8), Vector3(-18.0, 4.8, 24.0), C_STONE_D, false)
+	# Shed: a gabled roof over the flat slab.
+	_prism("ShedRoofP", Vector3(8.0, 1.4, 6.0), Vector3(-20.5, 3.8, -30.5), C_TERRA)
