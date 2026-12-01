@@ -12,6 +12,10 @@ const GRAVITY := 18.0
 const MAX_STAMINA := 100.0
 const MAX_HEALTH := 100.0
 const RESPAWN_SECONDS := 4.0
+## Short invulnerability after (re)spawning; it ends early when the player shoots or throws.
+const SPAWN_PROTECTION_SECONDS := 2.0
+
+var spawn_protect_left := 0.0
 const JUMP_BUFFER_TIME := 0.14
 const COYOTE_TIME := 0.12
 const SLIDE_DURATION := 0.7
@@ -74,6 +78,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	rotation.y = look_yaw
+	spawn_protect_left = maxf(0.0, spawn_protect_left - delta)
 	if is_dead:
 		input_vector = Vector2.ZERO
 		velocity = Vector3.ZERO
@@ -147,7 +152,7 @@ func _physics_process(delta: float) -> void:
 	is_swimming = MapWorldBuilder.in_swim_zone(swim_map_index, global_position) and not is_dead
 
 func apply_damage(amount: float) -> bool:
-	if is_dead or amount <= 0.0:
+	if is_dead or amount <= 0.0 or spawn_protect_left > 0.0:
 		return false
 	health = maxf(0.0, health - amount)
 	if health <= 0.0:
@@ -170,6 +175,7 @@ func respawn_at(spawn_position: Vector3) -> void:
 	is_dead = false
 	reload_until_ms = 0
 	respawn_left = 0.0
+	spawn_protect_left = SPAWN_PROTECTION_SECONDS
 	stamina = MAX_STAMINA
 	input_vector = Vector2.ZERO
 	jump_requested = false

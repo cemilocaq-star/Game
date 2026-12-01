@@ -48,6 +48,7 @@ const GUEST_USER_PREFIX := "guest-"
 const OPEN_IDLE_QUIT_SECONDS := 600.0
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
+const SPAWN_SELECTOR := preload("res://scripts/spawn_selector.gd")
 const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
 const ARCADE_WEAPONS := {
 	"aether": {"name":"AETHER", "damage":34.0, "cooldown_ms":240, "range":65.0},
@@ -1009,6 +1010,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	var shot: Dictionary = WEAPON_FEEL.authoritative_shot(aim_direction, tracker, feel_profile, horizontal_speed, shooter.is_on_floor(), bool(shooter.sliding_active), aiming)
 	var safe_direction: Vector3 = shot.direction
 	_last_blaster_ms[peer_id] = now
+	shooter.spawn_protect_left = 0.0
 	shooter.shots_fired += 1
 	if weapon_id == "aether":
 		_award_weapon_mastery(shooter, "blaster", 1)
@@ -1086,6 +1088,7 @@ func _server_throw_grenade(direction: Vector3) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last_grenade_ms.get(peer_id, 0)) < 5000:
 		return
+	_server_players[peer_id].spawn_protect_left = 0.0
 	var user_id := str(_peer_users[peer_id])
 	var room_code := str(_user_rooms.get(user_id, ""))
 	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)):
@@ -1430,6 +1433,31 @@ func _ensure_room_world(code: String) -> SubViewport:
 	_room_worlds[code] = viewport
 	return viewport
 
+## Safest spawn for `player` in the room: out of enemy sight, far from enemies, not on top of anyone.
+func _pick_spawn(room_code: String, player: Node, salt: int) -> Vector3:
+	var room: Dictionary = _rooms.get(room_code, {})
+	var enemies: Array = []
+	var occupied: Array = []
+	var members: Dictionary = room.get("members", {})
+	for uid in members.keys():
+		var other_peer := int(members[uid])
+		if not _server_players.has(other_peer):
+			continue
+		var other = _server_players[other_peer]
+		if other == player or other.is_dead:
+			continue
+		occupied.append(other.global_position)
+		if str(player.team_id).is_empty() or str(other.team_id) != str(player.team_id):
+			enemies.append(other.global_position)
+	var space := _room_space(room_code)
+	var can_see := func(from: Vector3, to: Vector3) -> bool:
+		var query := PhysicsRayQueryParameters3D.create(Vector3(from.x, 1.7, from.z), Vector3(to.x, to.y + 1.4, to.z))
+		query.collision_mask = 1
+		var hit := space.intersect_ray(query)
+		return hit.is_empty() or hit.get("collider") is CharacterBody3D
+	var candidates := ARENA_LAYOUT.spawn_candidates(int(room.get("map_index", 0)), str(player.team_id))
+	return SPAWN_SELECTOR.pick(candidates, enemies, occupied, can_see, salt)
+
 func _room_space(code: String) -> PhysicsDirectSpaceState3D:
 	var world := _ensure_room_world(code)
 	if world != null:
@@ -1483,7 +1511,7 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		_shot_trackers.erase(peer_id)
 		_last_blaster_ms.erase(peer_id)
 		var assigned_map := int(room.get("map_index", 0))
-		_server_players[peer_id].respawn_at(ARENA_LAYOUT.spawn_position(assigned_map, str(_server_players[peer_id].team_id), room.members.size() - 1))
+		_server_players[peer_id].respawn_at(_pick_spawn(str(code), _server_players[peer_id], peer_id))
 		_server_players[peer_id].emote_id = ""
 		_server_players[peer_id].score = 0
 		_server_players[peer_id].kills = 0
@@ -1676,7 +1704,7 @@ func _server_process_rooms(delta: float) -> void:
 			if respawn_player.is_dead and str(room.get("mode", "")) != "demolition":
 				respawn_player.respawn_left = maxf(0.0, respawn_player.respawn_left - delta)
 				if respawn_player.respawn_left <= 0.0:
-					respawn_player.respawn_at(ARENA_LAYOUT.spawn_position(int(room.get("map_index", 0)), str(respawn_player.team_id), respawn_peer))
+					respawn_player.respawn_at(_pick_spawn(str(code), respawn_player, respawn_peer))
 		if str(room.get("mode", "ffa")) == "king_of_the_hill":
 			var red_inside := 0
 			var blue_inside := 0
@@ -1802,7 +1830,7 @@ func _server_step_meme_event(code: String, room: Dictionary, delta: float) -> vo
 		if not space.intersect_ray(query).is_empty():
 			return
 	room.event_actor = next
-	if next.distance_to(aim) <= 0.18 and target.apply_damage(target.health):
+	if next.distance_to(aim) <= 0.18 and _kill_ignoring_protection(target):
 		target.deaths += 1
 		target.kill_streak = 0
 		room.event_impact = true
@@ -1935,7 +1963,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"reload_left": maxf(0.0, float(player.reload_until_ms - now_ms) / 1000.0),
 			"equipped_weapon_id": player.equipped_weapon_id, "shots_hit": player.shots_hit, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
-			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left,
+			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))
 		}
 		if full_state:
@@ -2062,3 +2090,9 @@ func _client_peer_left(peer_id: int) -> void:
 func _exit_tree() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
+
+
+## Arena events (not players) kill outright, so spawn protection does not stop them.
+func _kill_ignoring_protection(target: Node) -> bool:
+	target.spawn_protect_left = 0.0
+	return target.apply_damage(target.health)

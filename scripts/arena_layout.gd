@@ -32,6 +32,17 @@ static func spawn_position(_map_index: int, team_id: String, slot: int = 0) -> V
 	return CITADEL.spawn_position(team_id, slot)
 
 
+## Every spawn point a player of `team_id` may use: its own side's eight slots, or both sides
+## for free-for-all (no team). The server picks the safest one with spawn_selector.gd.
+static func spawn_candidates(map_index: int, team_id: String) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	var teams: Array = [team_id] if team_id == "blue" or team_id == "red" else ["blue", "red"]
+	for team: String in teams:
+		for slot in range(8):
+			points.append(spawn_position(map_index, team, slot))
+	return points
+
+
 ## The solid base of the arena: {name, size, position, role}. Role is "floor", "wall", "stage" or
 ## "platform" so the client can pick a color for it.
 static func base_boxes(_map_index: int) -> Array[Dictionary]:
