@@ -1207,7 +1207,7 @@ func _build_arena() -> void:
 		_arena_sky.sky_horizon_color = sky_palette[1]
 	var role_colors := {
 		"floor": Color("#8E8573"),
-		"wall": Color("#6B6963"),
+		"wall": Color("#8A8478"),
 		"stage": Color("#A59B88"),
 		"platform": Color("#9A8F7C")
 	}

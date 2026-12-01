@@ -21,6 +21,13 @@ const MAX_CLIENTS := 32
 const ROOM_CAPACITY := 8
 const SNAPSHOT_INTERVAL := 0.033 # 30 snapshots/s (was 20): smoother interpolation, still cheap with partial snapshots
 const INPUT_SEND_MS := 33
+# XP is granted by the server only. match_xp is what gets saved at the end of the match (clamped to 50000 on save).
+const XP_PER_KILL := 25
+const XP_STREAK_STEP := 5 # extra XP per kill-streak step beyond the first kill
+const XP_STREAK_MAX_STEPS := 5
+const XP_ROUND_PARTICIPATION := 20
+const XP_ROUND_WIN := 100
+const XP_MATCH_CAP := 50000
 const FULL_STATE_EVERY := 10 # every Nth snapshot carries the slow fields (names, colours, xp...); the rest only the fast ones
 const NET_SYNC := preload("res://scripts/net_sync.gd")
 const WEAPON_FEEL := preload("res://scripts/weapon_feel.gd")
@@ -1057,6 +1064,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 					_award_weapon_mastery(shooter, "blaster", 35)
 				shooter.kill_streak += 1
 				shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
+				_award_kill_xp(room_code, shooter)
 				target.deaths += 1
 				target.kill_streak = 0
 				_award_killstreak(room_code, peer_id)
@@ -1167,6 +1175,7 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 					_award_weapon_mastery(_server_players[owner_peer], "grenade", 45)
 					_server_players[owner_peer].kill_streak += 1
 					_server_players[owner_peer].best_kill_streak = maxi(_server_players[owner_peer].best_kill_streak, _server_players[owner_peer].kill_streak)
+					_award_kill_xp(room_code, _server_players[owner_peer])
 					_award_killstreak(room_code, owner_peer)
 					_broadcast_kill_feed(room_code, owner_peer, target_peer, "GRENADE")
 				_server_players[owner_peer].score += 8 + (45 if killed else 0)
@@ -1176,6 +1185,24 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 		if member_peer > 0:
 			rpc_id(member_peer, "_client_grenade_explode", int(grenade.get("id", 0)), blast_position)
 
+
+
+## XP for a kill: a flat amount plus a small bonus that grows with the current kill streak.
+func _award_kill_xp(room_code: String, player) -> void:
+	var steps := clampi(int(player.kill_streak) - 1, 0, XP_STREAK_MAX_STEPS)
+	_award_xp(room_code, player, XP_PER_KILL + steps * XP_STREAK_STEP)
+
+
+## Adds XP to the running total (shown in the HUD) and to the match XP that is saved when the match ends.
+## The DOUBLE_XP event doubles it for everybody in the room.
+func _award_xp(room_code: String, player, amount: int) -> void:
+	if player == null or amount <= 0:
+		return
+	var room: Dictionary = _rooms.get(room_code, {})
+	if str(room.get("event_id", "")) == "DOUBLE_XP":
+		amount *= 2
+	player.match_xp = mini(XP_MATCH_CAP, int(player.match_xp) + amount)
+	player.xp = int(player.xp) + amount
 
 
 func _award_weapon_mastery(player, weapon_id: String, amount: int) -> void:
@@ -1721,6 +1748,8 @@ func _server_process_rooms(delta: float) -> void:
 					finished_player.input_vector = Vector2.ZERO
 					finished_player.velocity = Vector3.ZERO
 					finished_player.set_physics_process(false)
+					var round_xp := XP_ROUND_PARTICIPATION + (XP_ROUND_WIN if str(finished_player.match_outcome) == "win" else 0)
+					_award_xp(str(code), finished_player, round_xp)
 					_persist_room_member_result(str(code), str(uid), finished_player)
 		_rooms[code] = room
 	if _snapshot_accumulator >= SNAPSHOT_INTERVAL:

@@ -74,6 +74,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 	_inn()
 	_bell_tower()
 	_avenue_center()
+	_details_center()
 	for side in [1.0, -1.0]:
 		_side(side, "B" if side > 0.0 else "R")
 		_base()
@@ -81,6 +82,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 		_mid_blocks()
 		_south_district()
 		_props()
+		_details_side()
 	_root = null
 
 
@@ -322,6 +324,7 @@ static func _lamp(nm: String, x: float, z: float) -> void:
 static func _tree(nm: String, x: float, z: float, h: float = 3.2) -> void:
 	_cyl(nm + "T", 0.28, h, Vector3(x, h * 0.5, z), C_WOOD_D)
 	_blob(nm + "C", Vector3(3.4, 2.6, 3.4), Vector3(x, h + 0.7, z), C_LEAF)
+	_cyl(nm + "Pad", 1.7, 0.06, Vector3(x, 0.03, z), C_LEAF.darkened(0.3), false)
 
 
 static func _cart(nm: String, x: float, z: float, along_x: bool = true) -> void:
@@ -393,11 +396,17 @@ static func _house(nm: String, x0: float, z0: float, w: float, d: float, face: f
 	_b(nm + "Up", Vector3(w, 3.0, ud), Vector3(cx, 4.7, uz), wall_color.lightened(0.08))
 	_ramp(nm + "Rp", Vector3(x0 - 6.2, 0.0, bz), Vector3(x0 - 0.2, 3.2, bz), 1.5, 0.5, C_STONE_D)
 	if _full:
-		_b(nm + "Rf", Vector3(w + 0.8, 0.35, ud + 0.8), Vector3(cx, 6.375, uz), roof_color, false)
-		_b(nm + "Rg", Vector3(w + 0.4, 0.45, 0.4), Vector3(cx, 6.75, uz), C_WOOD_D, false)
+		_prism(nm + "Roof", Vector3(w + 0.9, 1.7, ud + 0.9), Vector3(cx, 7.05, uz), roof_color)
 		_b(nm + "Ch", Vector3(0.7, 1.8, 0.7), Vector3(x0 + 0.9, 7.0, uz), C_STONE_D, false)
+		var lit := (int(absf(x0) + absf(z0))) % 2 == 0
+		var front_z := zb + face * (ud + 0.03)
+		var back_z := zb - face * 0.03
 		for k in range(2):
-			_b("%sSh%d" % [nm, k], Vector3(0.9, 1.2, 0.08), Vector3(x0 + w * (0.25 + 0.5 * float(k)), 4.6, zb + face * (ud + 0.05)), C_WOOD_D, false)
+			var upper_x := x0 + w * (0.25 + 0.5 * float(k))
+			var lower_x := x0 + w * (0.2 + 0.6 * float(k))
+			_window("%sWf%d" % [nm, k], Vector3(upper_x, 4.7, front_z), true, lit)
+			_window("%sWb%d" % [nm, k], Vector3(upper_x, 4.7, back_z), true, not lit)
+			_window("%sWg%d" % [nm, k], Vector3(lower_x, 1.5, zf + face * 0.03), true, lit)
 
 
 ## Arched stone bridge over the canal (deck top y 1.2 so the sewer bed stays walkable underneath).
@@ -732,3 +741,80 @@ static func _props() -> void:
 	_b("PFenceB", Vector3(5.0, 0.9, 0.12), Vector3(-26.0, 0.45, -18.0), C_WOOD_D)
 	for i in range(3):
 		_banner("PWallBan%d" % i, -59.4, 7.0, -30.0 + 20.0 * float(i), _accent(), true)
+
+
+# ---------------------------------------------------------------- visual detail (no collision, skipped on the server)
+
+## Gabled roof (a triangular prism whose ridge runs along z).
+static func _prism(nm: String, size: Vector3, pos: Vector3, color: Color) -> void:
+	if not _full:
+		return
+	var host := Node3D.new()
+	host.name = "%s_%s" % [nm, _tag]
+	host.position = _p(pos)
+	var instance := MeshInstance3D.new()
+	var mesh := PrismMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.material_override = _mat(color)
+	host.add_child(instance)
+	_root.add_child(host)
+
+
+## A framed window pane. `faces_z` panes sit on walls that run along x. Lit panes glow warm.
+static func _window(nm: String, pos: Vector3, faces_z: bool, lit: bool) -> void:
+	if not _full:
+		return
+	var frame := Vector3(1.25, 1.55, 0.05) if faces_z else Vector3(0.05, 1.55, 1.25)
+	var pane := Vector3(0.95, 1.25, 0.08) if faces_z else Vector3(0.08, 1.25, 0.95)
+	_b(nm + "Fr", frame, pos, C_WOOD_D, false)
+	var host := _b(nm, pane, pos, Color("#33465C"), false)
+	if lit and host != null:
+		if _glow == null:
+			_glow = _new_material(C_GLOW)
+			_glow.emission_enabled = true
+			_glow.emission = C_GLOW
+			_glow.emission_energy_multiplier = 1.4
+		(host.get_child(0) as MeshInstance3D).material_override = _glow
+
+
+## Things shared by both halves: crenellations on the north and south walls, hall and inn windows.
+static func _details_center() -> void:
+	if not _full:
+		return
+	_side(1.0, "C")
+	for zn: float in [-48.25, 48.25]:
+		for i in range(35):
+			_b("MerlonNS%d_%d" % [int(zn), i], Vector3(1.0, 1.1, 0.5), Vector3(-51.0 + 3.0 * float(i), 11.45, zn), C_STONE, false)
+	for i in range(3):
+		var wx := -8.0 + 8.0 * float(i)
+		_window("HallWinS%d" % i, Vector3(wx, 1.5, -15.67), true, i != 1)
+		_window("HallWinN%d" % i, Vector3(wx, 1.5, -23.33), true, i == 1)
+	_window("InnWinN", Vector3(0.0, 1.5, 36.67), true, true)
+	_window("InnWinSA", Vector3(-3.5, 1.5, 43.33), true, true)
+	_window("InnWinSB", Vector3(3.5, 1.5, 43.33), true, false)
+	# Stone bands break up the tall perimeter walls (inner faces at x +-60 and z +-48).
+	for by: float in [3.2, 8.0]:
+		_b("BandN%d" % int(by), Vector3(SIZE.x, 0.4, 0.3), Vector3(0.0, by, -47.85), C_STONE, false)
+		_b("BandS%d" % int(by), Vector3(SIZE.x, 0.4, 0.3), Vector3(0.0, by, 47.85), C_STONE, false)
+	_b("PlazaCurbN", Vector3(30.0, 0.12, 0.3), Vector3(0.0, 0.06, -14.2), C_STONE, false)
+	_b("PlazaCurbS", Vector3(30.0, 0.12, 0.3), Vector3(0.0, 0.06, 14.2), C_STONE, false)
+
+
+## Things drawn once per team half (the other half is mirrored): west-wall merlons, keep and gate details, paving.
+static func _details_side() -> void:
+	if not _full:
+		return
+	for by: float in [3.2, 8.0]:
+		_b("BandW%d" % int(by), Vector3(0.3, 0.4, SIZE.y), Vector3(-59.85, by, 0.0), C_STONE, false)
+	for i in range(27):
+		_b("MerlonW%d" % i, Vector3(0.6, 1.1, 1.0), Vector3(-59.7, 11.45, -39.0 + 3.0 * float(i)), C_STONE, false)
+	for k in range(4):
+		var kz := -7.2 if k == 0 else (-1.8 if k == 1 else (1.8 if k == 2 else 7.2))
+		_window("KeepWin%d" % k, Vector3(-50.17, 2.4, kz), false, k % 2 == 0)
+	for gz: float in [-14.0, -6.5, 6.5, 14.0]:
+		_b("GateSlit%d" % int(gz * 2.0), Vector3(0.06, 1.2, 0.25), Vector3(-34.42, 3.4, gz), C_IRON, false)
+	_b("CyPave", Vector3(20.0, 0.06, 33.0), Vector3(-47.5, 0.03, 0.0), C_PAVE.darkened(0.08), false)
+	_b("AlleyPave", Vector3(28.0, 0.06, 3.4), Vector3(-45.0, 0.03, 36.0), C_STONE_D.lightened(0.1), false)
+	_b("NBankPave", Vector3(58.0, 0.06, 2.6), Vector3(-30.0, 0.03, -44.8), C_STONE.lightened(0.1), false)
+	_b("AvePaveStripe", Vector3(22.0, 0.06, 0.5), Vector3(-26.0, 0.03, 0.0), C_SAND, false)
