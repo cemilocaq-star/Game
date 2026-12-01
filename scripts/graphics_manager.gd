@@ -97,6 +97,7 @@ func _apply_quality() -> void:
 	if is_instance_valid(sunlight):
 		sunlight.shadow_enabled = resolved_quality in ["HIGH", "ULTRA"]
 		sunlight.light_energy = 0.9 if resolved_quality in ["HIGH", "ULTRA"] else 0.85
+		sunlight.light_color = Color("#FFE6BF") # warm sun against the cool ambient fill
 	if is_instance_valid(environment):
 		var high_quality := resolved_quality in ["HIGH", "ULTRA"]
 		environment.ambient_light_energy = 0.48 if high_quality else (0.48 if resolved_quality == "MEDIUM" else 0.48)
@@ -107,11 +108,14 @@ func _apply_quality() -> void:
 		environment.glow_hdr_threshold = 1.15
 		environment.adjustment_enabled = true
 		environment.adjustment_brightness = 1.0
-		environment.adjustment_contrast = 1.07 if high_quality else 0.853
-		environment.adjustment_saturation = 1.10 if high_quality else 0.854
-		environment.fog_enabled = resolved_quality == "ULTRA"
-		environment.fog_light_color = Color("#8298B8")
-		environment.fog_density = 0.004
+		# Clean, readable colour for the flat-shaded low-poly look (not washed out on weaker devices).
+		environment.adjustment_contrast = 1.08 if high_quality else 1.05
+		environment.adjustment_saturation = 1.2 if high_quality else 1.16
+		# Warm haze with depth: separates near and far shapes (cheap exponential fog on every tier).
+		environment.fog_enabled = true
+		environment.fog_light_color = Color("#D9BE98")
+		environment.fog_sky_affect = 0.0
+		environment.fog_density = 0.0028 if resolved_quality == "ULTRA" else (0.0022 if high_quality else 0.0018)
 
 func make_material(color: Color) -> Material:
 	if resolved_quality == "LOW":

@@ -1205,6 +1205,8 @@ func _build_arena() -> void:
 		var sky_palette: Array = MAP_SKY_PALETTES[ARENA_LAYOUT.sanitize_map(active_map_index)]
 		_arena_sky.sky_top_color = sky_palette[0]
 		_arena_sky.sky_horizon_color = sky_palette[1]
+		_arena_sky.ground_horizon_color = sky_palette[1]
+		_arena_sky.ground_bottom_color = Color(sky_palette[1]).darkened(0.4)
 	var role_colors := {
 		"floor": Color("#8E8573"),
 		"wall": Color("#8A8478"),
