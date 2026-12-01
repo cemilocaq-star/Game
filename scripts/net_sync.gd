@@ -19,6 +19,18 @@ const RECONCILE_NUDGE := 0.35
 const PLAYER_RADIUS := 0.38
 const PLAYER_HEIGHT := 1.8
 const PLAYER_HEIGHT_SLIDING := 1.0
+## Headshots: a hit in the top fifth of the capsule does 1.5x damage.
+const HEAD_ZONE_FRACTION := 0.2
+const HEADSHOT_MULTIPLIER := 1.5
+
+
+static func is_headshot(hit_point: Vector3, base: Vector3, height: float) -> bool:
+	return hit_point.y - base.y >= height * (1.0 - HEAD_ZONE_FRACTION)
+
+
+## Damage of one confirmed hit: the weapon's damage, times the headshot multiplier for head hits.
+static func hit_damage(base_damage: float, hit_point: Vector3, base: Vector3, height: float) -> float:
+	return base_damage * (HEADSHOT_MULTIPLIER if is_headshot(hit_point, base, height) else 1.0)
 
 
 ## Time-ordered samples of (time_ms, position, yaw) for one remote player.

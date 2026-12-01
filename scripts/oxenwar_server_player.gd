@@ -45,6 +45,7 @@ var equipped_weapon_id := "aether"
 var reload_until_ms := 0
 var shots_fired := 0
 var shots_hit := 0
+var headshots := 0
 var damage_dealt := 0.0
 var damage_received := 0.0
 var match_outcome := "abandoned"

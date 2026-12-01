@@ -30,6 +30,12 @@ static func look_sensitivity() -> float:
 static func touch_sensitivity() -> float:
 	return clampf(float(read_value("input", "touch_sensitivity", LOOK.DEFAULT_TOUCH_SENSITIVITY)), LOOK.MIN_TOUCH_SENSITIVITY, LOOK.MAX_TOUCH_SENSITIVITY)
 
+const MIN_HUD_OPACITY := 0.25
+
+## How visible the HUD is (1 = fully, 0.25 = faint); lets small phone screens show more of the arena.
+static func hud_opacity() -> float:
+	return clampf(float(read_value("input", "hud_opacity", 1.0)), MIN_HUD_OPACITY, 1.0)
+
 static func touch_acceleration() -> float:
 	return clampf(float(read_value("input", "touch_acceleration", LOOK.DEFAULT_TOUCH_ACCELERATION)), 0.0, 1.0)
 

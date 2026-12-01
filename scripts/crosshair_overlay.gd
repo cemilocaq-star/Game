@@ -6,11 +6,13 @@ const CROSSHAIR_COLOR := Color(0.88, 1.0, 0.96, 0.92)
 const CROSSHAIR_SHADOW := Color(0.0, 0.0, 0.0, 0.55)
 const HIT_COLOR := Color(1.0, 1.0, 1.0, 1.0)
 const KILL_COLOR := Color(1.0, 0.32, 0.30, 1.0)
+const HEADSHOT_COLOR := Color(1.0, 0.82, 0.18, 1.0)
 const HIT_DURATION := 0.22
 const DAMAGE_DURATION := 0.55
 
 var _hit_left := 0.0
 var _hit_was_kill := false
+var _hit_was_headshot := false
 var _damage_left := 0.0
 var _damage_strength := 0.0
 
@@ -20,9 +22,10 @@ func _ready() -> void:
 	z_index = 5
 
 ## Short "X" marker around the crosshair when one of our shots was confirmed by the server.
-func flash_hit(is_kill: bool = false) -> void:
+func flash_hit(is_kill: bool = false, is_headshot: bool = false) -> void:
 	_hit_left = HIT_DURATION
 	_hit_was_kill = is_kill
+	_hit_was_headshot = is_headshot
 	queue_redraw()
 
 ## Red edge flash; `lost_health` (HP) scales how strong it is.
@@ -50,10 +53,10 @@ func _draw() -> void:
 	draw_circle(center, 1.8, CROSSHAIR_COLOR)
 	if _hit_left > 0.0:
 		var alpha := clampf(_hit_left / HIT_DURATION, 0.0, 1.0)
-		var marker_color := KILL_COLOR if _hit_was_kill else HIT_COLOR
+		var marker_color := HEADSHOT_COLOR if _hit_was_headshot else (KILL_COLOR if _hit_was_kill else HIT_COLOR)
 		marker_color.a = alpha
 		var inner := 8.0
-		var outer := 17.0 if _hit_was_kill else 14.0
+		var outer := 17.0 if (_hit_was_kill or _hit_was_headshot) else 14.0
 		for diagonal in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var normalized: Vector2 = diagonal.normalized()
 			draw_line(center + normalized * inner, center + normalized * outer, marker_color, 2.5)

@@ -205,6 +205,8 @@ func _action_button(label_text: String, icon: String, tint: Color) -> Button:
 func _add_input_rows(column: VBoxContainer, touch_device: bool) -> void:
 	column.add_child(_section("AIMING DOWN SIGHTS (x of normal)", "aim"))
 	_add_slider_row(column, "ads_sensitivity", LOOK.MIN_ADS_SENSITIVITY, 1.0, 0.01, USER_SETTINGS.ads_sensitivity(), "%.2fx")
+	column.add_child(_section("HUD OPACITY", "view"))
+	_add_slider_row(column, "hud_opacity", USER_SETTINGS.MIN_HUD_OPACITY, 1.0, 0.05, USER_SETTINGS.hud_opacity(), "%d%%", 100.0)
 	if not touch_device:
 		return
 	column.add_child(_section("TOUCH LOOK SPEED", "view"))

@@ -1036,6 +1036,8 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	# Lag compensation: test the ray against where each enemy was on the shooter's screen.
 	var rewind := NET_SYNC.clamp_rewind(view_delay_ms)
 	var target_peer := -1
+	var target_base := Vector3.ZERO
+	var target_height := NET_SYNC.PLAYER_HEIGHT
 	for candidate in room_peers:
 		if candidate == peer_id:
 			continue
@@ -1048,14 +1050,19 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 		if candidate_distance >= 0.0 and candidate_distance <= best_distance:
 			best_distance = candidate_distance
 			target_peer = candidate
+			target_base = candidate_base
+			target_height = candidate_height
 	if target_peer != -1:
 		endpoint = origin + safe_direction * best_distance
 		var target = _server_players[target_peer]
 		var same_team: bool = str(shooter.team_id) != "" and str(shooter.team_id) == str(target.get("team_id"))
-		if not same_team and target.has_method("apply_damage"):
-			var weapon_damage := float(weapon.damage)
+		if not same_team and target.has_method("apply_damage") and target.spawn_protect_left <= 0.0:
+			var head_hit := NET_SYNC.is_headshot(endpoint, target_base, target_height)
+			var weapon_damage := NET_SYNC.hit_damage(float(weapon.damage), endpoint, target_base, target_height)
 			var was_killed: bool = target.apply_damage(weapon_damage)
 			shooter.shots_hit += 1
+			if head_hit:
+				shooter.headshots += 1
 			if weapon_id == "aether":
 				_award_weapon_mastery(shooter, "blaster", 8)
 			shooter.damage_dealt += weapon_damage
@@ -1523,6 +1530,7 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		_server_players[peer_id].deaths = 0
 		_server_players[peer_id].shots_fired = 0
 		_server_players[peer_id].shots_hit = 0
+		_server_players[peer_id].headshots = 0
 		_server_players[peer_id].damage_dealt = 0.0
 		_server_players[peer_id].damage_received = 0.0
 		_server_players[peer_id].match_outcome = "abandoned"
@@ -1961,7 +1969,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"team_id": str(player.team_id), "emote_id": str(player.emote_id), "is_swimming": bool(player.is_swimming),
 			"score": player.score, "kills": player.kills, "deaths": player.deaths, "kill_streak": player.kill_streak,
 			"reload_left": maxf(0.0, float(player.reload_until_ms - now_ms) / 1000.0),
-			"equipped_weapon_id": player.equipped_weapon_id, "shots_hit": player.shots_hit, "damage_received": player.damage_received,
+			"equipped_weapon_id": player.equipped_weapon_id, "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))

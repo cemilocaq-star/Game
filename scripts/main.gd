@@ -204,6 +204,7 @@ var pause_menu
 # -1 = no authoritative state seen yet (avoids a false hit marker on the first snapshot).
 var _prev_local_hits := -1
 var _prev_local_kills := -1
+var _prev_local_headshots := -1
 var _prev_local_dead := false
 var _prev_local_health := -1.0
 var emote_wheel_button: Button
@@ -1110,7 +1111,7 @@ func _update_combat_feedback(state: Dictionary) -> void:
 	var health_now := float(state.get("health", 100.0))
 	if is_instance_valid(crosshair):
 		if _prev_local_hits >= 0 and hits > _prev_local_hits:
-			crosshair.flash_hit(kills > _prev_local_kills)
+			crosshair.flash_hit(kills > _prev_local_kills, int(state.get("headshots", 0)) > _prev_local_headshots)
 			if is_instance_valid(sfx):
 				sfx.play("kill" if kills > _prev_local_kills else "hit")
 		if _prev_local_health >= 0.0 and health_now < _prev_local_health - 0.5 and not bool(state.get("dead", false)):
@@ -1125,6 +1126,7 @@ func _update_combat_feedback(state: Dictionary) -> void:
 	_prev_local_dead = dead_now
 	_prev_local_hits = hits
 	_prev_local_kills = kills
+	_prev_local_headshots = int(state.get("headshots", 0))
 	_prev_local_health = health_now
 
 func _is_pause_open() -> bool:
@@ -1155,7 +1157,17 @@ func _on_sensitivity_changed(value: float) -> void:
 	if is_instance_valid(player):
 		player.look_sensitivity = value
 
+## Fades the HUD (not the crosshair) to the player's opacity setting.
+func _apply_hud_opacity() -> void:
+	if not is_instance_valid(_ui_root):
+		return
+	var opacity: float = USER_SETTINGS.hud_opacity()
+	for child in _ui_root.content.get_children():
+		if child is CanvasItem and child != crosshair:
+			child.modulate.a = opacity
+
 func _on_input_settings_changed() -> void:
+	_apply_hud_opacity()
 	# The pause menu has already saved the value; the player re-reads all touch, gyro and ADS settings.
 	if is_instance_valid(player):
 		player.load_input_settings()
@@ -1403,6 +1415,7 @@ func _build_hud() -> void:
 	pause_menu.sensitivity_changed.connect(_on_sensitivity_changed)
 	pause_menu.input_settings_changed.connect(_on_input_settings_changed)
 	hud_layer.add_child(pause_menu)
+	_apply_hud_opacity()
 	if touch:
 		_build_touch_controls(root)
 	if admin_available:

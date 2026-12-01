@@ -93,6 +93,8 @@ func _test_layout(touch: bool) -> void:
 		_check(menu.find_child("Slider_touch_sensitivity", true, false) == null, "pc: touch rows are hidden")
 	_check(menu.find_child("Slider_look_sensitivity", true, false) != null, "%s: the look sensitivity slider exists" % tag)
 	_check(menu.find_child("Slider_master_volume", true, false) != null, "%s: the volume slider exists" % tag)
+	var hud_slider = menu.find_child("Slider_hud_opacity", true, false)
+	_check(hud_slider != null and hud_slider.min_value >= 0.25 and hud_slider.max_value <= 1.0, "%s: the HUD opacity slider exists and cannot hide the HUD completely" % tag)
 
 	# A smaller window (a phone in landscape): the card shrinks, the two buttons stay on screen.
 	ui_root.content.size = Vector2(640.0, 330.0)
