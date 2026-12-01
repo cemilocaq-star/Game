@@ -28,6 +28,7 @@ const C_TEAL := Color("#5F8F8A")
 const C_LEAF := Color("#4F8A49")
 const C_WATER := Color("#3FA6B8")
 const C_GLOW := Color("#FFD27A")
+const STYLE := preload("res://scripts/maps/citadel_style.gd")
 const HOUSE_COLORS := [Color("#CF9B74"), Color("#D9B26B"), Color("#C47E66"), Color("#B8A58C"), Color("#9FB0A0"), Color("#C9A27A")]
 
 static var _root: Node3D
@@ -37,7 +38,6 @@ static var _tag: String = "C"
 static var _mats: Dictionary = {}
 static var _meshes: Dictionary = {}
 static var _shapes: Dictionary = {}
-static var _sphere: SphereMesh
 static var _glow: StandardMaterial3D
 
 
@@ -64,7 +64,6 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 	_mats.clear()
 	_meshes.clear()
 	_shapes.clear()
-	_sphere = null
 	_glow = null
 	_side(1.0, "C")
 	_perimeter()
@@ -76,6 +75,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 	_avenue_center()
 	_details_center()
 	_details_more_center()
+	_details_props_center()
 	for side in [1.0, -1.0]:
 		_side(side, "B" if side > 0.0 else "R")
 		_base()
@@ -85,6 +85,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 		_props()
 		_details_side()
 		_details_more_side()
+		_details_props_side()
 	_root = null
 
 
@@ -151,7 +152,29 @@ static func _new_material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.76
 	material.metallic = 0.04
+	STYLE.texture_material(material, _surface_kind(color))
 	return material
+
+
+## Which pixel texture a palette colour (or a lightened/darkened variant of it) gets.
+static func _surface_kind(color: Color) -> String:
+	var table: Array = [
+		[C_PAVE, "cobble"], [C_SAND, "ground"], [C_STONE, "stone"], [C_STONE_D, "stone"],
+		[C_MOSS, "leaf"], [C_WOOD, "wood"], [C_WOOD_D, "wood"], [C_PLASTER, "plaster"],
+		[C_OCHRE, "plaster"], [C_CREAM, "plaster"], [C_TEAL, "plaster"], [C_TERRA, "tile"],
+		[C_SLATE, "tile"], [C_BRICK, "brick"], [C_LEAF, "leaf"],
+		[Color("#8E8573"), "ground"], [Color("#7C8799"), "stone"], [Color("#9A8179"), "stone"], [Color("#8A8478"), "stone"],
+		[HOUSE_COLORS[2], "plaster"], [HOUSE_COLORS[3], "plaster"], [HOUSE_COLORS[4], "plaster"]
+	]
+	var best := ""
+	var best_distance := 0.1
+	for entry: Array in table:
+		var other: Color = entry[0]
+		var distance := Vector3(color.r - other.r, color.g - other.g, color.b - other.b).length()
+		if distance < best_distance:
+			best_distance = distance
+			best = entry[1]
+	return best
 
 
 static func _shape_for(size: Vector3) -> BoxShape3D:
@@ -208,12 +231,8 @@ static func _cyl(nm: String, radius: float, height: float, pos: Vector3, color: 
 		host.add_child(collision)
 	if _full:
 		var instance := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = radius * 0.9
-		mesh.bottom_radius = radius
-		mesh.height = height
-		mesh.radial_segments = 12
-		instance.mesh = mesh
+		instance.mesh = STYLE.low_cylinder()
+		instance.scale = Vector3(radius, height, radius)
 		instance.material_override = _mat(color)
 		host.add_child(instance)
 	_root.add_child(host)
@@ -223,15 +242,9 @@ static func _cyl(nm: String, radius: float, height: float, pos: Vector3, color: 
 static func _blob(nm: String, scale_value: Vector3, pos: Vector3, color: Color) -> void:
 	if not _full:
 		return
-	if _sphere == null:
-		_sphere = SphereMesh.new()
-		_sphere.radius = 0.5
-		_sphere.height = 1.0
-		_sphere.radial_segments = 10
-		_sphere.rings = 6
 	var instance := MeshInstance3D.new()
 	instance.name = "%s_%s" % [nm, _tag]
-	instance.mesh = _sphere
+	instance.mesh = STYLE.low_sphere()
 	instance.scale = scale_value
 	instance.position = _p(pos)
 	instance.material_override = _mat(color)
@@ -425,6 +438,12 @@ static func _house(nm: String, x0: float, z0: float, w: float, d: float, face: f
 			_b("%sBlos%d" % [nm, k], Vector3(0.22, 0.22, 0.22), Vector3(cx + (float(k) - 1.5) * w * 0.14, 4.5, zf + face * 1.52), blossoms[k], false)
 		if enter:
 			_door_frame(nm + "Door", cx, zf + face * 0.22, 1.9, 2.5, true)
+		_b(nm + "ChCap", Vector3(0.95, 0.2, 0.95), Vector3(x0 + 0.9, 8.0, uz), C_STONE, false)
+		var sign_colors: Array[Color] = [C_TEAL, C_TERRA, C_OCHRE]
+		var sign_x := x0 + w * 0.8
+		_b(nm + "SignBd", Vector3(0.08, 0.55, 0.9), Vector3(sign_x, 2.45, zf + face * 1.05), sign_colors[int(absf(x0 + z0)) % 3], false)
+		for k in range(2):
+			_b("%sSignCh%d" % [nm, k], Vector3(0.04, 0.45, 0.04), Vector3(sign_x, 2.9, zf + face * (0.78 + 0.54 * float(k))), C_IRON, false)
 
 
 ## Arched stone bridge over the canal (deck top y 1.2 so the sewer bed stays walkable underneath).
@@ -1028,3 +1047,89 @@ static func _details_more_side() -> void:
 	_b("UbVent", Vector3(0.8, 1.2, 0.8), Vector3(-18.0, 4.8, 24.0), C_STONE_D, false)
 	# Shed: a gabled roof over the flat slab.
 	_prism("ShedRoofP", Vector3(8.0, 1.4, 6.0), Vector3(-20.5, 3.8, -30.5), C_TERRA)
+
+
+# ---------------------------------------------------------------- low-poly props
+
+## A stone rock (flat-shaded blob).
+static func _rock(nm: String, pos: Vector3, size: Vector3) -> void:
+	_blob(nm, size, pos + Vector3(0.0, size.y * 0.3, 0.0), C_STONE_D)
+
+
+## A bush (flat-shaded blob) with a lighter top.
+static func _bush(nm: String, x: float, z: float, r: float) -> void:
+	_blob(nm, Vector3(r * 1.5, r, r * 1.5), Vector3(x, r * 0.45, z), C_LEAF.darkened(0.08))
+	_blob(nm + "T", Vector3(r, r * 0.7, r), Vector3(x + r * 0.2, r * 0.95, z - r * 0.1), C_LEAF.lightened(0.1))
+
+
+## Two stacked crates plus a sack (decoration only).
+static func _goods(nm: String, x: float, z: float, rot: float) -> void:
+	var low := _b(nm + "Cr0", Vector3(0.9, 0.7, 0.9), Vector3(x, 0.35, z), C_WOOD, false)
+	var top := _b(nm + "Cr1", Vector3(0.65, 0.55, 0.65), Vector3(x + 0.05, 0.97, z), C_WOOD_D, false)
+	if low != null:
+		low.rotation.y = rot
+	if top != null:
+		top.rotation.y = rot + 0.4
+	_blob(nm + "Sack", Vector3(0.6, 0.7, 0.5), Vector3(x + 0.95, 0.35, z + 0.3), C_SAND)
+
+
+static func _details_props_center() -> void:
+	if not _full:
+		return
+	_side(1.0, "C")
+	# Textured skins over the plain floor and inner wall faces (the base boxes only carry a flat colour).
+	var floor_color := Color("#8E8573")
+	var wall_color := Color("#8A8478")
+	_b("SkinFloorS", Vector3(119.9, 0.04, 85.0), Vector3(0.0, 0.02, 5.5), floor_color, false)
+	_b("SkinFloorN", Vector3(119.9, 0.04, 6.0), Vector3(0.0, 0.02, -45.0), floor_color, false)
+	_b("SkinBed", Vector3(119.9, 0.04, 5.0), Vector3(0.0, -1.98, -39.5), C_STONE_D, false)
+	_b("SkinWallN", Vector3(119.9, 10.0, 0.06), Vector3(0.0, 5.0, -47.97), wall_color, false)
+	_b("SkinWallS", Vector3(119.9, 10.0, 0.06), Vector3(0.0, 5.0, 47.97), wall_color, false)
+	for sx: float in [-1.0, 1.0]:
+		_b("SkinWallEW%d" % int(sx), Vector3(0.06, 10.0, 5.0), Vector3(sx * 59.97, 5.0, -45.5), wall_color, false)
+		_b("SkinWallEE%d" % int(sx), Vector3(0.06, 10.0, 84.0), Vector3(sx * 59.97, 5.0, 6.0), wall_color, false)
+	var k := 0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			_bush("FountBush%d" % k, sx * 2.6, sz * 5.6, 0.9)
+			_goods("StallGoods%d" % k, sx * 8.0, sz * 12.6, 0.3 * sx * sz)
+			k += 1
+	# North and south walls: stone buttresses between the torches.
+	for x: float in [-38.0, -18.0, 18.0, 38.0]:
+		for z: float in [-47.4, 47.4]:
+			_b("NSPil%d_%d" % [int(x), int(z)], Vector3(1.6, 10.0, 1.2), Vector3(x, 5.0, z), C_STONE_D, false)
+	# Moss patches on the north and south walls.
+	for x: float in [-52.0, -30.0, 4.0, 26.0, 50.0]:
+		_b("MossN%d" % int(x), Vector3(1.8, 1.3, 0.06), Vector3(x, 0.7, -47.96), C_MOSS, false)
+		_b("MossS%d" % int(x), Vector3(1.8, 1.3, 0.06), Vector3(x + 3.0, 0.7, 47.96), C_MOSS, false)
+	# Wooden benches beside the town hall.
+	_b("HallBench", Vector3(2.6, 0.5, 0.7), Vector3(-6.0, 0.25, -14.9), C_WOOD, false)
+	_b("HallBenchR", Vector3(2.6, 0.5, 0.7), Vector3(6.0, 0.25, -14.9), C_WOOD, false)
+
+
+static func _details_props_side() -> void:
+	# Courtyard well: the stone ring is solid (also on the server); the rest is decoration.
+	_cyl("WellRing", 1.0, 0.9, Vector3(-47.0, 0.45, 13.0), C_STONE, true)
+	if not _full:
+		return
+	_cyl("WellWater", 0.75, 0.05, Vector3(-47.0, 0.92, 13.0), C_WATER, false)
+	for sx: float in [-0.85, 0.85]:
+		_b("WellPost%d" % int(sx * 10.0), Vector3(0.14, 2.2, 0.14), Vector3(-47.0 + sx, 2.0, 13.0), C_WOOD_D, false)
+	_prism("WellRoof", Vector3(2.4, 0.9, 1.8), Vector3(-47.0, 3.55, 13.0), C_TERRA)
+	_b("WellBeam", Vector3(1.8, 0.12, 0.12), Vector3(-47.0, 2.8, 13.0), C_IRON, false)
+	_b("WellBucket", Vector3(0.3, 0.3, 0.3), Vector3(-47.0, 2.2, 13.0), C_WOOD, false)
+	# Bushes along the west wall, rocks on the canal bank.
+	for z: float in [-30.0, -18.0, 18.0, 30.0]:
+		_bush("WestBush%d" % int(z), -58.7, z, 0.8)
+	for x: float in [-52.0, -44.0, -26.0]:
+		_rock("BankRock%d" % int(x), Vector3(x, 0.0, -36.5), Vector3(1.3, 0.8, 1.0))
+	for z: float in [-40.0, -6.0, 22.0, 40.0]:
+		_b("MossW%d" % int(z), Vector3(0.06, 1.4, 1.6), Vector3(-59.96, 0.75, z), C_MOSS, false)
+	# Keep: a stone step in front of each door.
+	for dz: float in [-4.0, 4.0]:
+		_b("KeepStep%d" % int(dz), Vector3(1.0, 0.2, 2.6), Vector3(-49.6, 0.1, dz), C_STONE_D, false)
+	# Barrels and crates against the gatehouse inside the courtyard.
+	_goods("GateGoods", -40.0, -12.0, 0.2)
+	_goods("GateGoods2", -40.0, 12.0, -0.2)
+	for k in range(3):
+		_cyl("GateBarrel%d" % k, 0.42, 0.9, Vector3(-40.0 - 0.9 * float(k), 0.45, -14.6), C_WOOD_D, false)

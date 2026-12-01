@@ -1,5 +1,5 @@
 extends RefCounted
-## Batches only opaque, untextured, static world boxes. Physics bodies and source
+## Batches only opaque static world boxes, untextured or with a world-space triplanar texture. Physics bodies and source
 ## nodes stay intact; animated props, imported models and transparent water are excluded.
 static func batch_boxes(root: Node3D) -> Dictionary:
 	var groups: Dictionary = {}
@@ -38,8 +38,8 @@ static func _collect(node: Node, transform: Transform3D, groups: Dictionary) -> 
 		var next := transform * (child as Node3D).transform
 		if child is MeshInstance3D and child.mesh is BoxMesh and child.visible:
 			var mat := child.material_override as StandardMaterial3D
-			if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_texture == null and not mat.normal_enabled:
-				var key := str([mat.albedo_color,mat.roughness,mat.metallic,mat.emission_enabled,mat.emission,mat.emission_energy_multiplier,child.layers,child.cast_shadow])
+			if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and (mat.albedo_texture == null or (mat.uv1_triplanar and mat.uv1_world_triplanar)) and not mat.normal_enabled:
+				var key := str([mat.albedo_texture.get_instance_id() if mat.albedo_texture != null else 0,mat.uv1_scale,mat.albedo_color,mat.roughness,mat.metallic,mat.emission_enabled,mat.emission,mat.emission_energy_multiplier,child.layers,child.cast_shadow])
 				if not groups.has(key): groups[key] = []
 				var size: Vector3 = child.mesh.size
 				groups[key].append({"node":child,"transform":next * Transform3D(Basis.from_scale(size),Vector3.ZERO)})

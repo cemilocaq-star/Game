@@ -14,12 +14,22 @@ func run() -> void:
 	for map in range(1):
 		var world := WORLD.build(host,map)
 		var solids := world.find_children("*","CollisionShape3D",true,false)
+		var server_world := WORLD.build(host,map,false)
+		check(server_world.find_children("*","CollisionShape3D",true,false).size() == solids.size(),"map %d server and client collision counts match" % map)
+		server_world.queue_free()
 		var before: Array[Transform3D] = []
 		for node: MeshInstance3D in world.find_children("*","MeshInstance3D",true,false):
 			if node.mesh is BoxMesh:
 				before.append(world.global_transform.affine_inverse() * node.global_transform * Transform3D(Basis.from_scale(node.mesh.size),Vector3.ZERO))
 		var result := BATCH.batch_boxes(world)
 		check(world.find_children("*","CollisionShape3D",true,false).size() == solids.size(), "map %d collision count preserved" % map)
+		var textured := 0
+		for tb: MultiMeshInstance3D in world.find_children("*","MultiMeshInstance3D",true,false):
+			var tm := tb.material_override as StandardMaterial3D
+			if tm != null and tm.albedo_texture != null:
+				check(tm.uv1_triplanar and tm.uv1_world_triplanar,"textured batches use world triplanar mapping")
+				textured += 1
+		check(textured >= 5,"map %d batches its textured surfaces (%d textured batches)" % [map,textured])
 		var instances := 0
 		for batch: MultiMeshInstance3D in world.find_children("*","MultiMeshInstance3D",true,false):
 			for i in batch.multimesh.instance_count:
