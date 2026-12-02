@@ -25,6 +25,17 @@ func _near(a: float, b: float, tolerance: float = 0.0001) -> bool:
 	return absf(a - b) <= tolerance
 
 
+func _test_aim_assist() -> void:
+	_check(LOOK.assist_scale(10.0, 1.0) == 1.0, "no assist outside the cone")
+	_check(LOOK.assist_scale(0.0, 0.0) == 1.0, "assist off gives no slowdown")
+	_check(is_equal_approx(LOOK.assist_scale(0.0, 1.0), 1.0 - LOOK.ASSIST_MAX_SLOWDOWN), "full strength dead on slows to the maximum")
+	_check(LOOK.assist_scale(2.0, 1.0) > LOOK.assist_scale(0.5, 1.0), "closer to the enemy slows more")
+	_check(LOOK.assist_scale(1.0, 0.5) > LOOK.assist_scale(1.0, 1.0), "a lower strength slows less")
+	_check(LOOK.assist_scale(0.0, 5.0) >= 1.0 - LOOK.ASSIST_MAX_SLOWDOWN, "strength above 1 is clamped")
+	var value := SETTINGS.aim_assist()
+	_check(value >= 0.0 and value <= 1.0, "the aim assist setting is within 0..1")
+
+
 func _run() -> void:
 	_test_device_scale()
 	_test_touch_gain()
@@ -32,6 +43,7 @@ func _run() -> void:
 	_test_touch_turn()
 	_test_gyro()
 	_test_settings()
+	_test_aim_assist()
 	await _test_player()
 	await _test_pause_menu()
 	await _test_aim_button()

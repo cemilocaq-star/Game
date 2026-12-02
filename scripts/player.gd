@@ -78,6 +78,8 @@ var event_speed_scale := 1.0
 var score := 0
 var gyro_enabled := true
 var touch_sensitivity := 1.0
+## Set each frame by main.gd from the touch aim assist (1 = no slowdown).
+var look_assist_scale := 1.0
 var touch_acceleration := 0.0
 var ads_sensitivity := 0.72
 var gyro_sensitivity := 1.0
@@ -1133,13 +1135,19 @@ func _claim_look_finger(index: int) -> bool:
 func apply_touch_drag(relative: Vector2, speed: float) -> void:
 	if ui_blocked:
 		return
-	_turn_view(LOOK_CONTROL.touch_turn(relative, speed, look_sensitivity, touch_sensitivity, touch_acceleration, device_look_scale, _ads_look_scale()))
+	_turn_view(LOOK_CONTROL.touch_turn(relative, speed, look_sensitivity, touch_sensitivity, touch_acceleration, device_look_scale, _ads_look_scale()) * look_assist_scale)
 
 ## One frame of gyro aiming. Does nothing when gyro is off or the player cannot look (menus, defeat).
 func apply_gyro(rate: Vector3, delta: float) -> void:
 	if not gyro_enabled or ui_blocked or is_dead:
 		return
-	_turn_view(LOOK_CONTROL.gyro_turn(rate - gyro_bias, delta, look_sensitivity, gyro_sensitivity, _ads_look_scale(), gyro_invert_yaw, gyro_invert_pitch))
+	_turn_view(LOOK_CONTROL.gyro_turn(rate - gyro_bias, delta, look_sensitivity, gyro_sensitivity, _ads_look_scale(), gyro_invert_yaw, gyro_invert_pitch) * look_assist_scale)
+
+## Where the player is looking: {"origin": Vector3, "direction": Vector3}, or {} before the camera exists.
+func look_ray() -> Dictionary:
+	if _camera == null or not _camera.is_inside_tree():
+		return {}
+	return {"origin": _camera.global_position, "direction": -_camera.global_transform.basis.z}
 
 ## 1.0 at the hip, down to the ADS setting when fully zoomed in.
 func _ads_look_scale() -> float:

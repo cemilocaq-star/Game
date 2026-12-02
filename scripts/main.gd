@@ -23,6 +23,7 @@ const COMBAT_FX_SCRIPT = preload("res://scripts/combat_fx.gd")
 const CROSSHAIR_SCRIPT = preload("res://scripts/crosshair_overlay.gd")
 const PAUSE_MENU_SCRIPT = preload("res://scripts/pause_menu.gd")
 const USER_SETTINGS = preload("res://scripts/user_settings.gd")
+const LOOK_CONTROL = preload("res://scripts/look_control.gd")
 const MAP_WORLD_SCRIPT = preload("res://scripts/map_world_builder.gd")
 const FOOTSTEPS = preload("res://scripts/footstep_audio.gd")
 const AUDIO_BUSES = preload("res://scripts/audio_buses.gd")
@@ -204,6 +205,8 @@ var pause_menu
 # -1 = no authoritative state seen yet (avoids a false hit marker on the first snapshot).
 var _prev_local_hits := -1
 var _prev_local_kills := -1
+var _local_team_id := ""
+var _aim_assist_strength := 0.0
 var _prev_local_headshots := -1
 var _prev_local_dead := false
 var _prev_local_health := -1.0
@@ -991,6 +994,7 @@ func _process(delta: float) -> void:
 		crosshair.visible = not player.ui_blocked and not player.arsenal_open and not player.is_dead and not _round_finished
 	if OS.get_cmdline_user_args().has("--server"):
 		return
+	_update_aim_assist()
 	for grenade_id in _client_grenade_visuals.keys():
 		var entry: Dictionary = _client_grenade_visuals[grenade_id]
 		var grenade_node: Node3D = entry.get("node")
@@ -1106,6 +1110,9 @@ func _select_weapon(weapon_id: String) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _update_combat_feedback(state: Dictionary) -> void:
+	_local_team_id = str(state.get("team_id", ""))
+	if is_instance_valid(crosshair):
+		crosshair.set_protected(float(state.get("spawn_protect_left", 0.0)) > 0.0)
 	var hits := int(state.get("shots_hit", 0))
 	var kills := int(state.get("kills", 0))
 	var health_now := float(state.get("health", 100.0))
@@ -1166,8 +1173,50 @@ func _apply_hud_opacity() -> void:
 		if child is CanvasItem and child != crosshair:
 			child.modulate.a = opacity
 
+## Touch aim assist: slow the view a little while the crosshair is near an enemy we can see.
+func _update_aim_assist() -> void:
+	if not is_instance_valid(player):
+		return
+	player.look_assist_scale = 1.0
+	if _aim_assist_strength <= 0.0 or player.is_dead or player.ui_blocked:
+		return
+	var look: Dictionary = player.look_ray()
+	if look.is_empty():
+		return
+	var origin: Vector3 = look.origin
+	var direction: Vector3 = look.direction
+	var best_angle := 999.0
+	var best_point := Vector3.ZERO
+	for remote in remote_players.values():
+		if not is_instance_valid(remote) or remote.is_dead():
+			continue
+		if not _local_team_id.is_empty() and remote.team_id == _local_team_id:
+			continue
+		var point: Vector3 = remote.global_position + Vector3.UP * 1.2
+		var to_enemy := point - origin
+		if to_enemy.length() > LOOK_CONTROL.ASSIST_RANGE or to_enemy.length() < 0.5:
+			continue
+		var angle := rad_to_deg(direction.angle_to(to_enemy))
+		if angle < best_angle:
+			best_angle = angle
+			best_point = point
+	if best_angle >= LOOK_CONTROL.ASSIST_CONE_DEG:
+		return
+	# Walls hide enemies: no slowdown (and no tell) when something solid is in the way.
+	var query := PhysicsRayQueryParameters3D.create(origin, best_point)
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	if not player.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		return
+	player.look_assist_scale = LOOK_CONTROL.assist_scale(best_angle, _aim_assist_strength)
+
+func _refresh_aim_assist_setting() -> void:
+	var touch: bool = is_instance_valid(_ui_root) and _ui_root.is_touch
+	_aim_assist_strength = USER_SETTINGS.aim_assist() if touch else 0.0
+
 func _on_input_settings_changed() -> void:
 	_apply_hud_opacity()
+	_refresh_aim_assist_setting()
 	# The pause menu has already saved the value; the player re-reads all touch, gyro and ADS settings.
 	if is_instance_valid(player):
 		player.load_input_settings()
@@ -1416,6 +1465,7 @@ func _build_hud() -> void:
 	pause_menu.input_settings_changed.connect(_on_input_settings_changed)
 	hud_layer.add_child(pause_menu)
 	_apply_hud_opacity()
+	_refresh_aim_assist_setting()
 	if touch:
 		_build_touch_controls(root)
 	if admin_available:

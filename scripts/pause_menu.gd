@@ -211,6 +211,8 @@ func _add_input_rows(column: VBoxContainer, touch_device: bool) -> void:
 		return
 	column.add_child(_section("TOUCH LOOK SPEED", "view"))
 	_add_slider_row(column, "touch_sensitivity", LOOK.MIN_TOUCH_SENSITIVITY, LOOK.MAX_TOUCH_SENSITIVITY, 0.05, USER_SETTINGS.touch_sensitivity(), "%.2fx")
+	column.add_child(_section("AIM ASSIST (slows the view over enemies)", "aim"))
+	_add_slider_row(column, "aim_assist", 0.0, 1.0, 0.05, USER_SETTINGS.aim_assist(), "%d%%", 100.0)
 	column.add_child(_section("TOUCH ACCELERATION (faster swipes turn further)", "dash"))
 	_add_slider_row(column, "touch_acceleration", 0.0, 1.0, 0.05, USER_SETTINGS.touch_acceleration(), "%d%%", 100.0)
 	column.add_child(_section("GYRO", "rotate"))

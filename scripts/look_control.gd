@@ -59,6 +59,22 @@ static func ads_scale(ads_sensitivity: float, ads_blend: float) -> float:
 	return lerpf(1.0, clampf(ads_sensitivity, MIN_ADS_SENSITIVITY, 1.0), clampf(ads_blend, 0.0, 1.0))
 
 
+## Touch aim assist: the view slows down while the crosshair is close to a visible enemy, which
+## helps small-screen aiming without moving the crosshair for the player or touching the server.
+const ASSIST_CONE_DEG := 4.0
+const ASSIST_MAX_SLOWDOWN := 0.5
+const ASSIST_RANGE := 60.0
+
+
+## Look-speed multiplier (1 = none). `angle_deg` is the angle between the aim and the enemy,
+## `strength` the player's setting (0 off .. 1 full).
+static func assist_scale(angle_deg: float, strength: float) -> float:
+	if strength <= 0.0 or angle_deg >= ASSIST_CONE_DEG:
+		return 1.0
+	var closeness := 1.0 - clampf(angle_deg, 0.0, ASSIST_CONE_DEG) / ASSIST_CONE_DEG
+	return 1.0 - ASSIST_MAX_SLOWDOWN * clampf(strength, 0.0, 1.0) * smoothstep(0.0, 1.0, closeness)
+
+
 ## Radians to turn for a finger drag: Vector2(yaw, pitch) with the sign of the mouse path
 ## (dragging right turns right, dragging down looks down).
 static func touch_turn(relative: Vector2, speed: float, look_sensitivity: float, touch_sensitivity: float, acceleration: float, device: float, ads: float) -> Vector2:

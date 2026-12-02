@@ -13,6 +13,7 @@ const DAMAGE_DURATION := 0.55
 var _hit_left := 0.0
 var _hit_was_kill := false
 var _hit_was_headshot := false
+var _protected := false
 var _damage_left := 0.0
 var _damage_strength := 0.0
 
@@ -27,6 +28,12 @@ func flash_hit(is_kill: bool = false, is_headshot: bool = false) -> void:
 	_hit_was_kill = is_kill
 	_hit_was_headshot = is_headshot
 	queue_redraw()
+
+## A thin cyan ring around the crosshair while the server's spawn protection is active.
+func set_protected(on: bool) -> void:
+	if on != _protected:
+		_protected = on
+		queue_redraw()
 
 ## Red edge flash; `lost_health` (HP) scales how strong it is.
 func flash_damage(lost_health: float = 20.0) -> void:
@@ -51,6 +58,8 @@ func _draw() -> void:
 		draw_line(from_point + Vector2(1, 1), to_point + Vector2(1, 1), CROSSHAIR_SHADOW, 3.0)
 		draw_line(from_point, to_point, CROSSHAIR_COLOR, 2.0)
 	draw_circle(center, 1.8, CROSSHAIR_COLOR)
+	if _protected:
+		draw_arc(center, 24.0, 0.0, TAU, 40, Color(0.35, 0.9, 1.0, 0.75), 2.0)
 	if _hit_left > 0.0:
 		var alpha := clampf(_hit_left / HIT_DURATION, 0.0, 1.0)
 		var marker_color := HEADSHOT_COLOR if _hit_was_headshot else (KILL_COLOR if _hit_was_kill else HIT_COLOR)

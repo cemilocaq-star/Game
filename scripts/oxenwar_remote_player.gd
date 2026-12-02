@@ -17,6 +17,12 @@ var target_yaw := 0.0
 var _snapshots = NET_SYNC.SnapshotBuffer.new()
 var _sliding := false
 var _dead := false
+var team_id := ""
+
+
+func is_dead() -> bool:
+	return _dead
+
 var _grounded := true
 var _result_pose := ""
 var _weapon_id := ""
@@ -248,9 +254,10 @@ func _remote_material(color: Color) -> StandardMaterial3D:
 	material.roughness = 0.65
 	return material
 
-func apply_network_state(position_value: Vector3, yaw_value: float, sliding: bool = false, health: float = 100.0, dead: bool = false, team_id: String = "", emote_id: String = "", swimming: bool = false) -> void:
+func apply_network_state(position_value: Vector3, yaw_value: float, sliding: bool = false, health: float = 100.0, dead: bool = false, team_id_value: String = "", emote_id: String = "", swimming: bool = false) -> void:
 	target_position = position_value
 	target_yaw = yaw_value
+	team_id = team_id_value
 	_snapshots.push(Time.get_ticks_msec(), position_value, yaw_value)
 	if is_instance_valid(_swimwear_root):
 		_swimwear_root.visible = swimming

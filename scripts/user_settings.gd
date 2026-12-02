@@ -36,6 +36,10 @@ const MIN_HUD_OPACITY := 0.25
 static func hud_opacity() -> float:
 	return clampf(float(read_value("input", "hud_opacity", 1.0)), MIN_HUD_OPACITY, 1.0)
 
+## Touch aim assist strength (0 off .. 1 full); on by default at half strength.
+static func aim_assist() -> float:
+	return clampf(float(read_value("input", "aim_assist", 0.5)), 0.0, 1.0)
+
 static func touch_acceleration() -> float:
 	return clampf(float(read_value("input", "touch_acceleration", LOOK.DEFAULT_TOUCH_ACCELERATION)), 0.0, 1.0)
 
