@@ -21,7 +21,6 @@ required = [
     "supabase/migrations/20261109114858_oxenwar_free_accessories.sql",
     "supabase/migrations/20261109143000_oxenwar_hero_inspired_outfits.sql",
     "supabase/migrations/20261109170000_oxenwar_career_statistics.sql",
-    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
     "assets/audio/event-start.ogg", "assets/audio/event-freeze.ogg",
     "assets/audio/event-reward.ogg", "assets/audio/event-bonk.ogg",
@@ -38,7 +37,6 @@ for rel in required:
         errors.append(f"missing: {rel}")
 
 for rel in [
-    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
 ]:
     path = ROOT / rel

@@ -103,11 +103,11 @@ func _run() -> void:
 	_check(menu.auto_server_state == "online", "lookup finds the registered server")
 	_check(not host_field.visible, "server address box is hidden by default (advanced option)")
 	var demolition: Button = menu.find_child("Mode_demolition", true, false)
-	var jungle: Button = menu.find_child("Map_0", true, false)
-	_check(demolition != null and jungle != null, "mode card and map tile exist")
-	if demolition != null and jungle != null:
+	var map_tile: Button = menu.find_child("Map_0", true, false)
+	_check(demolition != null and map_tile != null, "mode card and map tile exist")
+	if demolition != null and map_tile != null:
 		demolition.pressed.emit()
-		jungle.pressed.emit()
+		map_tile.pressed.emit()
 	_check(menu.selected_game_mode == "demolition", "mode card selects Bomb Rush")
 	_check(menu.selected_map_index == 0, "map tile selects Citadel District")
 	start.pressed.emit()
