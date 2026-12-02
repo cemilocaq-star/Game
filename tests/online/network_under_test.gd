@@ -24,3 +24,16 @@ func _persist_session_result(_user_id: String, _session: Dictionary) -> void:
 
 func _persist_result_values(_user_id: String, _session_token: String, _score: int, _xp: int, _collections: Array, _kills: int, _deaths: int, _damage_dealt: float, _shots_fired: int, _shots_hit: int, _playtime_seconds: int, _outcome: String, _mastery_blaster_xp: int, _mastery_grenade_xp: int) -> bool:
 	return true
+
+
+## The production picker puts players on opposite sides of the 100 m Citadel, behind walls, which is
+## right for the game but useless for a shooting test. The test keeps both players together on the
+## open plaza (3 m apart, clear line of sight); the picker itself is covered by tests/test_spawn_selection.gd.
+func _pick_spawn(room_code: String, player: Node, _salt: int) -> Vector3:
+	var others := 0
+	var members: Dictionary = _rooms.get(room_code, {}).get("members", {})
+	for uid in members.keys():
+		var other_peer := int(members[uid])
+		if _server_players.has(other_peer) and _server_players[other_peer] != player and not _server_players[other_peer].is_dead:
+			others += 1
+	return Vector3(-1.5 + 3.0 * float(others), 1.5, 14.0)
