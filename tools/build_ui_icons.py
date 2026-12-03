@@ -12,15 +12,7 @@ import sys
 
 # semantic name used by the game -> game-icons.net file name
 ICONS = {
-    # weapons (one per weapon id in main.gd WEAPON_ORDER)
-    "w_aether": "ray-gun", "w_minicore": "uzi", "w_hand_cannon": "revolver", "w_pulse_carbine": "m3-grease-gun",
-    "w_star_piercer": "north-star-shuriken", "w_duck_launcher": "plastic-duck", "w_banana_boomerang": "banana",
-    "w_confetti_cannon": "party-popper", "w_prism_scepter": "crystal-wand", "w_vortex_orbiter": "orbit",
-    "w_comet_bow": "bow-arrow", "w_bubble_burst": "bubbles", "w_glitch_ray": "blaster", "w_meteor_mallet": "toy-mallet",
-    "w_frost_wand": "snowflake-1", "w_solar_lance": "sun-spear", "w_slime_slinger": "slime", "w_pixel_storm": "lightning-storm",
-    "w_thunder_drum": "drum", "w_moon_disc": "moon", "w_jellyfish_staff": "jellyfish", "w_portal_popper": "portal",
-    "w_rubber_chicken": "chicken", "w_ranger_rifle": "winchester-rifle", "w_heavy_sidearm": "pistol-gun",
-    "w_longshot": "arrow-scope", "w_rotary_arc": "minigun",
+    # weapon icons (w_<id>.png) are rendered from the weapon models by tools/build_weapon_icons.gd
     # gear
     "grenade": "grenade", "reload": "reload-gun-barrel", "aim": "crosshair", "hit": "bullseye", "ammo": "bullets",
     # movement and actions
@@ -94,7 +86,8 @@ def main() -> int:
         "They are licensed under [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/)",
         "(CC0 where marked). Icons made by Lorc, Delapouite and other contributors listed below.",
         "Changes: the black background square of each file was removed so the glyph is white on transparent and can be tinted.",
-        "Regenerate with `python3 tools/build_ui_icons.py <clone of game-icons/icons>`.", "",
+        "Regenerate with `python3 tools/build_ui_icons.py <clone of game-icons/icons>`.",
+        "The weapon icons (w_*.png) are not from game-icons.net: they are silhouettes rendered from the CC0 weapon models by `tools/build_weapon_icons.gd`.", "",
         "| In-game name | game-icons.net name | Author |", "|---|---|---|",
     ]
     lines += ["| %s | %s | %s |" % row for row in credits]

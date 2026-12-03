@@ -4,7 +4,7 @@ class_name ArcadePlayer
 const CharacterVisuals = preload("res://scripts/character_visuals.gd")
 const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const CharacterMotionRig = preload("res://scripts/character_motion_rig.gd")
-const ARCADE_WEAPON_VISUALS = preload("res://scripts/arcade_weapon_visuals.gd")
+const WEAPON_MODEL = preload("res://scripts/weapon_model.gd")
 const SKELETAL_AVATAR = preload("res://scripts/skeletal_avatar.gd")
 const WEAPON_FEEL = preload("res://scripts/weapon_feel.gd")
 const FOOTSTEPS = preload("res://scripts/footstep_audio.gd")
@@ -16,35 +16,9 @@ const WEAPON_HOLD = preload("res://scripts/weapon_hold.gd")
 const WEAPON_AUDIO = preload("res://scripts/weapon_audio.gd")
 const SFX_BANK_PLAYER = preload("res://scripts/sfx_bank.gd")
 
-const ARCADE_WEAPON_LOCAL := {
-	"aether": {"name":"AETHER BLASTER", "cooldown":0.24, "range":65.0, "color":Color("#8CEEFF")},
-	"minicore": {"name":"MINICORE", "cooldown":0.09, "range":46.0, "color":Color("#FF9B54")},
-	"hand_cannon": {"name":"NOVA HAND CANNON", "cooldown":0.68, "range":58.0, "color":Color("#F2D36D")},
-	"pulse_carbine": {"name":"PULSE CARBINE", "cooldown":0.18, "range":62.0, "color":Color("#76E6C5")},
-	"star_piercer": {"name":"STAR PIERCER", "cooldown":1.05, "range":92.0, "color":Color("#C6A0FF")},
-	"duck_launcher": {"name":"DUCK LAUNCHER", "cooldown":0.62, "range":42.0, "color":Color("#FFE56B")},
-	"banana_boomerang": {"name":"BANANA BOOMERANG", "cooldown":0.42, "range":38.0, "color":Color("#E7F26C")},
-	"confetti_cannon": {"name":"CONFETTI CANNON", "cooldown":0.11, "range":34.0, "color":Color("#FF83C8")},
-	"prism_scepter": {"name":"PRISM SCEPTER", "cooldown":0.32, "range":72.0, "color":Color("#E98BFF")},
-	"vortex_orbiter": {"name":"VORTEX ORBITER", "cooldown":0.15, "range":52.0, "color":Color("#7A9DFF")},
-	"comet_bow": {"name":"COMET BOW", "cooldown":0.90, "range":88.0, "color":Color("#F7A8FF")},
-	"bubble_burst": {"name":"BUBBLE BURST", "cooldown":0.25, "range":36.0, "color":Color("#8EEAFF")},
-	"glitch_ray": {"name":"GLITCH RAY", "cooldown":0.13, "range":60.0, "color":Color("#B6FF63")},
-	"meteor_mallet": {"name":"METEOR MALLET", "cooldown":0.70, "range":30.0, "color":Color("#FF815D")},
-	"frost_wand": {"name":"FROST WAND", "cooldown":0.28, "range":58.0, "color":Color("#8FCFFF")},
-	"solar_lance": {"name":"SOLAR LANCE", "cooldown":0.98, "range":86.0, "color":Color("#FFD46A")},
-	"slime_slinger": {"name":"SLIME SLINGER", "cooldown":0.36, "range":44.0, "color":Color("#B9F56E")},
-	"pixel_storm": {"name":"PIXEL STORM", "cooldown":0.08, "range":40.0, "color":Color("#80F6DB")},
-	"thunder_drum": {"name":"THUNDER DRUM", "cooldown":0.40, "range":55.0, "color":Color("#7DC8FF")},
-	"moon_disc": {"name":"MOON DISC", "cooldown":0.52, "range":68.0, "color":Color("#BCC7FF")},
-	"jellyfish_staff": {"name":"JELLYFISH STAFF", "cooldown":0.30, "range":50.0, "color":Color("#D39BFF")},
-	"portal_popper": {"name":"PORTAL POPPER", "cooldown":0.64, "range":62.0, "color":Color("#9C72FF")},
-	"rubber_chicken": {"name":"RUBBER CHICKEN", "cooldown":0.48, "range":32.0, "color":Color("#FFB56C")},
-	"ranger_rifle": {"name":"RANGER RIFLE", "cooldown":0.16, "range":68.0, "color":Color("#86D6B8")},
-	"heavy_sidearm": {"name":"HEAVY SIDEARM", "cooldown":0.60, "range":52.0, "color":Color("#F0BC77")},
-	"longshot": {"name":"LONGSHOT", "cooldown":1.25, "range":100.0, "color":Color("#AFC4FF")},
-	"rotary_arc": {"name":"ROTARY ARC", "cooldown":0.075, "range":48.0, "color":Color("#FF8A9C")}
-}
+## Name, cooldown, range, colour ... of every weapon: the catalog is the single source of truth.
+const WEAPON_CATALOG = preload("res://scripts/weapon_catalog.gd")
+const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 signal collected(points: int)
 signal reload_requested(weapon_id: String)
@@ -135,11 +109,12 @@ var _view_was_external := false
 var _prev_on_floor := true
 var _prev_fall_speed := 0.0
 const WEAPON_REST := Vector3(0.27, -0.24, -0.48)
+## The first-person model is drawn a little smaller than life so a long stock does not fill the screen.
+const VIEW_SCALE := 0.8
 var _weapon_equip_tween: Tween
 var _weapon_inspect_tween: Tween
 var _weapon_fire_tween: Tween
-var _weapon_idle_clock := 0.0
-var selected_weapon_id := "aether"
+var selected_weapon_id := WEAPON_CATALOG.DEFAULT_ID
 var arsenal_open := false
 ## Set by the HUD while a full-screen overlay (results, pause) is open: no firing or looking.
 var ui_blocked := false
@@ -347,10 +322,7 @@ func _process(delta: float) -> void:
 	if recoil_recovery > 0.0 and is_instance_valid(_camera) and not is_dead:
 		pitch = clampf(pitch - recoil_recovery, deg_to_rad(-82.0), deg_to_rad(82.0))
 		_camera.rotation.x = pitch
-	_weapon_idle_clock += delta
 	_update_weapon_view(delta)
-	if is_instance_valid(_blaster_model):
-		_animate_weapon_details()
 	# A raw mouse click on a HUD button must not fire: on desktop only shoot while the
 	# mouse is captured. Touch devices fire through the on-screen FIRE button instead.
 	var fire_input_allowed := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.is_touchscreen_available()
@@ -469,8 +441,7 @@ func _update_weapon_view(delta: float) -> void:
 func request_reload() -> bool:
 	if is_dead or arsenal_open or ui_blocked or _intro_left > 0.0 or _weapon_pose_locked():
 		return false
-	var cooldown := float(ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"]).get("cooldown", 0.24))
-	var started := _view_anim.start_reload(WEAPON_VIEW_ANIM.reload_duration(cooldown))
+	var started := _view_anim.start_reload(WEAPON_CATALOG.reload_seconds(selected_weapon_id))
 	if started:
 		reload_requested.emit(selected_weapon_id)
 	return started
@@ -482,27 +453,6 @@ func is_reloading() -> bool:
 
 func _weapon_pose_locked() -> bool:
 	return (_weapon_equip_tween != null and _weapon_equip_tween.is_running()) or (_weapon_inspect_tween != null and _weapon_inspect_tween.is_running())
-
-
-func _animate_weapon_details() -> void:
-	# Client-only decorative motion: spinning energy rings, orbiting accents and pulsing cores.
-	var phase := _weapon_idle_clock
-	var vortex_ring := _blaster_model.get_node_or_null("VortexRing") as Node3D
-	if is_instance_valid(vortex_ring):
-		vortex_ring.rotation.z = phase * 1.35
-	var rotary_ring := _blaster_model.get_node_or_null("RotaryArcFrontRing") as Node3D
-	if is_instance_valid(rotary_ring):
-		rotary_ring.rotation.z = phase * 2.8
-	for index in range(3):
-		var moon := _blaster_model.get_node_or_null("OrbitingMoon_%d" % index) as Node3D
-		if is_instance_valid(moon):
-			var angle := phase * 1.6 + TAU * float(index) / 3.0
-			moon.position = Vector3(cos(angle) * 0.25, sin(angle) * 0.18, -0.28)
-	var pulse := 1.0 + sin(phase * 4.0) * 0.055
-	for core_name in ["AetherCell", "PulseCore", "RangerSideCell", "SidearmChargeGem", "LongshotChargeCell", "RotaryArcPowerCore"]:
-		var core := _blaster_model.get_node_or_null(core_name) as Node3D
-		if is_instance_valid(core):
-			core.scale = Vector3.ONE * pulse
 
 
 func play_emote(emote_id: String) -> void:
@@ -630,13 +580,13 @@ func set_combat_dead(dead: bool) -> void:
 		_blaster_model.visible = not dead
 		_blaster_model.position = WEAPON_REST
 		_blaster_model.rotation = Vector3.ZERO
-		_blaster_model.scale = Vector3.ONE
+		_blaster_model.scale = Vector3.ONE * VIEW_SCALE
 	if not dead:
 		_blaster_cooldown = 0.0
 
 
 func set_selected_weapon(weapon_id: String) -> void:
-	if not ARCADE_WEAPON_LOCAL.has(weapon_id) or selected_weapon_id == weapon_id:
+	if not WEAPON_STATS.has(weapon_id) or selected_weapon_id == weapon_id:
 		return
 	selected_weapon_id = weapon_id
 	_setup_blaster()
@@ -666,12 +616,15 @@ func _setup_blaster() -> void:
 		_weapon_pivot = Node3D.new()
 		_weapon_pivot.name = "WeaponPivot"
 		_camera.add_child(_weapon_pivot)
-	var weapon_data: Dictionary = ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"])
+	var weapon_data: Dictionary = WEAPON_CATALOG.data(selected_weapon_id)
 	var weapon_color: Color = weapon_data.get("color", Color("#8CEEFF"))
-	_blaster_model = ARCADE_WEAPON_VISUALS.build_weapon(selected_weapon_id, weapon_color)
-	_blaster_model.position = Vector3(0.27, -0.24, -0.48)
+	_blaster_model = WEAPON_MODEL.build(selected_weapon_id, weapon_color)
+	_blaster_model.position = WEAPON_REST
+	_blaster_model.scale = Vector3.ONE * VIEW_SCALE
 	_blaster_model.visible = not is_dead
 	_weapon_pivot.add_child(_blaster_model)
+	var sight := _blaster_model.get_node_or_null("SightLine") as Node3D
+	_view_anim.configure(str(weapon_data["class"]), str(weapon_data["reload"]), float(weapon_data.cooldown), (sight.position * VIEW_SCALE) if sight != null else Vector3(0.0, 0.05, 0.0), WEAPON_REST)
 	_attach_tp_weapon()
 	if not is_instance_valid(_blaster_audio):
 		_blaster_audio = AudioStreamPlayer3D.new()
@@ -695,8 +648,8 @@ func _attach_tp_weapon() -> void:
 	var elbow := _motion_rig.get_node_or_null("ArmPivot_R/ElbowPivot") as Node3D
 	if not is_instance_valid(elbow):
 		return
-	var weapon_data: Dictionary = ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"])
-	_tp_weapon = ARCADE_WEAPON_VISUALS.build_weapon(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")))
+	var weapon_data: Dictionary = WEAPON_CATALOG.data(selected_weapon_id)
+	_tp_weapon = WEAPON_MODEL.build(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")))
 	_tp_weapon_info = WEAPON_HOLD.measure(_tp_weapon, selected_weapon_id)
 	_tp_weapon.scale = Vector3.ONE * WEAPON_HOLD.WEAPON_SCALE
 	_tp_weapon.position = WEAPON_HOLD.GLOVE_LOCAL - (_tp_weapon_info.grip as Vector3) * WEAPON_HOLD.WEAPON_SCALE
@@ -742,65 +695,17 @@ func inspect_weapon() -> void:
 	_weapon_inspect_tween.tween_property(_blaster_model, "scale", Vector3.ONE, 0.30)
 
 
-func _animate_weapon_fire() -> void:
-	if not is_instance_valid(_blaster_model):
-		return
-	if _weapon_fire_tween != null and _weapon_fire_tween.is_running():
-		_weapon_fire_tween.kill()
-	var kick := Vector3.ZERO
-	var tilt := Vector3.ZERO
-	var squash := Vector3.ONE
-	match selected_weapon_id:
-		"hand_cannon", "heavy_sidearm", "meteor_mallet", "thunder_drum":
-			kick = Vector3(0.0, -0.035, 0.0)
-			tilt = Vector3(deg_to_rad(-9.0), 0.0, deg_to_rad(-4.0))
-			squash = Vector3(0.96, 1.04, 0.94)
-		"comet_bow", "star_piercer", "solar_lance", "longshot":
-			kick = Vector3(0.0, 0.025, 0.0)
-			tilt = Vector3(deg_to_rad(5.0), 0.0, deg_to_rad(3.0))
-			squash = Vector3(1.04, 0.96, 1.06)
-		"prism_scepter", "frost_wand", "jellyfish_staff":
-			tilt = Vector3(0.0, 0.0, deg_to_rad(-13.0))
-			kick = Vector3(0.0, -0.045, 0.0)
-		"vortex_orbiter", "moon_disc", "banana_boomerang":
-			tilt = Vector3(0.0, deg_to_rad(12.0), deg_to_rad(7.0))
-			squash = Vector3(1.08, 0.94, 1.0)
-		"rubber_chicken", "duck_launcher", "bubble_burst", "slime_slinger":
-			tilt = Vector3(deg_to_rad(-5.0), 0.0, deg_to_rad(8.0))
-			kick = Vector3(0.0, -0.025, 0.0)
-		"ranger_rifle":
-			kick = Vector3(0.0, 0.008, 0.035)
-			tilt = Vector3(deg_to_rad(-2.5), 0.0, 0.0)
-		"rotary_arc":
-			kick = Vector3(0.0, 0.006, 0.045)
-			tilt = Vector3(deg_to_rad(-1.5), 0.0, deg_to_rad(1.0))
-		_:
-			kick = Vector3(0.0, 0.012, 0.055)
-			tilt = Vector3(deg_to_rad(-3.0), 0.0, 0.0)
-			squash = Vector3(0.98, 1.02, 0.96)
-	_weapon_fire_tween = create_tween()
-	_weapon_fire_tween.set_parallel(true)
-	_weapon_fire_tween.tween_property(_blaster_model, "rotation", tilt, 0.055).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_weapon_fire_tween.tween_property(_blaster_model, "position:y", -0.24 + kick.y, 0.055)
-	_weapon_fire_tween.tween_property(_blaster_model, "scale", squash, 0.055)
-	_weapon_fire_tween.chain().set_parallel(true)
-	_weapon_fire_tween.tween_property(_blaster_model, "rotation", Vector3.ZERO, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_weapon_fire_tween.tween_property(_blaster_model, "position:y", -0.24, 0.12)
-	_weapon_fire_tween.tween_property(_blaster_model, "scale", Vector3.ONE, 0.12)
-
-
 func _fire_blaster() -> void:
 	if is_dead or not is_instance_valid(_camera) or _blaster_cooldown > 0.0 or _weapon_pose_locked() or _intro_left > 0.0 or _view_anim.is_reloading():
 		return
-	_blaster_cooldown = float(ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"]).get("cooldown", 0.24))
+	_blaster_cooldown = float(WEAPON_CATALOG.data(selected_weapon_id).get("cooldown", 0.24))
 	_tp_kick = 1.0
 	if is_instance_valid(_avatar):
 		_avatar.fire()
-	_view_anim.fire(clampf(pow(_blaster_cooldown / 0.24, 0.55), 0.45, 1.8), 1.0 if randf() > 0.5 else -1.0)
-	_animate_weapon_fire()
+	_view_anim.fire(1.0, 1.0 if randf() > 0.5 else -1.0)
 	var origin := _camera.global_position
 	var direction := -_camera.global_basis.z.normalized()
-	var weapon_data: Dictionary = ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"])
+	var weapon_data: Dictionary = WEAPON_CATALOG.data(selected_weapon_id)
 	if third_person:
 		# Shoot from the head toward the point under the crosshair, not from the camera behind the body.
 		var aim_end := origin + direction * float(weapon_data.get("range", 65.0))
@@ -840,25 +745,34 @@ func _fire_blaster() -> void:
 		_blaster_audio.stream = WEAPON_AUDIO.stream(selected_weapon_id, WEAPON_AUDIO.OWN, randi() % WEAPON_AUDIO.VARIANTS)
 		_blaster_audio.pitch_scale = randf_range(0.985, 1.015)
 		_blaster_audio.play()
+	_show_muzzle_flash(weapon_data)
+
+## A short flash at the end of the barrel; it is a child of the weapon so it moves with the recoil.
+func _show_muzzle_flash(weapon_data: Dictionary) -> void:
+	if not is_instance_valid(_blaster_model):
+		return
+	var muzzle := _blaster_model.get_node_or_null("Muzzle") as Node3D
 	var flash := MeshInstance3D.new()
+	flash.name = "MuzzleFlash"
 	var flash_mesh := SphereMesh.new()
-	flash_mesh.radius = 0.065
-	flash_mesh.height = 0.13
+	var big := str(weapon_data["class"]) in ["shotgun", "break_action", "bolt"]
+	flash_mesh.radius = 0.055 if big else 0.032
+	flash_mesh.height = flash_mesh.radius * 2.0
 	flash.mesh = flash_mesh
-	var weapon_color: Color = ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"]).get("color", Color("#9AF7FF"))
-	flash.material_override = _blaster_material(weapon_color, 0.0, true)
-	flash.position = Vector3(0.0, 0.0, -0.48)
-	_camera.add_child(flash)
-	get_tree().create_timer(0.055).timeout.connect(flash.queue_free)
+	flash.scale = Vector3(1.0, 1.0, 1.7)
+	flash.material_override = _blaster_material(weapon_data.get("color", Color("#FFE7A3")), 0.0, true)
+	flash.position = muzzle.position + Vector3(0.0, 0.0, -0.03) if muzzle != null else Vector3(0.0, 0.0, -0.5)
+	_blaster_model.add_child(flash)
+	get_tree().create_timer(0.05).timeout.connect(flash.queue_free)
 
 func _show_blaster_beam(origin: Vector3, endpoint: Vector3) -> void:
 	var beam := MeshInstance3D.new()
-	beam.name = "AetherPulseTrail"
+	beam.name = "BulletTracer"
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.035, 0.035, 1.0)
+	mesh.size = Vector3(0.012, 0.012, 1.0)
 	beam.mesh = mesh
 	var material := StandardMaterial3D.new()
-	var beam_color: Color = ARCADE_WEAPON_LOCAL.get(selected_weapon_id, ARCADE_WEAPON_LOCAL["aether"]).get("color", Color("#35EFFF"))
+	var beam_color: Color = WEAPON_CATALOG.data(selected_weapon_id).get("color", Color("#35EFFF"))
 	material.albedo_color = Color(beam_color.r, beam_color.g, beam_color.b, 0.92)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled = true

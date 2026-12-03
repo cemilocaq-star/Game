@@ -91,10 +91,15 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	await _save("04_arsenal")
 	game.call("_toggle_arsenal")
-	for id in ["ranger_rifle", "heavy_sidearm", "longshot"]:
+	for id in ["pistol", "assault_rifle", "sniper"]:
 		game.call("_select_weapon", id)
 		await create_timer(0.7).timeout
 		await _save("weapon_" + id)
+		player.set("_aim_held", true)
+		await create_timer(0.6).timeout
+		await _save("weapon_" + id + "_ads")
+		player.set("_aim_held", false)
+		await create_timer(0.4).timeout
 	player.call("toggle_third_person")
 	await create_timer(0.4).timeout
 	await _save("05_third_person")

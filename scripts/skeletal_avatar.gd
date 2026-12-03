@@ -7,7 +7,7 @@ extends Node3D
 ## The model faces +Z in its own file, so it is turned half a circle to face -Z like everything else here.
 ## Feet are at y = 0 and the figure is scaled to HEIGHT metres.
 
-const ARCADE_WEAPON_VISUALS := preload("res://scripts/arcade_weapon_visuals.gd")
+const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
 const WEAPON_HOLD := preload("res://scripts/weapon_hold.gd")
 
 const MODEL_DIR := "res://assets/characters/kaykit/"
@@ -251,7 +251,7 @@ func set_weapon(weapon_id: String, color: Color) -> void:
 		_weapon_attachment.name = "RightHandSlot"
 		_weapon_attachment.bone_name = "handslot.r"
 		skeleton.add_child(_weapon_attachment)
-	var body := ARCADE_WEAPON_VISUALS.build_weapon(weapon_id, color)
+	var body := WEAPON_MODEL.build(weapon_id, color)
 	var info: Dictionary = WEAPON_HOLD.measure(body, weapon_id)
 	weapon_mount = Node3D.new()
 	weapon_mount.name = "HeldWeapon"

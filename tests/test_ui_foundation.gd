@@ -27,15 +27,11 @@ func _initialize() -> void:
 func _run() -> void:
 	# Icons
 	var missing: Array[String] = []
-	# The weapon list lives in main.gd; read it from there so a new weapon without an icon fails here.
-	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
-	var found := RegEx.create_from_string("const WEAPON_ORDER := \\[(.*?)\\]").search(source)
-	_check(found != null, "found WEAPON_ORDER in main.gd")
+	# The weapon list lives in the catalog; a new weapon without an icon fails here.
 	var weapon_ids: Array[String] = []
-	if found != null:
-		for id in found.get_string(1).split(","):
-			weapon_ids.append(id.strip_edges().trim_prefix('"').trim_suffix('"'))
-	_check(weapon_ids.size() >= 27, "read %d weapon ids" % weapon_ids.size())
+	for id: String in preload("res://scripts/weapon_catalog.gd").ORDER:
+		weapon_ids.append(id)
+	_check(weapon_ids.size() == 10, "read %d weapon ids" % weapon_ids.size())
 	for weapon_id in weapon_ids:
 		if not ICONS.has(ICONS.weapon_name(weapon_id)):
 			missing.append(ICONS.weapon_name(weapon_id))
@@ -43,7 +39,7 @@ func _run() -> void:
 	for name in ["grenade", "reload", "jump", "sprint", "slide", "dash", "interact", "emote", "settings", "inventory", "scoreboard", "arsenal", "lobby", "health", "stamina", "kill", "headshot", "assist", "damage", "hit", "timer", "e_duck_parade", "e_meteor_shower"]:
 		_check(ICONS.has(name) and ICONS.texture(name) != null, "icon %s loads" % name)
 	_check(ICONS.texture("no_such_icon") == null, "an unknown icon gives null, not a crash")
-	_check(ICONS.all_names().size() >= 90, "the library lists %d icons" % ICONS.all_names().size())
+	_check(ICONS.all_names().size() >= 70, "the library lists %d icons" % ICONS.all_names().size())
 
 	# Theme
 	var theme := THEME.make_theme()

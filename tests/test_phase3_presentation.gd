@@ -36,10 +36,10 @@ func _run() -> void:
 	_check(socket.transform.is_equal_approx(skeleton.get_bone_global_pose(shin)), "mesh attachment follows bone")
 	var remote := REMOTE.new()
 	host.add_child(remote)
-	for weapon_id: String in PLAYER.ARCADE_WEAPON_LOCAL:
+	for weapon_id: String in PLAYER.WEAPON_STATS:
 		remote.sync_weapon(weapon_id, false)
 		var weapon := remote.get("_weapon_mount") as Node3D
-		_check(weapon.name == "ArcadeWeapon_" + weapon_id, "equipped third-person model " + weapon_id)
+		_check(weapon.name == "Weapon_" + weapon_id, "equipped third-person model " + weapon_id)
 		remote.sync_weapon(weapon_id, true)
 		_check(remote.get("_weapon_mount") == weapon, "snapshot reuses selected mesh")
 		remote.play_weapon_fire(weapon_id)
@@ -66,5 +66,5 @@ func _run() -> void:
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
-		print("PASS: skeletal costume binding, all 27 replicated weapons, recoil and respawn")
+		print("PASS: skeletal costume binding, all replicated weapons, recoil and respawn")
 	quit(0 if failures.is_empty() else 1)

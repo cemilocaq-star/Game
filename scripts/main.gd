@@ -223,9 +223,8 @@ var lobby_panel: Control
 var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
 var _grenade_used_ms := -100000
-const WEAPON_ORDER := ["aether", "minicore", "hand_cannon", "pulse_carbine", "star_piercer", "duck_launcher", "banana_boomerang", "confetti_cannon", "prism_scepter", "vortex_orbiter", "comet_bow", "bubble_burst", "glitch_ray", "meteor_mallet", "frost_wand", "solar_lance", "slime_slinger", "pixel_storm", "thunder_drum", "moon_disc", "jellyfish_staff", "portal_popper", "rubber_chicken", "ranger_rifle", "heavy_sidearm", "longshot", "rotary_arc"]
-const WEAPON_DISPLAY := {"aether":"AETHER BLASTER", "minicore":"MINICORE", "hand_cannon":"NOVA HAND CANNON", "pulse_carbine":"PULSE CARBINE", "star_piercer":"STAR PIERCER", "duck_launcher":"DUCK LAUNCHER", "banana_boomerang":"BANANA BOOMERANG", "confetti_cannon":"CONFETTI CANNON", "prism_scepter":"PRISM SCEPTER", "vortex_orbiter":"VORTEX ORBITER", "comet_bow":"COMET BOW", "bubble_burst":"BUBBLE BURST", "glitch_ray":"GLITCH RAY", "meteor_mallet":"METEOR MALLET", "frost_wand":"FROST WAND", "solar_lance":"SOLAR LANCE", "slime_slinger":"SLIME SLINGER", "pixel_storm":"PIXEL STORM", "thunder_drum":"THUNDER DRUM", "moon_disc":"MOON DISC", "jellyfish_staff":"JELLYFISH STAFF", "portal_popper":"PORTAL POPPER", "rubber_chicken":"RUBBER CHICKEN", "ranger_rifle":"RANGER RIFLE", "heavy_sidearm":"HEAVY SIDEARM", "longshot":"LONGSHOT", "rotary_arc":"ROTARY ARC"}
-const WEAPON_ROLE := {"aether":"Energy blaster", "minicore":"Rapid pulse", "hand_cannon":"Heavy pulse", "pulse_carbine":"Balanced burst", "star_piercer":"Long-range prism", "duck_launcher":"Duck gag", "banana_boomerang":"Ricochet gag", "confetti_cannon":"Party burst", "prism_scepter":"Crystal beam", "vortex_orbiter":"Orbiting energy", "comet_bow":"Charged comet", "bubble_burst":"Bubble spray", "glitch_ray":"Pixel beam", "meteor_mallet":"Meteor bonk", "frost_wand":"Frost pulse", "solar_lance":"Solar charge", "slime_slinger":"Slime glob", "pixel_storm":"Voxel burst", "thunder_drum":"Thunder beat", "moon_disc":"Lunar ring", "jellyfish_staff":"Floating glow", "portal_popper":"Portal pulse", "rubber_chicken":"Squeaky chaos", "ranger_rifle":"Balanced rifle prop", "heavy_sidearm":"Heavy pulse sidearm", "longshot":"Precision prism", "rotary_arc":"Rotating energy array"}
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
+const WEAPON_ORDER: Array[String] = WEAPON_CATALOG.ORDER
 
 const RANK_THRESHOLDS := [
 	{"id":"bronze", "xp":0, "color":Color("#B87945")},
@@ -347,6 +346,7 @@ func _start_multiplayer_client() -> void:
 	add_child(network)
 	network.player_state_received.connect(_on_remote_player_state)
 	network.blaster_fx_received.connect(_on_blaster_fx_received)
+	network.pellet_fx_received.connect(_on_pellet_fx_received)
 	network.grenade_spawn_received.connect(_on_grenade_spawn_received)
 	network.grenade_exploded_received.connect(_on_grenade_exploded_received)
 	network.kill_feed_received.connect(_on_kill_feed_received)
@@ -541,7 +541,7 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 func _on_authoritative_local_state(state: Dictionary) -> void:
 	if not is_instance_valid(player):
 		return
-	var synced_weapon := str(state.get("equipped_weapon_id", "aether"))
+	var synced_weapon := str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID))
 	if WEAPON_ORDER.has(synced_weapon):
 		player.set_selected_weapon(synced_weapon)
 		_refresh_weapon_card(synced_weapon)
@@ -557,7 +557,7 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 	if is_instance_valid(weapon_mastery_label):
 		var blaster_xp := int(state.get("blaster_mastery_xp", 0))
 		var grenade_xp := int(state.get("grenade_mastery_xp", 0))
-		weapon_mastery_label.text = "BLASTER %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
+		weapon_mastery_label.text = "FIREARMS %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
 	player.stamina = float(state.get("stamina", player.stamina))
@@ -802,7 +802,7 @@ func _on_remote_player_state(peer_id: int, state: Dictionary) -> void:
 		state.get("accessory_id")
 	)
 	remote.set_big_head(active_event == "BIG_HEAD")
-	remote.sync_weapon(str(state.get("equipped_weapon_id", "aether")), bool(state.get("grounded", true)))
+	remote.sync_weapon(str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID)), bool(state.get("grounded", true)))
 	remote.set_aim_pitch(float(state.get("pitch", 0.0)))
 	remote.sync_reload(float(state.get("reload_left", 0.0)))
 	remote.apply_network_state(state.get("position", Vector3.ZERO), float(state.get("yaw", 0.0)), bool(state.get("sliding", false)), float(state.get("health", 100.0)), bool(state.get("dead", false)), str(state.get("team_id", "")), str(state.get("emote_id", "")), bool(state.get("is_swimming", false)))
@@ -821,20 +821,43 @@ func _on_blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Ve
 	if is_instance_valid(player) and player.is_inside_tree():
 		own_body.append(player.get_rid())
 		ears = player.global_position + Vector3.UP * 1.5
-	WORLD_AUDIO.play_at(self, WEAPON_AUDIO.stream(weapon_id, WEAPON_AUDIO.FAR, randi() % WEAPON_AUDIO.VARIANTS), origin, -7.0, 42.0, 9.0, ears, own_body, 1.0, "RemoteAetherPulseAudio", AUDIO_BUSES.WEAPONS)
+	WORLD_AUDIO.play_at(self, WEAPON_AUDIO.stream(weapon_id, WEAPON_AUDIO.FAR, randi() % WEAPON_AUDIO.VARIANTS), origin, -7.0, 42.0, 9.0, ears, own_body, 1.0, "RemoteWeaponAudio", AUDIO_BUSES.WEAPONS)
+	var beam_color: Color = PLAYER_SCRIPT.WEAPON_STATS.get(weapon_id, {}).get("color", Color("#FFE7A3"))
+	_spawn_tracer(origin, endpoint, beam_color)
+	if origin.distance_to(endpoint) < 64.0:
+		COMBAT_FX_SCRIPT.hit_impact(self, endpoint, weapon_id, beam_color, _impact_power(weapon_id))
+
+
+## The pellets of a shotgun blast (the first one arrives with _on_blaster_fx_received).
+func _on_pellet_fx_received(_shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String) -> void:
+	var beam_color: Color = PLAYER_SCRIPT.WEAPON_STATS.get(weapon_id, {}).get("color", Color("#FFE7A3"))
+	for index in range(1, endpoints.size()):
+		_spawn_tracer(origin, endpoints[index], beam_color)
+		if origin.distance_to(endpoints[index]) < 40.0 and index % 2 == 0:
+			COMBAT_FX_SCRIPT.hit_impact(self, endpoints[index], weapon_id, beam_color, _impact_power(weapon_id))
+
+
+## Bullet size for impact effects: pellets are small, long-range rounds are bigger.
+func _impact_power(weapon_id: String) -> float:
+	var entry: Dictionary = WEAPON_CATALOG.data(weapon_id)
+	if int(entry.pellets) > 1:
+		return 0.55
+	return clampf(float(entry.damage) / 30.0, 0.7, 1.6)
+
+
+## A thin, short-lived tracer line from the muzzle to where the shot ended.
+func _spawn_tracer(origin: Vector3, endpoint: Vector3, color: Color) -> void:
 	var beam := MeshInstance3D.new()
-	beam.name = "RemoteAetherPulse"
+	beam.name = "RemoteBulletTracer"
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.035, 0.035, 1.0)
+	mesh.size = Vector3(0.012, 0.012, 1.0)
 	beam.mesh = mesh
 	var material := StandardMaterial3D.new()
-	var beam_colors := {"aether":Color("#35EFFF"), "minicore":Color("#FF9B54"), "hand_cannon":Color("#F2D36D"), "pulse_carbine":Color("#76E6C5"), "star_piercer":Color("#C6A0FF"), "duck_launcher":Color("#FFE56B"), "banana_boomerang":Color("#E7F26C"), "confetti_cannon":Color("#FF83C8"), "prism_scepter":Color("#E98BFF"), "vortex_orbiter":Color("#7A9DFF"), "comet_bow":Color("#F7A8FF"), "bubble_burst":Color("#8EEAFF"), "glitch_ray":Color("#B6FF63"), "meteor_mallet":Color("#FF815D"), "frost_wand":Color("#8FCFFF"), "solar_lance":Color("#FFD46A"), "slime_slinger":Color("#B9F56E"), "pixel_storm":Color("#80F6DB"), "thunder_drum":Color("#7DC8FF"), "moon_disc":Color("#BCC7FF"), "jellyfish_staff":Color("#D39BFF"), "portal_popper":Color("#9C72FF"), "rubber_chicken":Color("#FFB56C")}
-	var beam_color: Color = beam_colors.get(weapon_id, PLAYER_SCRIPT.ARCADE_WEAPON_LOCAL.get(weapon_id, {}).get("color", Color("#35EFFF")))
-	material.albedo_color = beam_color
+	material.albedo_color = Color(color.r, color.g, color.b, 0.85)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled = true
-	material.emission = beam_color
-	material.emission_energy_multiplier = 2.4
+	material.emission = color
+	material.emission_energy_multiplier = 2.0
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam.material_override = material
 	add_child(beam)
@@ -842,34 +865,7 @@ func _on_blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Ve
 	var up := Vector3.RIGHT if absf((endpoint - origin).normalized().dot(Vector3.UP)) > 0.97 else Vector3.UP
 	beam.look_at(endpoint, up)
 	beam.scale.z = maxf(0.05, origin.distance_to(endpoint))
-	get_tree().create_timer(0.085).timeout.connect(beam.queue_free)
-	if origin.distance_to(endpoint) < 64.0:
-		COMBAT_FX_SCRIPT.hit_impact(self, endpoint, weapon_id, beam_color)
-	if weapon_id == "duck_launcher" or weapon_id == "banana_boomerang" or weapon_id == "confetti_cannon":
-		var gag := MeshInstance3D.new()
-		gag.name = "ArcadeWeaponImpact"
-		if weapon_id == "banana_boomerang":
-			var banana := CapsuleMesh.new()
-			banana.radius = 0.11
-			banana.height = 0.42
-			gag.mesh = banana
-		else:
-			var gag_mesh := SphereMesh.new()
-			gag_mesh.radius = 0.18 if weapon_id == "duck_launcher" else 0.12
-			gag_mesh.height = 0.24 if weapon_id == "duck_launcher" else 0.18
-			gag.mesh = gag_mesh
-		var gag_material := StandardMaterial3D.new()
-		gag_material.albedo_color = beam_color
-		gag_material.emission_enabled = true
-		gag_material.emission = beam_color
-		gag_material.emission_energy_multiplier = 1.8
-		gag.material_override = gag_material
-		add_child(gag)
-		gag.global_position = endpoint
-		gag.rotation = Vector3(randf(), randf(), randf())
-		var gag_tween := create_tween()
-		gag_tween.tween_property(gag, "scale", Vector3.ZERO, 0.32)
-		gag_tween.tween_callback(gag.queue_free)
+	get_tree().create_timer(0.07).timeout.connect(beam.queue_free)
 
 func _on_grenade_spawn_received(grenade_id: int, origin: Vector3, launch_velocity: Vector3) -> void:
 	var grenade := MeshInstance3D.new()
@@ -959,12 +955,12 @@ func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_nam
 	fade.tween_property(entry, "modulate:a", 0.0, 0.45)
 	fade.tween_callback(entry.queue_free)
 
-## The kill feed carries the weapon's display name ("AETHER BLASTER") or "GRENADE"; this finds its icon.
+## The kill feed carries the weapon's display name ("ASSAULT RIFLE") or "GRENADE"; this finds its icon.
 func _kill_feed_icon(weapon_name: String) -> String:
 	if weapon_name.to_upper() == "GRENADE":
 		return "grenade"
 	for weapon_id: String in WEAPON_ORDER:
-		if str(WEAPON_DISPLAY.get(weapon_id, "")).to_upper() == weapon_name.to_upper():
+		if WEAPON_CATALOG.display_name(weapon_id).to_upper() == weapon_name.to_upper():
 			return UI_ICONS.weapon_name(weapon_id)
 	return "kill"
 
@@ -1058,9 +1054,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var number_to_weapon := {KEY_1:"aether", KEY_2:"minicore", KEY_3:"hand_cannon", KEY_4:"pulse_carbine", KEY_5:"star_piercer", KEY_6:"duck_launcher", KEY_7:"banana_boomerang", KEY_8:"confetti_cannon"}
-		if number_to_weapon.has(event.keycode):
-			_select_weapon(str(number_to_weapon[event.keycode]))
+		# 1..9 pick the first nine weapons of the arsenal order, 0 the tenth.
+		var slot: int = event.keycode - KEY_1 if event.keycode >= KEY_1 and event.keycode <= KEY_9 else (9 if event.keycode == KEY_0 else -1)
+		if slot >= 0 and slot < WEAPON_ORDER.size():
+			_select_weapon(WEAPON_ORDER[slot])
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_H:
@@ -1529,7 +1526,7 @@ func _build_arsenal_panel(root: Control) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
@@ -1537,9 +1534,9 @@ func _build_arsenal_panel(root: Control) -> void:
 	var cell := maxf(row_height + 10.0, 66.0)
 	_arsenal_buttons.clear()
 	for weapon_id: String in WEAPON_ORDER:
-		var weapon_button := GAME_HUD.button(grid, "Weapon_" + weapon_id, UI_ICONS.weapon_name(weapon_id), "", "", UI_THEME.INK, Vector2(cell, cell))
+		var weapon_button := GAME_HUD.button(grid, "Weapon_" + weapon_id, UI_ICONS.weapon_name(weapon_id), "", "", UI_THEME.INK, Vector2(cell * 1.5, cell))
 		weapon_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		weapon_button.tooltip_text = str(WEAPON_DISPLAY[weapon_id])
+		weapon_button.tooltip_text = WEAPON_CATALOG.display_name(weapon_id)
 		weapon_button.pressed.connect(_preview_arsenal_weapon.bind(weapon_id))
 		_arsenal_buttons[weapon_id] = weapon_button
 	var detail := VBoxContainer.new()
@@ -1561,11 +1558,9 @@ func _build_arsenal_panel(root: Control) -> void:
 
 func _preview_arsenal_weapon(weapon_id: String) -> void:
 	_arsenal_choice = weapon_id
-	var stats: Dictionary = PLAYER_SCRIPT.ARCADE_WEAPON_LOCAL[weapon_id]
+	var stats: Dictionary = PLAYER_SCRIPT.WEAPON_STATS[weapon_id]
 	var current: bool = is_instance_valid(player) and player.selected_weapon_id == weapon_id
-	_arsenal_weapon_label.text = "%s\n%s  •  %.0f m  •  %.2f s" % [
-		WEAPON_DISPLAY[weapon_id], WEAPON_ROLE[weapon_id], stats.get("range", 65.0), stats.get("cooldown", 0.24)
-	]
+	_arsenal_weapon_label.text = "%s\n%s\n%s" % [WEAPON_CATALOG.display_name(weapon_id), WEAPON_CATALOG.role(weapon_id), WEAPON_CATALOG.summary(weapon_id)]
 	_arsenal_equip.caption = "Equipped" if current else "Equip"
 	_arsenal_equip.disabled = current
 	for id in _arsenal_buttons.keys():
@@ -2024,9 +2019,9 @@ func _request_grenade() -> void:
 
 func _refresh_weapon_card(weapon_id: String) -> void:
 	if is_instance_valid(equipped_weapon_label):
-		equipped_weapon_label.text = str(WEAPON_DISPLAY.get(weapon_id, weapon_id.to_upper()))
+		equipped_weapon_label.text = WEAPON_CATALOG.display_name(weapon_id)
 	if is_instance_valid(weapon_role_label):
-		weapon_role_label.text = str(WEAPON_ROLE.get(weapon_id, "")).to_upper()
+		weapon_role_label.text = WEAPON_CATALOG.role(weapon_id).to_upper()
 	if is_instance_valid(weapon_icon) and UI_ICONS.has(UI_ICONS.weapon_name(weapon_id)):
 		weapon_icon.texture = UI_ICONS.texture(UI_ICONS.weapon_name(weapon_id))
 

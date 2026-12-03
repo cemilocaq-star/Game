@@ -8,7 +8,7 @@ const HUD := preload("res://scripts/ui/game_hud.gd")
 const PLATE := preload("res://scripts/ui/hud_plate.gd")
 
 
-## `icon` is an icon library name ("w_aether", "grenade", ...).
+## `icon` is an icon library name ("w_assault_rifle", "grenade", ...).
 static func build(killer: String, victim: String, icon: String, local_name: String) -> Control:
 	var holder := HBoxContainer.new()
 	holder.name = "KillFeedEntry"

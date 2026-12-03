@@ -23,10 +23,11 @@ func _run() -> void:
 	_test_recoil()
 	_test_reload()
 	_test_switch_and_land()
+	_test_class_profiles()
 	_test_pivot()
 	_test_stability()
 	if failures.is_empty():
-		print("PASS: weapon sway, bob, ADS, recoil, reload, switch and stability")
+		print("PASS: weapon sway, bob, ADS, recoil, reload styles, cycling, class profiles, switch and stability")
 		quit(0)
 	else:
 		for failure in failures:
@@ -262,6 +263,93 @@ func _test_switch_and_land() -> void:
 	for index in range(60):
 		soft_low = minf(soft_low, soft.step(1.0 / 240.0, {}).position.y)
 	_check(soft_low > low * 0.5, "soft landings barely move it")
+
+
+func _test_class_profiles() -> void:
+	# Every reload style: zero at both ends, no pops, a clearly visible working pose, and it differs from the others.
+	var mids: Dictionary = {}
+	for style: String in ANIM.RELOAD_STYLES.keys():
+		var start: Dictionary = ANIM.reload_pose(0.0, style)
+		var finish: Dictionary = ANIM.reload_pose(1.0, style)
+		_check(start.position.length() < 0.0001 and start.rotation.length() < 0.0001, "%s reload starts at zero" % style)
+		_check(finish.position.length() < 0.0001 and finish.rotation.length() < 0.0001, "%s reload ends at zero" % style)
+		var last: Dictionary = start
+		var worst_position := 0.0
+		var worst_rotation := 0.0
+		var travelled := 0.0
+		for frame in range(1, 201):
+			var pose: Dictionary = ANIM.reload_pose(float(frame) / 200.0, style)
+			worst_position = maxf(worst_position, pose.position.distance_to(last.position))
+			worst_rotation = maxf(worst_rotation, pose.rotation.distance_to(last.rotation))
+			travelled += pose.position.distance_to(last.position)
+			last = pose
+		_check(worst_position < 0.02, "%s reload has no position pops (%f per 0.5%%)" % [style, worst_position])
+		_check(worst_rotation < deg_to_rad(9.0), "%s reload has no rotation pops (%f rad)" % [style, worst_rotation])
+		_check(travelled > 0.2, "%s reload has real motion (%f m travelled)" % [style, travelled])
+		var mid: Dictionary = ANIM.reload_pose(0.5, style)
+		var signature := "%.2f,%.2f,%.2f,%.2f" % [mid.position.x, mid.position.y, mid.rotation.x, mid.rotation.z]
+		_check(not mids.has(signature), "%s reload differs from %s" % [style, mids.get(signature, "")])
+		mids[signature] = style
+	_check(ANIM.RELOAD_STYLES.size() == 7, "seven reload styles (pistol, smg, rifle, shell, revolver, break, bolt)")
+	var unknown: Dictionary = ANIM.reload_pose(0.5, "nonsense")
+	_check(unknown.position == ANIM.reload_pose(0.5, "rifle").position, "an unknown reload style plays the rifle reload")
+
+	# Cycling by hand (pump, bolt): zero at both ends, visible in the middle, nothing for other styles.
+	for style in ["pump", "bolt"]:
+		var begin: Dictionary = ANIM.cycle_pose(0.0, style)
+		var end: Dictionary = ANIM.cycle_pose(1.0, style)
+		_check(begin.position.length() < 0.0001 and begin.rotation.length() < 0.0001, "%s cycle starts at zero" % style)
+		_check(end.position.length() < 0.0001 and end.rotation.length() < 0.0001, "%s cycle ends at zero" % style)
+		var reach := 0.0
+		for frame in range(101):
+			var pose: Dictionary = ANIM.cycle_pose(float(frame) / 100.0, style)
+			reach = maxf(reach, pose.position.length() + pose.rotation.length())
+		_check(reach > 0.03, "%s cycle moves the weapon (%f)" % [style, reach])
+	_check(ANIM.cycle_pose(0.5, "").position == Vector3.ZERO, "no cycle motion for semi and full auto weapons")
+
+	# Handling per class: aiming speed, draw time and sway weight follow the weapon type.
+	var pistol = ANIM.new()
+	pistol.configure("pistol", "pistol", 0.22, Vector3(0.0, 0.05, -0.05), REST)
+	var sniper = ANIM.new()
+	sniper.configure("bolt", "bolt", 1.3, Vector3(0.0, 0.1, -0.2), REST)
+	_check(pistol.ads_time < sniper.ads_time, "a pistol aims faster than a sniper rifle")
+	_check(pistol.switch_time < sniper.switch_time, "a pistol is drawn faster than a sniper rifle")
+	_check(pistol.weight < sniper.weight, "a sniper rifle trails the camera more than a pistol")
+	var settled_pistol := _simulate(pistol, 0.5, 1.0 / 60.0, {"aiming": true})
+	_check((REST + settled_pistol.position + Vector3(0.0, 0.05, -0.05)).x < 0.012, "an aimed pistol's sight is on the screen centre")
+	var bolt_shot = ANIM.new()
+	bolt_shot.configure("bolt", "bolt", 1.3, Vector3(0.0, 0.1, -0.2), REST)
+	bolt_shot.fire(1.0, 1.0)
+	var racked := false
+	for index in range(240):
+		bolt_shot.step(1.0 / 120.0, {})
+		if bolt_shot.cycle_t >= 0.0:
+			racked = true
+	_check(racked, "firing a bolt-action rifle works the bolt afterwards")
+	_check(bolt_shot.cycle_t < 0.0, "the bolt cycle finishes")
+	var rifle_shot = ANIM.new()
+	rifle_shot.configure("rifle", "rifle", 0.12, Vector3(0.0, 0.1, -0.2), REST)
+	rifle_shot.fire(1.0, 1.0)
+	for index in range(60):
+		rifle_shot.step(1.0 / 120.0, {})
+	_check(rifle_shot.cycle_t < 0.0, "an automatic rifle has no cycling motion")
+	# Recoil character: a revolver and a double barrel kick harder than a pistol or an SMG.
+	var kicks: Dictionary = {}
+	for weapon_class: String in ANIM.PROFILES.keys():
+		var probe = ANIM.new()
+		probe.configure(weapon_class, "rifle", 0.3, Vector3(0.0, 0.1, -0.2), REST)
+		probe.fire(1.0, 1.0)
+		kicks[weapon_class] = _peak(probe, true, 0.4, 1.0 / 240.0)
+	_check(float(kicks["break_action"]) > float(kicks["revolver"]) and float(kicks["revolver"]) > float(kicks["pistol"]) and float(kicks["pistol"]) > float(kicks["smg"]) * 0.9, "recoil grows with the weapon's punch (%s)" % str(kicks))
+	_check(float(kicks["shotgun"]) > float(kicks["rifle"]) * 1.5, "a shotgun kicks harder than a rifle")
+	# A reload with a style plays through and ends at rest.
+	for style: String in ANIM.RELOAD_STYLES.keys():
+		var runner = ANIM.new()
+		runner.configure("rifle", style, 0.3, Vector3(0.0, 0.1, -0.2), REST)
+		_check(runner.start_reload(2.0), "%s reload starts" % style)
+		_simulate(runner, 2.3, 1.0 / 60.0, {})
+		_check(not runner.is_reloading(), "%s reload ends" % style)
+		_check(_simulate(runner, 0.3, 1.0 / 60.0, {}).position.length() < 0.012, "%s reload leaves the weapon at rest" % style)
 
 
 func _test_pivot() -> void:

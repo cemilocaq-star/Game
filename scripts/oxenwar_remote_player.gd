@@ -3,7 +3,8 @@ extends Node3D
 
 const CharacterVisuals = preload("res://scripts/character_visuals.gd")
 const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
-const WEAPON_VISUALS := preload("res://scripts/arcade_weapon_visuals.gd")
+const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const PLAYER := preload("res://scripts/player.gd")
 const CharacterMotionRig = preload("res://scripts/character_motion_rig.gd")
 const SKELETAL_AVATAR := preload("res://scripts/skeletal_avatar.gd")
@@ -186,7 +187,7 @@ func _hide_legacy_visuals() -> void:
 func _sync_avatar_weapon() -> void:
 	if not is_instance_valid(_avatar):
 		return
-	var data: Dictionary = PLAYER.ARCADE_WEAPON_LOCAL.get(_weapon_id, {})
+	var data: Dictionary = PLAYER.WEAPON_STATS.get(_weapon_id, {})
 	_avatar.set_weapon(_weapon_id, data.get("color", Color.WHITE))
 
 
@@ -198,7 +199,7 @@ func set_aim_pitch(pitch: float) -> void:
 
 func sync_weapon(weapon_id: String, grounded: bool) -> void:
 	_grounded = grounded
-	if weapon_id == _weapon_id or not PLAYER.ARCADE_WEAPON_LOCAL.has(weapon_id):
+	if weapon_id == _weapon_id or not PLAYER.WEAPON_STATS.has(weapon_id):
 		return
 	_weapon_id = weapon_id
 	_reload_left = 0.0
@@ -213,8 +214,7 @@ func sync_reload(seconds_left: float) -> void:
 		_reload_left = 0.0
 		return
 	_reload_left = clampf(seconds_left, 0.0, 3.0)
-	var data: Dictionary = PLAYER.ARCADE_WEAPON_LOCAL.get(_weapon_id, {})
-	_reload_duration = preload("res://scripts/weapon_viewmodel_anim.gd").reload_duration(float(data.get("cooldown", 0.24)))
+	_reload_duration = WEAPON_CATALOG.reload_seconds(_weapon_id)
 
 
 func _attach_weapon() -> void:
@@ -223,8 +223,8 @@ func _attach_weapon() -> void:
 	if _weapon_id.is_empty() or not is_instance_valid(_motion_rig):
 		return
 	var hand := _motion_rig.get_node("ArmPivot_R/ElbowPivot") as Node3D
-	var data: Dictionary = PLAYER.ARCADE_WEAPON_LOCAL[_weapon_id]
-	_weapon_mount = WEAPON_VISUALS.build_weapon(_weapon_id, data.color)
+	var data: Dictionary = PLAYER.WEAPON_STATS[_weapon_id]
+	_weapon_mount = WEAPON_MODEL.build(_weapon_id, data.color)
 	_weapon_info = WEAPON_HOLD.measure(_weapon_mount, _weapon_id)
 	_weapon_mount.scale = Vector3.ONE * WEAPON_HOLD.WEAPON_SCALE
 	_weapon_mount.position = WEAPON_HOLD.GLOVE_LOCAL - (_weapon_info.grip as Vector3) * WEAPON_HOLD.WEAPON_SCALE

@@ -11,6 +11,7 @@ signal local_state_received(state: Dictionary)
 signal room_state_changed(state: Dictionary)
 signal invite_received(owner_name: String, room_code: String)
 signal blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Vector3, weapon_id: String)
+signal pellet_fx_received(shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String)
 signal grenade_spawn_received(grenade_id: int, origin: Vector3, velocity: Vector3)
 signal grenade_exploded_received(grenade_id: int, position: Vector3)
 signal kill_feed_received(killer_name: String, victim_name: String, weapon_name: String)
@@ -50,35 +51,9 @@ const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
 const SPAWN_SELECTOR := preload("res://scripts/spawn_selector.gd")
 const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
-const ARCADE_WEAPONS := {
-	"aether": {"name":"AETHER", "damage":34.0, "cooldown_ms":240, "range":65.0},
-	"minicore": {"name":"MINICORE", "damage":10.0, "cooldown_ms":90, "range":46.0},
-	"hand_cannon": {"name":"NOVA HAND CANNON", "damage":48.0, "cooldown_ms":680, "range":58.0},
-	"pulse_carbine": {"name":"PULSE CARBINE", "damage":20.0, "cooldown_ms":180, "range":62.0},
-	"star_piercer": {"name":"STAR PIERCER", "damage":70.0, "cooldown_ms":1050, "range":92.0},
-	"duck_launcher": {"name":"DUCK LAUNCHER", "damage":24.0, "cooldown_ms":620, "range":42.0},
-	"banana_boomerang": {"name":"BANANA BOOMERANG", "damage":16.0, "cooldown_ms":420, "range":38.0},
-	"confetti_cannon": {"name":"CONFETTI CANNON", "damage":8.0, "cooldown_ms":110, "range":34.0},
-	"prism_scepter": {"name":"PRISM SCEPTER", "damage":28.0, "cooldown_ms":320, "range":72.0},
-	"vortex_orbiter": {"name":"VORTEX ORBITER", "damage":17.0, "cooldown_ms":150, "range":52.0},
-	"comet_bow": {"name":"COMET BOW", "damage":56.0, "cooldown_ms":900, "range":88.0},
-	"bubble_burst": {"name":"BUBBLE BURST", "damage":12.0, "cooldown_ms":250, "range":36.0},
-	"glitch_ray": {"name":"GLITCH RAY", "damage":22.0, "cooldown_ms":130, "range":60.0},
-	"meteor_mallet": {"name":"METEOR MALLET", "damage":42.0, "cooldown_ms":700, "range":30.0},
-	"frost_wand": {"name":"FROST WAND", "damage":19.0, "cooldown_ms":280, "range":58.0},
-	"solar_lance": {"name":"SOLAR LANCE", "damage":62.0, "cooldown_ms":980, "range":86.0},
-	"slime_slinger": {"name":"SLIME SLINGER", "damage":15.0, "cooldown_ms":360, "range":44.0},
-	"pixel_storm": {"name":"PIXEL STORM", "damage":9.0, "cooldown_ms":80, "range":40.0},
-	"thunder_drum": {"name":"THUNDER DRUM", "damage":24.0, "cooldown_ms":400, "range":55.0},
-	"moon_disc": {"name":"MOON DISC", "damage":30.0, "cooldown_ms":520, "range":68.0},
-	"jellyfish_staff": {"name":"JELLYFISH STAFF", "damage":20.0, "cooldown_ms":300, "range":50.0},
-	"portal_popper": {"name":"PORTAL POPPER", "damage":38.0, "cooldown_ms":640, "range":62.0},
-	"rubber_chicken": {"name":"RUBBER CHICKEN", "damage":14.0, "cooldown_ms":480, "range":32.0},
-	"ranger_rifle": {"name":"RANGER RIFLE", "damage":24.0, "cooldown_ms":160, "range":68.0},
-	"heavy_sidearm": {"name":"HEAVY SIDEARM", "damage":44.0, "cooldown_ms":600, "range":52.0},
-	"longshot": {"name":"LONGSHOT", "damage":78.0, "cooldown_ms":1250, "range":100.0},
-	"rotary_arc": {"name":"ROTARY ARC", "damage":11.0, "cooldown_ms":75, "range":48.0}
-}
+## Server-side weapon numbers (damage, cooldown, range, pellets): the catalog is the single source of truth.
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
+const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 var is_dedicated_server := false
 ## Open server: no Supabase account, secret or ticket is needed; guests join with a name and a room code.
@@ -499,12 +474,12 @@ func request_invite_friend(friend_user_id: String) -> void:
 		rpc_id(1, "_server_invite_friend", friend_user_id)
 
 func request_select_weapon(weapon_id: String) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id):
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
 		rpc_id(1, "_server_select_weapon", weapon_id)
 
 ## `aim_direction` is where the crosshair points. The server adds the spread itself.
 func request_blaster_fire(weapon_id: String, aim_direction: Vector3, aiming: bool = false) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id) and aim_direction.length() > 0.9:
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id) and aim_direction.length() > 0.9:
 		rpc_id(1, "_server_blaster_fire", weapon_id, aim_direction.normalized(), view_delay_ms(), aiming)
 
 func _process(delta: float) -> void:
@@ -678,7 +653,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			"respawn_left": float(_server_players[peer_id].respawn_left) if _server_players.has(peer_id) else 0.0,
 			"kills": int(_server_players[peer_id].kills) if _server_players.has(peer_id) else 0,
 			"deaths": int(_server_players[peer_id].deaths) if _server_players.has(peer_id) else 0,
-			"equipped_weapon_id": str(_server_players[peer_id].equipped_weapon_id) if _server_players.has(peer_id) else "aether",
+			"equipped_weapon_id": str(_server_players[peer_id].equipped_weapon_id) if _server_players.has(peer_id) else WEAPON_CATALOG.DEFAULT_ID,
 			"team_id": str(_server_players[peer_id].team_id) if _server_players.has(peer_id) else "",
 			"kill_streak": int(_server_players[peer_id].kill_streak) if _server_players.has(peer_id) else 0,
 			"best_kill_streak": int(_server_players[peer_id].best_kill_streak) if _server_players.has(peer_id) else 0,
@@ -768,7 +743,7 @@ func _server_authenticate(ticket: String) -> void:
 		player.deaths = int(restored.get("deaths", 0))
 		player.blaster_mastery_xp = int(restored.get("blaster_mastery_xp", 0))
 		player.grenade_mastery_xp = int(restored.get("grenade_mastery_xp", 0))
-		player.equipped_weapon_id = str(restored.get("equipped_weapon_id", "aether"))
+		player.equipped_weapon_id = str(restored.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID))
 		var restored_team := str(restored.get("team_id", ""))
 		player.team_id = restored_team if restored_team in ["red", "blue"] else ""
 		player.kill_streak = maxi(0, int(restored.get("kill_streak", 0)))
@@ -909,13 +884,13 @@ func _server_submit_input(move: Vector2, yaw: float, jump: bool, sprint: bool, s
 	player.dash_requested = player.dash_requested or dash
 
 func request_reload(weapon_id: String) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id):
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
 		rpc_id(1, "_server_reload_weapon", weapon_id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_reload_weapon(weapon_id: String) -> void:
-	if not multiplayer.is_server() or not ARCADE_WEAPONS.has(weapon_id):
+	if not multiplayer.is_server() or not WEAPON_STATS.has(weapon_id):
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer) or not _server_players.has(peer):
@@ -927,13 +902,13 @@ func _server_reload_weapon(weapon_id: String) -> void:
 	var now := Time.get_ticks_msec()
 	if body.is_dead or body.equipped_weapon_id != weapon_id or now < body.reload_until_ms:
 		return
-	var duration := preload("res://scripts/weapon_viewmodel_anim.gd").reload_duration(float(ARCADE_WEAPONS[weapon_id].cooldown_ms) / 1000.0)
+	var duration: float = WEAPON_CATALOG.reload_seconds(weapon_id)
 	body.reload_until_ms = now + int(duration * 1000.0)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_select_weapon(weapon_id: String) -> void:
-	if not multiplayer.is_server() or not ARCADE_WEAPONS.has(weapon_id):
+	if not multiplayer.is_server() or not WEAPON_STATS.has(weapon_id):
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
@@ -973,7 +948,7 @@ static func view_forward(yaw: float) -> Vector3:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: int = 0, aiming: bool = false) -> void:
-	if not ARCADE_WEAPONS.has(weapon_id):
+	if not WEAPON_STATS.has(weapon_id):
 		return
 	if not multiplayer.is_server() or not is_finite(direction.x) or not is_finite(direction.y) or not is_finite(direction.z) or direction.length() < 0.9 or direction.length() > 1.1:
 		return
@@ -981,7 +956,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
 		return
 	var now := Time.get_ticks_msec()
-	var weapon: Dictionary = ARCADE_WEAPONS[weapon_id]
+	var weapon: Dictionary = WEAPON_STATS[weapon_id]
 	if now - int(_last_blaster_ms.get(peer_id, 0)) < int(weapon.cooldown_ms):
 		return
 	var user_id := str(_peer_users[peer_id])
@@ -1012,8 +987,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	_last_blaster_ms[peer_id] = now
 	shooter.spawn_protect_left = 0.0
 	shooter.shots_fired += 1
-	if weapon_id == "aether":
-		_award_weapon_mastery(shooter, "blaster", 1)
+	_award_weapon_mastery(shooter, "blaster", 1)
 	var eye_height := 0.90 if shooter.sliding_active else 1.45
 	var origin: Vector3 = shooter.global_position + Vector3.UP * eye_height
 	var endpoint := origin + safe_direction * float(weapon.range)
@@ -1025,65 +999,86 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 		if member_id > 0 and _server_players.has(member_id):
 			room_peers.append(member_id)
 			exclude.append(_server_players[member_id].get_rid())
+	# One ray for most weapons; shotguns fire several pellets spread in a cone (the first goes straight).
+	var pellet_count := clampi(int(weapon.get("pellets", 1)), 1, 16)
+	var pellet_spread := float(weapon.get("pellet_spread_deg", 0.0))
+	var pellet_ends := PackedVector3Array()
+	var hits: Dictionary = {} # target peer -> {"damage", "head", "end"}
+	var rewind := NET_SYNC.clamp_rewind(view_delay_ms)
+	for pellet in range(pellet_count):
+		var pellet_direction: Vector3 = safe_direction if pellet == 0 else WEAPON_FEEL.apply_spread(safe_direction, pellet_spread)
+		var traced := _trace_pellet(shooter, origin, pellet_direction, float(weapon.range), exclude, room_peers, peer_id, rewind)
+		pellet_ends.append(traced.endpoint)
+		var traced_target := int(traced.target_peer)
+		if traced_target != -1:
+			var pellet_damage := NET_SYNC.hit_damage(float(weapon.damage), traced.endpoint, traced.base, float(traced.height))
+			var entry: Dictionary = hits.get(traced_target, {"damage": 0.0, "head": false, "end": traced.endpoint})
+			entry["damage"] = float(entry.damage) + pellet_damage
+			entry["head"] = bool(entry.head) or NET_SYNC.is_headshot(traced.endpoint, traced.base, float(traced.height))
+			hits[traced_target] = entry
+	endpoint = pellet_ends[0]
+	for target_peer in hits.keys():
+		var target = _server_players[target_peer]
+		var same_team: bool = str(shooter.team_id) != "" and str(shooter.team_id) == str(target.get("team_id"))
+		if same_team or not target.has_method("apply_damage") or target.spawn_protect_left > 0.0:
+			continue
+		var weapon_damage := float(hits[target_peer].damage)
+		var was_killed: bool = target.apply_damage(weapon_damage)
+		shooter.shots_hit += 1
+		if bool(hits[target_peer].head):
+			shooter.headshots += 1
+		_award_weapon_mastery(shooter, "blaster", 8)
+		shooter.damage_dealt += weapon_damage
+		target.damage_received += weapon_damage
+		if was_killed:
+			shooter.kills += 1
+			_award_weapon_mastery(shooter, "blaster", 35)
+			shooter.kill_streak += 1
+			shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
+			_award_kill_xp(room_code, shooter)
+			target.deaths += 1
+			target.kill_streak = 0
+			_award_killstreak(room_code, peer_id)
+			_broadcast_kill_feed(room_code, peer_id, target_peer, str(weapon.name))
+		shooter.score += 10 + (50 if was_killed else 0)
+	var room: Dictionary = _rooms[room_code]
+	for member_user in room.members.keys():
+		var member_peer := int(room.members[member_user])
+		if member_peer > 0:
+			rpc_id(member_peer, "_client_blaster_fx", peer_id, origin, endpoint, weapon_id)
+			if pellet_ends.size() > 1:
+				rpc_id(member_peer, "_client_pellet_fx", peer_id, origin, pellet_ends, weapon_id)
+
+## One ray of a shot: the world first, then every other player's capsule where they were on the shooter's
+## screen (lag compensation). Returns {"endpoint", "target_peer" (-1 = none), "base", "height"}.
+func _trace_pellet(shooter: Node3D, origin: Vector3, direction: Vector3, weapon_range: float, exclude: Array[RID], room_peers: Array[int], shooter_peer: int, rewind: int) -> Dictionary:
+	var endpoint := origin + direction * weapon_range
 	var query := PhysicsRayQueryParameters3D.create(origin, endpoint)
 	query.exclude = exclude
 	query.collide_with_areas = false
 	var hit: Dictionary = shooter.get_world_3d().direct_space_state.intersect_ray(query)
-	var best_distance := float(weapon.range)
+	var best_distance := weapon_range
 	if not hit.is_empty():
 		endpoint = hit.position
 		best_distance = origin.distance_to(endpoint)
-	# Lag compensation: test the ray against where each enemy was on the shooter's screen.
-	var rewind := NET_SYNC.clamp_rewind(view_delay_ms)
-	var target_peer := -1
-	var target_base := Vector3.ZERO
-	var target_height := NET_SYNC.PLAYER_HEIGHT
+	var result := {"endpoint": endpoint, "target_peer": -1, "base": Vector3.ZERO, "height": NET_SYNC.PLAYER_HEIGHT}
 	for candidate in room_peers:
-		if candidate == peer_id:
+		if candidate == shooter_peer:
 			continue
 		var candidate_player = _server_players[candidate]
 		if bool(candidate_player.get("is_dead")):
 			continue
 		var candidate_base: Vector3 = _lag_position(candidate, rewind, candidate_player.global_position)
 		var candidate_height: float = _lag_height(candidate, rewind, NET_SYNC.PLAYER_HEIGHT_SLIDING if bool(candidate_player.get("sliding_active")) else NET_SYNC.PLAYER_HEIGHT)
-		var candidate_distance := NET_SYNC.ray_capsule_distance(origin, safe_direction, best_distance, candidate_base, NET_SYNC.PLAYER_RADIUS, candidate_height)
+		var candidate_distance := NET_SYNC.ray_capsule_distance(origin, direction, best_distance, candidate_base, NET_SYNC.PLAYER_RADIUS, candidate_height)
 		if candidate_distance >= 0.0 and candidate_distance <= best_distance:
 			best_distance = candidate_distance
-			target_peer = candidate
-			target_base = candidate_base
-			target_height = candidate_height
-	if target_peer != -1:
-		endpoint = origin + safe_direction * best_distance
-		var target = _server_players[target_peer]
-		var same_team: bool = str(shooter.team_id) != "" and str(shooter.team_id) == str(target.get("team_id"))
-		if not same_team and target.has_method("apply_damage") and target.spawn_protect_left <= 0.0:
-			var head_hit := NET_SYNC.is_headshot(endpoint, target_base, target_height)
-			var weapon_damage := NET_SYNC.hit_damage(float(weapon.damage), endpoint, target_base, target_height)
-			var was_killed: bool = target.apply_damage(weapon_damage)
-			shooter.shots_hit += 1
-			if head_hit:
-				shooter.headshots += 1
-			if weapon_id == "aether":
-				_award_weapon_mastery(shooter, "blaster", 8)
-			shooter.damage_dealt += weapon_damage
-			target.damage_received += weapon_damage
-			if was_killed:
-				shooter.kills += 1
-				if weapon_id == "aether":
-					_award_weapon_mastery(shooter, "blaster", 35)
-				shooter.kill_streak += 1
-				shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
-				_award_kill_xp(room_code, shooter)
-				target.deaths += 1
-				target.kill_streak = 0
-				_award_killstreak(room_code, peer_id)
-				_broadcast_kill_feed(room_code, peer_id, target_peer, str(weapon.name))
-			shooter.score += 10 + (50 if was_killed else 0)
-	var room: Dictionary = _rooms[room_code]
-	for member_user in room.members.keys():
-		var member_peer := int(room.members[member_user])
-		if member_peer > 0:
-			rpc_id(member_peer, "_client_blaster_fx", peer_id, origin, endpoint, weapon_id)
+			result["target_peer"] = candidate
+			result["base"] = candidate_base
+			result["height"] = candidate_height
+	if int(result.target_peer) != -1:
+		result["endpoint"] = origin + direction * best_distance
+	return result
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_throw_grenade(direction: Vector3) -> void:
@@ -1274,6 +1269,12 @@ func _client_grenade_spawn(grenade_id: int, origin: Vector3, launch_velocity: Ve
 func _client_grenade_explode(grenade_id: int, position_value: Vector3) -> void:
 	if not multiplayer.is_server():
 		grenade_exploded_received.emit(grenade_id, position_value)
+
+## The pellets of a shotgun blast other than the first (which travels with _client_blaster_fx).
+@rpc("authority", "call_remote", "unreliable")
+func _client_pellet_fx(shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String) -> void:
+	if not multiplayer.is_server():
+		pellet_fx_received.emit(shooter_peer_id, origin, endpoints, weapon_id)
 
 @rpc("authority", "call_remote", "unreliable")
 func _client_blaster_fx(shooter_peer_id: int, origin: Vector3, endpoint: Vector3, weapon_id: String) -> void:

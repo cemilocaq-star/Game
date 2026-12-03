@@ -981,7 +981,7 @@ func _render_weapon_mastery() -> void:
 		return
 	var mastery: Dictionary = result.get("data", {})
 	for weapon in [
-		{"id": "blaster", "name": "AETHER BLASTER", "xp": int(mastery.get("blaster_xp", 0))},
+		{"id": "blaster", "name": "FIREARMS", "xp": int(mastery.get("blaster_xp", 0))},
 		{"id": "grenade", "name": "GRENADE", "xp": int(mastery.get("grenade_xp", 0))}
 	]:
 		var xp := int(weapon.xp)

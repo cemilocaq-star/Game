@@ -41,7 +41,7 @@ func _run() -> void:
 	var forward := Vector3(0.0, 0.0, -1.0) # the shooter's facing at look_yaw 0
 
 	_check(trackers.is_empty(), "no server tracker exists before the first shot")
-	network.call("_server_blaster_fire", "aether", forward, 0, false)
+	network.call("_server_blaster_fire", "assault_rifle", forward, 0, false)
 	_check(shooter.shots_fired == 1, "the first shot is accepted (shots_fired %d)" % shooter.shots_fired)
 	_check(trackers.has(0), "the server creates a tracker for the shooter")
 	var first_bloom: float = trackers[0].bloom_deg
@@ -49,19 +49,19 @@ func _run() -> void:
 
 	# Bypass the cooldown only, keeping the recent timestamp so the bloom has barely recovered.
 	last_shot[0] = Time.get_ticks_msec() - 245
-	network.call("_server_blaster_fire", "aether", forward, 0, false)
+	network.call("_server_blaster_fire", "assault_rifle", forward, 0, false)
 	_check(shooter.shots_fired == 2, "a shot after the cooldown is accepted")
 	_check(trackers[0].bloom_deg > first_bloom * 0.9, "bloom keeps building on the server while the client holds the trigger")
 
 	# A shot that arrives before the cooldown is dropped and does not touch bloom.
 	var bloom_before: float = trackers[0].bloom_deg
-	network.call("_server_blaster_fire", "aether", forward, 0, false)
+	network.call("_server_blaster_fire", "assault_rifle", forward, 0, false)
 	_check(shooter.shots_fired == 2, "a shot inside the cooldown is rejected")
 	_check(is_equal_approx(trackers[0].bloom_deg, bloom_before), "a rejected shot adds no bloom")
 
 	# A shot aimed behind the shooter is rejected before any spread is rolled.
 	last_shot[0] = Time.get_ticks_msec() - 1000
-	network.call("_server_blaster_fire", "aether", Vector3(0.0, 0.0, 1.0), 0, false)
+	network.call("_server_blaster_fire", "assault_rifle", Vector3(0.0, 0.0, 1.0), 0, false)
 	_check(shooter.shots_fired == 2, "aiming behind the shooter is rejected")
 
 	# The server reads the shooter's own velocity: a sprinting shooter gets wider spread than a still one.
