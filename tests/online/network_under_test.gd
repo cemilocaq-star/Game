@@ -12,6 +12,9 @@ func _redeem_game_ticket(ticket: String) -> Dictionary:
 	if parts.size() < 3 or parts[0] != "TESTTICKET":
 		return {"ok": false}
 	var who := parts[1]
+	if who.begins_with("slow"):
+		# A slow identity service: lets a test disconnect while the server is still checking the ticket.
+		await get_tree().create_timer(1.5).timeout
 	return {
 		"ok": true, "user_id": "test-user-" + who,
 		"profile": {"display_name": "Test" + who, "avatar_color_id": "color_cyan"},

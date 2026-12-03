@@ -47,6 +47,15 @@ const GUEST_TICKET_PREFIX := "GUEST-"
 const GUEST_USER_PREFIX := "guest-"
 ## An open server started from the game ("host a room on this PC") closes itself after this long without players.
 const OPEN_IDLE_QUIT_SECONDS := 600.0
+const NET_GUARD := preload("res://scripts/net_guard.gd")
+## A connection that has not signed in after this long is dropped, so idle sockets cannot fill the 32 slots.
+const AUTH_TIMEOUT_SECONDS := 20.0
+## Creating or entering a room builds a physics world; one such action per peer per this many ms.
+const ROOM_ACTION_MIN_MS := 400
+const INVITE_MIN_MS := 1500
+## Rooms one server will run at once (each owns a physics world). Joining an existing room is always allowed.
+const MAX_ROOMS := 64
+const MAX_ROOM_CODE_LENGTH := 12
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
 const SPAWN_SELECTOR := preload("res://scripts/spawn_selector.gd")
@@ -56,6 +65,12 @@ const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 var is_dedicated_server := false
+## Tunable so tests can use short limits; production uses the constants above.
+var auth_timeout_seconds := AUTH_TIMEOUT_SECONDS
+var max_rooms := MAX_ROOMS
+var _guard_auth = NET_GUARD.AuthTracker.new()
+var _guard_rate = NET_GUARD.RateLimiter.new()
+var _auth_check_accumulator := 0.0
 ## Open server: no Supabase account, secret or ticket is needed; guests join with a name and a room code.
 var open_mode := false
 var _lan_responder: RefCounted
@@ -485,6 +500,7 @@ func request_blaster_fire(weapon_id: String, aim_direction: Vector3, aiming: boo
 func _process(delta: float) -> void:
 	if is_dedicated_server:
 		_server_process_rooms(delta)
+		_server_drop_unauthenticated(delta)
 		_server_process_directory(delta)
 		_poll_lan_responder()
 		_check_idle_quit(delta)
@@ -617,9 +633,34 @@ func _on_peer_connected(peer_id: int) -> void:
 		push_warning("OxenWar connection limit reached; rejecting peer %d." % peer_id)
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	_guard_auth.connected(peer_id, Time.get_ticks_msec())
 	print("OxenWar incoming peer: ", peer_id)
 
+## Once a second: disconnect peers that connected but never signed in.
+func _server_drop_unauthenticated(delta: float) -> void:
+	_auth_check_accumulator += delta
+	if _auth_check_accumulator < 1.0:
+		return
+	_auth_check_accumulator = 0.0
+	for peer_id in _guard_auth.overdue(Time.get_ticks_msec(), int(auth_timeout_seconds * 1000.0)):
+		print("OxenWar dropping peer %d: not signed in after %d s" % [peer_id, int(auth_timeout_seconds)])
+		_guard_auth.forget(peer_id)
+		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+
+func _peer_is_connected(peer_id: int) -> bool:
+	return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id)
+
+## Rate limit for actions that cost the server real work. Tells the player when it says no.
+func _allow_action(peer_id: int, action: String, min_ms: int) -> bool:
+	if _guard_rate.allow(peer_id, action, Time.get_ticks_msec(), min_ms):
+		return true
+	rpc_id(peer_id, "_client_room_error", "Too many requests, wait a moment")
+	return false
+
 func _on_peer_disconnected(peer_id: int) -> void:
+	_guard_auth.forget(peer_id)
+	_guard_rate.forget(peer_id)
 	var user_id := str(_peer_users.get(peer_id, ""))
 	if user_id.is_empty():
 		return
@@ -699,25 +740,46 @@ func _server_authenticate(ticket: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
+	if _peer_users.has(peer_id):
+		rpc_id(peer_id, "_client_auth_result", false, "Already signed in on this connection")
+		return
+	var attempt: String = _guard_auth.begin(peer_id, Time.get_ticks_msec())
+	if attempt == NET_GUARD.AuthTracker.TOO_MANY:
+		print("OxenWar dropping peer %d: too many sign-in attempts" % peer_id)
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	if attempt != NET_GUARD.AuthTracker.OK:
+		rpc_id(peer_id, "_client_auth_result", false, "Sign-in already in progress")
+		return
 	var identity: Dictionary
 	if ticket.begins_with(GUEST_TICKET_PREFIX):
 		if not open_mode:
+			_guard_auth.failed(peer_id)
 			rpc_id(peer_id, "_client_auth_result", false, "This server needs an account. Sign in, or pick an open server.")
 			return
 		identity = _guest_identity(ticket.trim_prefix(GUEST_TICKET_PREFIX))
 	elif ticket.length() < 40 or ticket.length() > 8192:
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Invalid game ticket")
 		return
 	else:
 		identity = await _redeem_game_ticket(ticket)
+	# The ticket check can take seconds. If the player left meanwhile, creating them now would leave a
+	# player body and an "already connected" lock behind that nothing ever cleans up.
+	if not _peer_is_connected(peer_id):
+		_guard_auth.forget(peer_id)
+		return
 	if not identity.get("ok", false):
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Game ticket invalid, expired or already used")
 		return
 	var user_id := str(identity.get("user_id", ""))
 	if user_id.is_empty():
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Ticket has no player identity")
 		return
 	if _user_peers.has(user_id) and int(_user_peers[user_id]) != peer_id:
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "This account is already connected")
 		return
 	var profile: Dictionary = identity.get("profile", {})
@@ -769,8 +831,11 @@ func _server_authenticate(ticket: String) -> void:
 		_broadcast_room_state(restored_room)
 	elif not restored.is_empty():
 		await _persist_session_result(user_id, restored)
+		if not _peer_is_connected(peer_id):
+			return # the disconnect handler already cleaned this player up
 		_server_remove_from_room(user_id)
 	_sessions.erase(user_id)
+	_guard_auth.succeeded(peer_id)
 	# The client sends its selected lobby action after receiving this result.
 	# Do not auto-create a quick-match room here: that would race CREATE/JOIN
 	# and persist a false "abandoned" match before the player has entered one.
@@ -1288,7 +1353,12 @@ func _server_create_room(private_room: bool = true, mode: String = "ffa", map_in
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	var user_id := str(_peer_users[peer_id])
+	if not _room_slot_available(user_id):
+		rpc_id(peer_id, "_client_room_error", "Server is full, try again in a moment")
+		return
 	_server_remove_from_room(user_id)
 	var code := _generate_room_code()
 	_rooms[code] = _new_room(code, user_id, not private_room, _sanitize_mode(mode), map_index)
@@ -1302,8 +1372,10 @@ func _server_join_room(code: String) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	code = code.strip_edges().to_upper()
-	if not _rooms.has(code):
+	if code.length() > MAX_ROOM_CODE_LENGTH or not _rooms.has(code):
 		rpc_id(peer_id, "_client_room_error", "Room not found")
 		return
 	var room: Dictionary = _rooms[code]
@@ -1344,6 +1416,8 @@ func _server_quick_match(mode: String = "ffa", map_index: int = 4) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	_server_quick_match_for_peer(peer_id, _sanitize_mode(mode), map_index)
 
 func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index: int = 4) -> void:
@@ -1358,6 +1432,10 @@ func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index:
 			target = str(code)
 			break
 	if target.is_empty():
+		if _rooms.size() >= max_rooms:
+			rpc_id(peer_id, "_client_room_error", "Server is full, try again in a moment")
+			rpc_id(peer_id, "_client_room_state", {})
+			return
 		target = _generate_room_code()
 		_rooms[target] = _new_room(target, user_id, true, _sanitize_mode(mode), map_index)
 	_assign_user_to_room(user_id, peer_id, target)
@@ -1369,6 +1447,8 @@ func _server_leave_room() -> void:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	var user_id := str(_peer_users.get(peer_id, ""))
+	if user_id.is_empty():
+		return
 	_server_remove_from_room(user_id)
 	rpc_id(peer_id, "_client_room_state", {})
 	
@@ -1378,12 +1458,23 @@ func _server_invite_friend(friend_user_id: String) -> void:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	var user_id := str(_peer_users.get(peer_id, ""))
+	if user_id.is_empty():
+		return
+	if not _allow_action(peer_id, "invite", INVITE_MIN_MS):
+		return
 	var room_code := str(_user_rooms.get(user_id, ""))
-	if user_id.is_empty() or room_code.is_empty() or not _user_peers.has(friend_user_id):
+	if room_code.is_empty() or not _user_peers.has(friend_user_id):
 		rpc_id(peer_id, "_client_room_error", "Friend is offline or no room is active")
 		return
-	if not await _server_are_friends(user_id, friend_user_id, str(_session_tokens.get(user_id, ""))):
+	var friends := await _server_are_friends(user_id, friend_user_id, str(_session_tokens.get(user_id, "")))
+	# Either player can leave while the friendship request is in flight.
+	if not _peer_is_connected(peer_id) or str(_peer_users.get(peer_id, "")) != user_id:
+		return
+	if not friends:
 		rpc_id(peer_id, "_client_room_error", "You can invite friends only")
+		return
+	if not _user_peers.has(friend_user_id) or not _profiles.has(user_id):
+		rpc_id(peer_id, "_client_room_error", "Friend is offline or no room is active")
 		return
 	var friend_peer := int(_user_peers[friend_user_id])
 	rpc_id(friend_peer, "_client_room_invite", str(_profiles[user_id].get("display_name", "Friend")), room_code)
@@ -1401,6 +1492,14 @@ func _server_are_friends(user_id: String, other_id: String, session_token: Strin
 		return false
 	var data: Dictionary = result.get("data", {})
 	return bool(data.get("is_friend", false))
+
+## True when this player can open a new room: below the cap, or already alone in a room that closes
+## when they leave it.
+func _room_slot_available(user_id: String) -> bool:
+	if _rooms.size() < max_rooms:
+		return true
+	var own_code := str(_user_rooms.get(user_id, ""))
+	return _rooms.has(own_code) and _rooms[own_code].members.size() <= 1
 
 func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
 	map_index = ARENA_LAYOUT.sanitize_map(map_index)
@@ -2024,6 +2123,9 @@ var session_restored_on_auth := false
 @rpc("authority", "call_remote", "reliable")
 func _client_auth_result(ok: bool, message: String, user_id: String = "", display_name: String = "", color_id: String = "", session_restored: bool = false) -> void:
 	if multiplayer.is_server():
+		return
+	if not ok and is_authenticated:
+		# A late "no" (a repeated sign-in the server refused) must not sign out a session that works.
 		return
 	is_authenticated = ok
 	session_restored_on_auth = ok and session_restored

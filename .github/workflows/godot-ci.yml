@@ -205,6 +205,9 @@ jobs:
       - name: Test HUD overlays, pause menu and settings
         run: timeout 60s godot --headless --path . --script tests/test_ui_overlays.gd
 
+      - name: Test server abuse guards (rate limiter, sign-in tracker)
+        run: timeout 60s godot --headless --path . --script tests/test_net_guard.gd
+
       - name: Test results screen, login card and tab icons
         run: timeout 60s godot --headless --path . --script tests/test_results_and_login_ui.gd
 
@@ -340,6 +343,10 @@ jobs:
       - name: Online test (real server and two clients over UDP, hit validation, reconciliation)
         shell: bash
         run: timeout 180s bash tests/run_online_test.sh godot
+
+      - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
+        shell: bash
+        run: timeout 240s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
 
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash
