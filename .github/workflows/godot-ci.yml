@@ -205,6 +205,9 @@ jobs:
       - name: Test HUD overlays, pause menu and settings
         run: timeout 60s godot --headless --path . --script tests/test_ui_overlays.gd
 
+      - name: Test results screen, login card and tab icons
+        run: timeout 60s godot --headless --path . --script tests/test_results_and_login_ui.gd
+
       - name: Test FPS-style main menu buttons and offline fallback
         run: timeout 60s godot --headless --path . --script tests/test_menu_ui.gd
 

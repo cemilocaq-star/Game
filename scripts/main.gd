@@ -37,6 +37,7 @@ const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
 const SCOREBOARD_PANEL := preload("res://scripts/ui/scoreboard_panel.gd")
+const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
 const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
 ## Must match the server's grenade cooldown in oxenwar_network.gd (_server_throw_grenade).
@@ -2096,108 +2097,46 @@ func _finish_round() -> void:
 	for panel_node in [scoreboard_panel, arsenal_panel, emote_wheel]:
 		if is_instance_valid(panel_node):
 			panel_node.visible = false
-	var overlay := Control.new()
-	overlay.name = "MatchResultsOverlay"
-	overlay.z_index = 70
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud_layer.add_child(overlay)
-	overlay.theme = COMPETITIVE_THEME.create()
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	overlay.add_child(scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(580, 440)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.055, 0.09, 0.98)
-	panel_style.border_color = Color(0.12, 0.82, 0.76, 1.0)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(16)
-	panel_style.content_margin_left = 24
-	panel_style.content_margin_right = 24
-	panel_style.content_margin_top = 18
-	panel_style.content_margin_bottom = 18
-	panel.add_theme_stylebox_override("panel", panel_style)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 8)
-	panel.add_child(column)
-	var title := Label.new()
-	title.text = "MATCH RESULTS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.45, 1.0, 0.86))
-	column.add_child(title)
-	var winner := Label.new()
-	if not team_winner.is_empty():
-		winner.text = team_winner
-	elif tied:
-		winner.text = "DRAW  •  %d KILLS" % winner_kills
-	else:
-		winner.text = "WINNER  %s  •  %d KILLS" % [winner_name, winner_kills]
-	winner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	winner.add_theme_font_size_override("font_size", 20)
-	winner.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
-	column.add_child(winner)
-	var result_reveal := create_tween()
-	column.modulate.a = 0.0
-	result_reveal.tween_property(column, "modulate:a", 1.0, 0.24)
-	var mvp := Label.new()
-	mvp.text = "MVP  •  %s" % mvp_name
-	mvp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mvp.add_theme_color_override("font_color", Color("#FFD47A"))
-	column.add_child(mvp)
 	var local_stats: Dictionary = match_stats.get(LOCAL_MATCH_PLAYER, {})
 	var shots := int(local_stats.get("shots_fired", 0))
 	var hits := int(local_stats.get("shots_hit", 0))
 	var accuracy := 100.0 * float(hits) / float(shots) if shots > 0 else 0.0
-	var personal := Label.new()
-	personal.text = "YOUR PERFORMANCE\nKILLS  %d     DEATHS  %d     SCORE  %d\nWEAPON ACCURACY  %.1f%%  (%d / %d)\nDAMAGE DEALT  %.0f     DAMAGE RECEIVED  %.0f" % [
-		int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0)),
-		accuracy, hits, shots, float(local_stats.get("damage_dealt", 0.0)), float(local_stats.get("damage_received", 0.0))
-	]
-	personal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	personal.add_theme_color_override("font_color", Color("#D7E8F5"))
-	column.add_child(personal)
+	var banner := ""
+	var banner_color: Color = UI_THEME.ACCENT
+	if not team_winner.is_empty():
+		banner = team_winner
+		if team_winner.begins_with("RED"):
+			banner_color = UI_THEME.TEAM_RED
+		elif team_winner.begins_with("BLUE"):
+			banner_color = UI_THEME.TEAM_BLUE
+	elif tied:
+		banner = "DRAW  •  %d KILLS" % winner_kills
+	else:
+		banner = "WINNER  %s  •  %d KILLS" % [winner_name, winner_kills]
+	var team_line := ""
+	if active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
+		team_line = ("RED CONTROL  %d SEC     •     BLUE CONTROL  %d SEC" if active_room_mode == "king_of_the_hill" else "RED TEAM  %d KILLS     •     BLUE TEAM  %d KILLS") % [int(team_totals.red), int(team_totals.blue)]
+	var screen: Dictionary = RESULTS_SCREEN.build(hud_layer, {
+		"title": "MATCH RESULTS", "banner": banner, "banner_color": banner_color, "mvp": mvp_name,
+		"local": {
+			"kills": int(local_stats.get("kills", 0)), "deaths": int(local_stats.get("deaths", 0)),
+			"score": int(local_stats.get("score", 0)), "accuracy": accuracy, "hits": hits, "shots": shots,
+			"damage": float(local_stats.get("damage_dealt", 0.0)), "received": float(local_stats.get("damage_received", 0.0)),
+		},
+		"standings": standings, "team_line": team_line,
+	})
+	var overlay: Control = screen.overlay
+	overlay.theme = COMPETITIVE_THEME.create()
+	var column: VBoxContainer = screen.column
+	var result_reveal := create_tween()
+	column.modulate.a = 0.0
+	result_reveal.tween_property(column, "modulate:a", 1.0, 0.24)
 	var earned_xp := maxi(0, int(local_stats.get("match_xp", round_match_xp)))
 	var career_xp := progression.total_xp if is_instance_valid(progression) else earned_xp
 	var previous_rank := _rank_for_total_xp(maxi(0, career_xp - earned_xp))
 	var current_rank := _rank_for_total_xp(career_xp)
-	_add_match_xp_card(column, earned_xp, career_xp, previous_rank, current_rank)
-	var table_header := Label.new()
-	table_header.text = "RANK   PLAYER                 K     D     SCORE    DMG"
-	table_header.add_theme_color_override("font_color", Color("#74DDE5"))
-	column.add_child(table_header)
-	var board := VBoxContainer.new()
-	board.add_theme_constant_override("separation", 2)
-	column.add_child(board)
-	for index in range(mini(5, standings.size())):
-		var entry: Dictionary = standings[index]
-		var row_label := Label.new()
-		row_label.text = "%d.     %-20s %3d   %3d   %5d   %5.0f" % [
-			index + 1, str(entry.name).substr(0, 20), int(entry.kills), int(entry.deaths),
-			int(entry.score), float(entry.damage_dealt)
-		]
-		row_label.add_theme_color_override("font_color", Color("#FFFFFF") if bool(entry.is_local) else Color("#AFC4D4"))
-		board.add_child(row_label)
-	if active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
-		var teams := Label.new()
-		teams.text = ("RED CONTROL  %d SEC     •     BLUE CONTROL  %d SEC" if active_room_mode == "king_of_the_hill" else "RED TEAM  %d KILLS     •     BLUE TEAM  %d KILLS") % [int(team_totals.red), int(team_totals.blue)]
-		teams.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		teams.add_theme_color_override("font_color", Color("#F0B8C0"))
-		column.add_child(teams)
-	var restart := Button.new()
-	restart.text = "BACK TO MENU"
-	restart.custom_minimum_size = Vector2(180, 42)
-	restart.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	restart.pressed.connect(func(): get_tree().reload_current_scene())
-	column.add_child(restart)
+	_add_match_xp_card(screen.xp_slot, earned_xp, career_xp, previous_rank, current_rank)
+	(screen.back_button as Button).pressed.connect(func(): get_tree().reload_current_scene())
 
 
 func _rank_for_total_xp(total_xp: int) -> Dictionary:
@@ -2219,14 +2158,16 @@ func _add_match_xp_card(parent: VBoxContainer, earned_xp: int, total_xp: int, pr
 	var rank: Dictionary = current_rank.current
 	var before: Dictionary = previous_rank.current
 	var ranked_up := str(before.id) != str(rank.id)
+	var rank_color: Color = rank.color
 	var card := PanelContainer.new()
+	card.name = "MatchXpCard"
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#10283A")
-	style.border_color = rank.color if ranked_up else Color("#28516A")
+	style.bg_color = Color(UI_THEME.XP.r, UI_THEME.XP.g, UI_THEME.XP.b, 0.10)
+	style.border_color = rank_color if ranked_up else Color(UI_THEME.XP.r, UI_THEME.XP.g, UI_THEME.XP.b, 0.55)
 	style.set_border_width_all(2 if ranked_up else 1)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
+	style.border_width_left = 4
+	style.content_margin_left = 16
+	style.content_margin_right = 16
 	style.content_margin_top = 10
 	style.content_margin_bottom = 10
 	card.add_theme_stylebox_override("panel", style)
@@ -2234,44 +2175,38 @@ func _add_match_xp_card(parent: VBoxContainer, earned_xp: int, total_xp: int, pr
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 5)
 	card.add_child(stack)
-	var heading := Label.new()
-	heading.text = "RANK UP!" if ranked_up else "MATCH XP REWARD"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 17)
-	heading.add_theme_color_override("font_color", rank.color if ranked_up else Color("#65E6D3"))
-	stack.add_child(heading)
-	var badge := Label.new()
-	badge.text = "◆  %s  ◆" % str(rank.id).to_upper()
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.add_theme_font_size_override("font_size", 23)
-	badge.add_theme_color_override("font_color", rank.color)
-	stack.add_child(badge)
-	var reward := Label.new()
-	reward.text = "+%d XP  •  %d TOTAL XP" % [earned_xp, total_xp]
-	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reward.add_theme_color_override("font_color", Color("#F4FAFF"))
-	stack.add_child(reward)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 8)
+	stack.add_child(head)
+	head.add_child(UI_ICONS.make("xp", 22, rank_color if ranked_up else UI_THEME.XP))
+	GAME_HUD.label(head, "RANK UP!" if ranked_up else "MATCH XP REWARD", UI_THEME.SIZE_M, rank_color if ranked_up else UI_THEME.XP, "bold")
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 10)
+	stack.add_child(line)
+	line.add_child(UI_ICONS.make("medal", 30, rank_color))
+	GAME_HUD.label(line, str(rank.id).to_upper(), UI_THEME.SIZE_L, rank_color, "bold")
+	GAME_HUD.label(line, "+%d XP" % earned_xp, UI_THEME.SIZE_L, UI_THEME.INK, "bold")
+	GAME_HUD.label(stack, "%d TOTAL XP" % total_xp, UI_THEME.SIZE_S, UI_THEME.MUTED, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 	var progress := ProgressBar.new()
 	progress.min_value = 0.0
 	progress.max_value = 100.0
 	progress.value = float(current_rank.progress) * 100.0
 	progress.show_percentage = false
-	progress.custom_minimum_size.y = 12
+	progress.custom_minimum_size.y = 10
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#203B50")
-	track.set_corner_radius_all(6)
+	track.bg_color = Color(0.02, 0.05, 0.08, 0.9)
+	track.set_corner_radius_all(3)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = rank.color
-	fill.set_corner_radius_all(6)
+	fill.bg_color = rank_color
+	fill.set_corner_radius_all(3)
 	progress.add_theme_stylebox_override("background", track)
 	progress.add_theme_stylebox_override("fill", fill)
 	stack.add_child(progress)
 	if ranked_up:
-		var transition := Label.new()
-		transition.text = "%s  →  %s" % [str(before.id).to_upper(), str(rank.id).to_upper()]
-		transition.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		transition.add_theme_color_override("font_color", Color("#FFE08A"))
-		stack.add_child(transition)
+		GAME_HUD.label(stack, "%s  →  %s" % [str(before.id).to_upper(), str(rank.id).to_upper()], UI_THEME.SIZE_S, UI_THEME.WARM, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+		card.pivot_offset = Vector2(150, 40)
 		card.scale = Vector2(0.88, 0.88)
 		card.modulate.a = 0.0
 		var tween := create_tween()
