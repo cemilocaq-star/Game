@@ -3,7 +3,7 @@
 # Phase 1: sign-in guards and rate limits.  Phase 2: the room cap (ABUSE_MAX_ROOMS=2).
 # Usage: tests/run_abuse_test.sh <godot-binary> [output-dir]
 set -u
-GODOT=$(realpath "$1")
+GODOT=$(command -v "$1" || realpath "$1")
 OUT=$(realpath -m "${2:-$(mktemp -d)}")
 mkdir -p "$OUT"
 cd "$(dirname "$0")/.."
