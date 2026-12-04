@@ -102,6 +102,11 @@ static func build(parent: Node, data: Dictionary) -> Dictionary:
 		var teams := HUD.label(column, team_line, THEME.SIZE_S, THEME.MUTED, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 		teams.name = "TeamLine"
 
+	# The next-round vote is added here by the game when the server opens one.
+	w.vote_slot = VBoxContainer.new()
+	w.vote_slot.name = "VoteSlot"
+	column.add_child(w.vote_slot)
+
 	var back := FPS_UI.button("BACK TO MENU", "primary", 52.0, 18)
 	back.name = "BackToMenuButton"
 	back.icon = ICONS.texture("leave")

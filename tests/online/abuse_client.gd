@@ -8,6 +8,8 @@ extends SceneTree
 ##   over     a player past the room cap: create and quick match are refused, nothing is opened.
 ##   rtarget / reporter  the player report: a reporter in a room with a target. Self reports, unknown
 ##            players, bad reasons and duplicates are refused; one valid report is accepted.
+##   votea / voteb  two players through the end of a round: the vote between rounds (counts, invalid and
+##            early votes ignored, plurality wins) and the next round (new time of day, fresh stats).
 ##   solo     the only player of a room may open a new one even when the server is at its cap.
 
 const NET := preload("res://tests/online/network_under_test.gd")
@@ -117,6 +119,10 @@ func _run() -> void:
 			await _scenario_over()
 		"solo":
 			await _scenario_solo()
+		"votea":
+			await _scenario_vote(true)
+		"voteb":
+			await _scenario_vote(false)
 		"rtarget":
 			await _scenario_report_target()
 		"reporter":
@@ -279,3 +285,65 @@ func _scenario_reporter() -> void:
 	net.request_report_player(target, "bogus")
 	await _wait(0.8)
 	_check(results.is_empty(), "the client does not even send an unknown reason")
+
+
+func _scenario_vote(creator: bool) -> void:
+	var rooms: Array[Dictionary] = [] # every roster/vote state that carries a phase
+	_client("vote" + ("a" if creator else "b"))
+	net.room_state_changed.connect(func(state: Dictionary):
+		if state.has("phase"):
+			rooms.append(state))
+	var local: Array[Dictionary] = []
+	net.local_state_received.connect(func(state: Dictionary): local.append(state))
+	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "signed in")
+	if creator:
+		net.request_create_room(false, "ffa", 4)
+	else:
+		await _wait(1.2)
+		net.request_quick_match("ffa", 4)
+	_check(await _wait_until(func(): return not _codes.is_empty(), 5.0), "joined a room")
+	# A vote before the round is over is ignored.
+	net.request_cast_vote(1)
+	await _wait(0.6)
+	var early := rooms.filter(func(s): return str(s.phase) == "playing" and int(s.get("round_no", 0)) == 1)
+	_check(not early.is_empty(), "the room starts in round 1 (playing)")
+	var counted_early := false
+	for state in early:
+		for count in state.vote_counts:
+			if int(count) > 0:
+				counted_early = true
+	_check(not counted_early, "a vote before the round ends is not counted")
+	# The round ends (6 s on the test server) and the vote opens.
+	_check(await _wait_until(func(): return rooms.any(func(s): return str(s.phase) == "voting"), 14.0), "the vote opens when the round ends")
+	var voting: Dictionary = {}
+	for state in rooms:
+		if str(state.phase) == "voting":
+			voting = state
+	var options: Array = voting.get("vote_options", [])
+	_check(options.size() == 3, "three options are offered (%d)" % options.size())
+	_check(float(voting.get("vote_left", 0.0)) > 0.0, "the vote has time left")
+	if options.size() < 3:
+		return
+	_check(str(options[0].time_of_day) == str(voting.time_of_day), "option 0 is the current setup")
+	net.request_cast_vote(7) # no such option: ignored
+	await _wait(0.4)
+	net.request_cast_vote(2)
+	_check(await _wait_until(func(): return str(rooms[-1].phase) == "voting" and int((rooms[-1].vote_counts as Array)[2]) >= 1, 4.0), "my vote for option 2 is counted")
+	if creator:
+		# The other player votes for option 2 as well, so it must win.
+		_check(await _wait_until(func(): return int((rooms[-1].vote_counts as Array)[2]) == 2, 4.0), "both votes are counted")
+	await _wait(0.4)
+	_check(int((rooms[-1].vote_counts as Array)[0]) == 0, "the invalid vote did not count for anything")
+	# The vote closes and round 2 begins with the chosen time of day.
+	_check(await _wait_until(func(): return str(rooms[-1].phase) == "playing" and int(rooms[-1].get("round_no", 1)) == 2, 10.0), "round 2 starts after the vote")
+	var next_round: Dictionary = rooms[-1]
+	_check(str(next_round.time_of_day) == str(options[2].time_of_day), "the winning option is applied (%s vs %s)" % [str(next_round.time_of_day), str(options[2].time_of_day)])
+	_check(await _wait_until(func(): return not local.is_empty() and int(local[-1].get("kills", -1)) == 0 and float(local[-1].get("health", 0.0)) >= 100.0 and not bool(local[-1].get("dead", true)), 4.0), "stats are reset and I am alive in round 2")
+	var clock: Array[float] = [0.0] # an array: a lambda cannot assign to a captured number
+	net.room_state_changed.connect(func(state: Dictionary):
+		if state.has("round_left"):
+			clock[0] = float(state.round_left))
+	_check(await _wait_until(func(): return clock[0] > 100.0, 4.0), "the new round has a fresh clock (%.0f s)" % clock[0])
+	net.request_cast_vote(1)
+	await _wait(0.5)
+	_check(str(rooms[-1].phase) == "playing", "a vote during play does not reopen the vote")

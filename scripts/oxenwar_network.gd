@@ -49,6 +49,8 @@ const GUEST_USER_PREFIX := "guest-"
 ## An open server started from the game ("host a room on this PC") closes itself after this long without players.
 const OPEN_IDLE_QUIT_SECONDS := 600.0
 const NET_GUARD := preload("res://scripts/net_guard.gd")
+const MAP_VOTE := preload("res://scripts/map_vote.gd")
+const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 ## A connection that has not signed in after this long is dropped, so idle sockets cannot fill the 32 slots.
 const AUTH_TIMEOUT_SECONDS := 20.0
@@ -68,6 +70,8 @@ const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 var is_dedicated_server := false
 ## Tunable so tests can use short limits; production uses the constants above.
+## How long the vote between two rounds lasts. Tests shorten it.
+var vote_seconds := MAP_VOTE.VOTE_SECONDS
 var auth_timeout_seconds := AUTH_TIMEOUT_SECONDS
 var max_rooms := MAX_ROOMS
 var _guard_auth = NET_GUARD.AuthTracker.new()
@@ -1574,6 +1578,8 @@ func _new_room(code: String, owner_uid: String, public_room: bool, mode: String 
 		"round_id": str(Time.get_unix_time_from_system()) + "-" + code,
 		"started_at_ms": Time.get_ticks_msec(),
 		"round_finished": false,
+		"time_of_day": TIME_OF_DAY.ids()[_rng.randi_range(0, TIME_OF_DAY.ids().size() - 1)], "round_no": 1,
+		"phase": "playing", "vote_left": 0.0, "vote_options": [], "votes": {},
 		"objective_winner_team": "", "bomb_planted": false, "bomb_site": "", "bomb_fuse": 0.0,
 		"objective_interactor": 0, "objective_action": "", "objective_progress": 0.0,
 		"hill_control": 0.0,
@@ -1680,27 +1686,34 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		_pos_history.erase(peer_id)
 		_shot_trackers.erase(peer_id)
 		_last_blaster_ms.erase(peer_id)
-		var assigned_map := int(room.get("map_index", 0))
-		_server_players[peer_id].respawn_at(_pick_spawn(str(code), _server_players[peer_id], peer_id))
-		_server_players[peer_id].emote_id = ""
-		_server_players[peer_id].score = 0
-		_server_players[peer_id].kills = 0
-		_server_players[peer_id].kill_streak = 0
-		_server_players[peer_id].best_kill_streak = 0
-		_server_players[peer_id].blaster_mastery_xp = 0
-		_server_players[peer_id].grenade_mastery_xp = 0
-		_server_players[peer_id].match_xp = 0
-		_server_players[peer_id].deaths = 0
-		_server_players[peer_id].shots_fired = 0
-		_server_players[peer_id].shots_hit = 0
-		_server_players[peer_id].headshots = 0
-		_server_players[peer_id].damage_dealt = 0.0
-		_server_players[peer_id].damage_received = 0.0
-		_server_players[peer_id].match_outcome = "abandoned"
-		_player_joined_at_ms[user_id] = Time.get_ticks_msec()
-		_server_players[peer_id].collection_counts.clear()
-		_server_players[peer_id].secret_404_found = false
-		_server_players[peer_id].apply_event(str(room.event_id))
+		_reset_player_for_round(user_id, peer_id, str(code), room)
+
+## A fresh start for one player: back at a spawn with full health and every match counter at zero. Used
+## when somebody enters a room and when a room starts its next round.
+func _reset_player_for_round(user_id: String, peer_id: int, code: String, room: Dictionary) -> void:
+	if not _server_players.has(peer_id):
+		return
+	var assigned_map := int(room.get("map_index", 0))
+	_server_players[peer_id].respawn_at(_pick_spawn(code, _server_players[peer_id], peer_id))
+	_server_players[peer_id].emote_id = ""
+	_server_players[peer_id].score = 0
+	_server_players[peer_id].kills = 0
+	_server_players[peer_id].kill_streak = 0
+	_server_players[peer_id].best_kill_streak = 0
+	_server_players[peer_id].blaster_mastery_xp = 0
+	_server_players[peer_id].grenade_mastery_xp = 0
+	_server_players[peer_id].match_xp = 0
+	_server_players[peer_id].deaths = 0
+	_server_players[peer_id].shots_fired = 0
+	_server_players[peer_id].shots_hit = 0
+	_server_players[peer_id].headshots = 0
+	_server_players[peer_id].damage_dealt = 0.0
+	_server_players[peer_id].damage_received = 0.0
+	_server_players[peer_id].match_outcome = "abandoned"
+	_player_joined_at_ms[user_id] = Time.get_ticks_msec()
+	_server_players[peer_id].collection_counts.clear()
+	_server_players[peer_id].secret_404_found = false
+	_server_players[peer_id].apply_event(str(room.event_id))
 
 func _server_remove_from_room(user_id: String) -> void:
 	var old_code := str(_user_rooms.get(user_id, ""))
@@ -1854,6 +1867,10 @@ func _server_process_rooms(delta: float) -> void:
 	for code in _rooms.keys():
 		var room: Dictionary = _rooms[code]
 		if bool(room.round_finished):
+			if str(room.get("phase", "")) == "voting":
+				room.vote_left = maxf(0.0, float(room.vote_left) - delta)
+				if float(room.vote_left) <= 0.0:
+					room = _start_next_round(str(code), room)
 			_rooms[code] = room
 			continue
 		room = _server_step_grenades(str(code), room, delta)
@@ -1950,6 +1967,12 @@ func _server_process_rooms(delta: float) -> void:
 					var round_xp := XP_ROUND_PARTICIPATION + (XP_ROUND_WIN if str(finished_player.match_outcome) == "win" else 0)
 					_award_xp(str(code), finished_player, round_xp)
 					_persist_room_member_result(str(code), str(uid), finished_player)
+			room.phase = "voting"
+			room.vote_left = vote_seconds
+			room.votes = {}
+			room.vote_options = MAP_VOTE.build_options(int(room.get("map_index", 0)), str(room.get("time_of_day", "day")), _rng)
+			_rooms[code] = room
+			_broadcast_room_state(str(code))
 		_rooms[code] = room
 	if _snapshot_accumulator >= SNAPSHOT_INTERVAL:
 		_snapshot_accumulator = 0.0
@@ -2176,10 +2199,107 @@ func _broadcast_room_state(code: String) -> void:
 			"team_id": str(_server_players[peer_id].team_id) if peer_id > 0 and _server_players.has(peer_id) else ""
 		})
 	var state := {"code": code, "is_public": bool(room.is_public), "mode": str(room.get("mode", "ffa")), "map_index": int(room.get("map_index", 0)), "members": roster, "max_players": int(room.max_players)}
+	state.merge(_vote_state(room))
 	for user_id in room.members.keys():
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:
 			rpc_id(peer_id, "_client_room_state", state)
+
+## What every client needs to know about the round and the vote between rounds.
+func _vote_state(room: Dictionary) -> Dictionary:
+	var members_peers: Dictionary = {}
+	for uid in room.members.keys():
+		members_peers[int(room.members[uid])] = true
+	var live_votes: Dictionary = {}
+	for voter in (room.get("votes", {}) as Dictionary).keys():
+		if members_peers.has(int(voter)):
+			live_votes[voter] = room.votes[voter]
+	var options: Array = room.get("vote_options", [])
+	return {
+		"time_of_day": TIME_OF_DAY.sanitize(str(room.get("time_of_day", "day"))), "round_no": int(room.get("round_no", 1)),
+		"phase": str(room.get("phase", "playing")), "vote_left": float(room.get("vote_left", 0.0)),
+		"vote_options": options, "vote_counts": MAP_VOTE.counts(options.size(), live_votes),
+	}
+
+## The room's vote is over: apply the winning option, reset the round and put everybody back in.
+func _start_next_round(code: String, room: Dictionary) -> Dictionary:
+	var options: Array = room.get("vote_options", [])
+	var live_votes: Dictionary = {}
+	var online_members := 0
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0:
+			online_members += 1
+			if (room.get("votes", {}) as Dictionary).has(peer):
+				live_votes[peer] = room.votes[peer]
+	var chosen := MAP_VOTE.winner(options.size(), live_votes, _rng)
+	if chosen >= 0:
+		var option: Dictionary = options[chosen]
+		room.time_of_day = TIME_OF_DAY.sanitize(str(option.get("time_of_day", room.get("time_of_day", "day"))))
+		# More maps join here: a winning option with another map_index rebuilds the room world.
+	room.round_no = int(room.get("round_no", 1)) + 1
+	room.phase = "playing"
+	room.vote_left = 0.0
+	room.vote_options = []
+	room.votes = {}
+	var mode := str(room.get("mode", "ffa"))
+	room.round_left = 180.0 if mode == "demolition" else ROUND_SECONDS
+	room.round_id = str(Time.get_unix_time_from_system()) + "-" + code + "-" + str(room.round_no)
+	room.started_at_ms = Time.get_ticks_msec()
+	room.round_finished = false
+	room.objective_winner_team = ""
+	room.objective_result = "PLANT THE ENERGY CORE"
+	room.bomb_planted = false
+	room.bomb_site = ""
+	room.bomb_fuse = 0.0
+	room.objective_interactor = 0
+	room.objective_action = ""
+	room.objective_progress = 0.0
+	room.hill_control = 0.0
+	room.hill_points_red = 0.0
+	room.hill_points_blue = 0.0
+	room.grenades = []
+	room.persisted = {}
+	room.persisting = {}
+	room.erase("reports")
+	room["snap_counter"] = 0
+	MEME_EVENTS.cancel(room, _rng)
+	room.event_clock = MEME_EVENTS.next_gap(_rng, false, true)
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0 and _server_players.has(peer):
+			_server_players[peer].set_physics_process(true)
+			_reset_player_for_round(str(uid), peer, code, room)
+		if _sessions.has(uid):
+			_sessions[uid]["already_persisted"] = false
+	_rooms[code] = room
+	_broadcast_room_state(code)
+	print("OXENWAR_ROUND_START room=", code, " round=", int(room.round_no), " time=", str(room.time_of_day), " voters=", live_votes.size(), "/", online_members)
+	return room
+
+## Vote for one of the options of the vote between two rounds.
+func request_cast_vote(option_index: int) -> void:
+	if is_authenticated and not is_dedicated_server and option_index >= 0:
+		rpc_id(1, "_server_cast_vote", option_index)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_cast_vote(option_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id) or not _allow_action(peer_id, "vote", 150):
+		return
+	var room_code := str(_user_rooms.get(str(_peer_users[peer_id]), ""))
+	if room_code.is_empty() or not _rooms.has(room_code):
+		return
+	var room: Dictionary = _rooms[room_code]
+	if str(room.get("phase", "")) != "voting" or not MAP_VOTE.is_valid_vote((room.get("vote_options", []) as Array).size(), option_index):
+		return
+	var votes: Dictionary = room.get("votes", {})
+	votes[peer_id] = option_index
+	room.votes = votes
+	_rooms[room_code] = room
+	_broadcast_room_state(room_code)
 
 func _color_for_profile(profile: Dictionary) -> String:
 	var colors := {"color_cyan": "#27D7E7", "color_violet": "#9B70FF", "color_orange": "#FF9B42", "color_lime": "#A7E34B"}

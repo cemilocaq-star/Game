@@ -40,3 +40,12 @@ func _pick_spawn(room_code: String, player: Node, _salt: int) -> Vector3:
 		if _server_players.has(other_peer) and _server_players[other_peer] != player and not _server_players[other_peer].is_dead:
 			others += 1
 	return Vector3(-1.5 + 3.0 * float(others), 1.5, 14.0)
+
+
+## A short round for the tests that need a round to end (ABUSE_ROUND_SECONDS); production rooms are unchanged.
+func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
+	var room := super(code, owner_uid, public_room, mode, map_index)
+	var seconds := float(OS.get_environment("ABUSE_ROUND_SECONDS"))
+	if seconds > 0.0:
+		room.round_left = seconds
+	return room

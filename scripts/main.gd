@@ -38,6 +38,8 @@ const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
 const SCOREBOARD_PANEL := preload("res://scripts/ui/scoreboard_panel.gd")
 const SPECTATE_VIEW := preload("res://scripts/spectate_view.gd")
+const VOTE_PANEL := preload("res://scripts/ui/vote_panel.gd")
+const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
@@ -187,6 +189,17 @@ var _tab_down_ms := 0
 var report_picker: Control
 var _report_target_peer := 0
 const TAB_PEEK_MS := 280
+## The round/vote state the server sent last (time of day, round number, vote options and counts).
+var _round_no_seen := 1
+var _time_of_day_shown := ""
+var _vote_state: Dictionary = {}
+var _vote_state_at_ms := 0
+var _my_vote := -1
+var _vote_refresh_accum := 0.0
+var _vote_panel: Dictionary = {}
+var _results_overlay: Control
+## A stale snapshot from the finished round must not end the new round again.
+var _ignore_round_end_until_ms := 0
 const LOCAL_MATCH_PLAYER := 0
 var match_stats: Dictionary = {}
 var kill_feed_container: VBoxContainer
@@ -598,6 +611,8 @@ func _on_network_room_state(state: Dictionary) -> void:
 			_show_meme_toast("MAP: %s" % _map_name())
 	_update_objective_core(state)
 	_sync_sunshine(state.get("meme", {}))
+	if state.has("phase"):
+		_on_round_phase_state(state)
 	if state.has("event_id"):
 		var next_event := str(state.get("event_id", ""))
 		if next_event != active_event:
@@ -629,7 +644,7 @@ func _on_network_room_state(state: Dictionary) -> void:
 			else:
 				var hill_owner := "RED" if hill_control >= 100.0 else ("BLUE" if hill_control <= -100.0 else ("CONTESTED" if absf(hill_control) > 0.1 else "NEUTRAL"))
 				objective_label.text = "HILL %s  •  RED %02d / BLUE %02d  •  CAPTURE %d%%" % [hill_owner, int(hill_points_red), int(hill_points_blue), int(absf(hill_control))]
-		if round_left <= 0.0 and not _round_finished:
+		if round_left <= 0.0 and not _round_finished and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
 			_finish_round()
 	if state.has("members"):
 		var members: Array = state.get("members", [])
@@ -1145,6 +1160,11 @@ func _on_remote_player_left(peer_id: int) -> void:
 		_queue_scoreboard_refresh()
 
 func _process(delta: float) -> void:
+	if not _vote_panel.is_empty():
+		_vote_refresh_accum += delta
+		if _vote_refresh_accum >= 0.25:
+			_vote_refresh_accum = 0.0
+			_refresh_vote_panel()
 	if is_instance_valid(crosshair) and is_instance_valid(player):
 		crosshair.visible = not player.ui_blocked and not player.arsenal_open and not player.is_dead and not _round_finished
 	if OS.get_cmdline_user_args().has("--server"):
@@ -1419,6 +1439,7 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 52.0
 	sun.shadow_blur = 2.0
 	add_child(sun)
+	graphics.sky_material = sky_material
 	graphics.configure(env, sun)
 
 func _build_arena() -> void:
@@ -1428,6 +1449,8 @@ func _build_arena() -> void:
 		_arena_sky.sky_horizon_color = sky_palette[1]
 		_arena_sky.ground_horizon_color = sky_palette[1]
 		_arena_sky.ground_bottom_color = Color(sky_palette[1]).darkened(0.4)
+		if is_instance_valid(graphics):
+			graphics.set_time_of_day(graphics.time_of_day) # the round's light on top of the map's sky
 	var role_colors := {
 		"floor": Color("#7B725F"),
 		"wall": Color("#8A8478"),
@@ -2210,6 +2233,67 @@ func _toggle_lobby() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Time of day, the vote between rounds and the start of the next round (all decided by the server).
+func _on_round_phase_state(state: Dictionary) -> void:
+	var tod := TIME_OF_DAY.sanitize(str(state.get("time_of_day", TIME_OF_DAY.DEFAULT)))
+	if tod != _time_of_day_shown:
+		var first_time := _time_of_day_shown.is_empty()
+		_time_of_day_shown = tod
+		if is_instance_valid(graphics):
+			graphics.set_time_of_day(tod)
+		if not first_time:
+			_show_meme_toast("TIME OF DAY: %s" % TIME_OF_DAY.label(tod))
+	var round_no := int(state.get("round_no", 1))
+	var phase := str(state.get("phase", "playing"))
+	if phase == "voting":
+		_vote_state = state
+		_vote_state_at_ms = Time.get_ticks_msec()
+		_refresh_vote_panel()
+	elif phase == "playing" and round_no > _round_no_seen:
+		_round_no_seen = round_no
+		_begin_next_round(round_no)
+	_round_no_seen = maxi(_round_no_seen, round_no)
+
+
+func _on_vote_pressed(option_index: int) -> void:
+	_my_vote = option_index
+	if is_instance_valid(network):
+		network.request_cast_vote(option_index)
+	_refresh_vote_panel()
+
+
+func _refresh_vote_panel() -> void:
+	if _vote_panel.is_empty() or not is_instance_valid(_vote_panel.get("root")):
+		return
+	var elapsed := float(Time.get_ticks_msec() - _vote_state_at_ms) / 1000.0
+	VOTE_PANEL.update(_vote_panel, _vote_state.get("vote_options", []), _vote_state.get("vote_counts", []), _my_vote, float(_vote_state.get("vote_left", 0.0)) - elapsed, _map_name())
+
+
+## The server started a new round: close the results, clear the old match and give the game back.
+func _begin_next_round(round_no: int) -> void:
+	_ignore_round_end_until_ms = Time.get_ticks_msec() + 1500
+	_my_vote = -1
+	_vote_state = {}
+	_vote_panel = {}
+	if is_instance_valid(_results_overlay):
+		_results_overlay.queue_free()
+	_results_overlay = null
+	if not _round_finished:
+		return
+	_round_finished = false
+	round_left = ROUND_SECONDS
+	match_stats.clear()
+	_last_objective_result = ""
+	hill_points_red = 0.0
+	hill_points_blue = 0.0
+	if is_instance_valid(spectate):
+		spectate.end()
+	if is_instance_valid(player):
+		player.ui_blocked = false
+	_restore_mouse_capture()
+	_show_meme_toast("ROUND %d  •  %s" % [round_no, TIME_OF_DAY.label(_time_of_day_shown)])
+
+
 func _finish_round() -> void:
 	if _round_finished:
 		return
@@ -2298,7 +2382,11 @@ func _finish_round() -> void:
 		"standings": standings, "team_line": team_line,
 	})
 	var overlay: Control = screen.overlay
+	_results_overlay = overlay
 	overlay.theme = COMPETITIVE_THEME.create()
+	if is_instance_valid(network) and network.is_authenticated:
+		_vote_panel = VOTE_PANEL.build(screen.vote_slot, _on_vote_pressed)
+		_refresh_vote_panel()
 	var column: VBoxContainer = screen.column
 	var result_reveal := create_tween()
 	column.modulate.a = 0.0

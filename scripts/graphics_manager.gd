@@ -3,6 +3,8 @@ class_name GraphicsManager
 
 signal quality_changed(new_quality: String)
 
+const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
+
 const SHADER_PATH := "res://shaders/neon_surface.gdshader"
 const SETTINGS_PATH := "user://game_settings.cfg"
 
@@ -10,6 +12,10 @@ var quality_setting := "AUTO"
 var resolved_quality := "MEDIUM"
 var environment: Environment
 var sunlight: DirectionalLight3D
+## The arena sky and the round's time of day (scripts/time_of_day.gd). They are applied on top of the
+## quality tier, so a lower tier stays cheaper at night too.
+var sky_material: ProceduralSkyMaterial
+var time_of_day := TIME_OF_DAY.DEFAULT
 var _sample_timer := 0.0
 var _low_fps_time := 0.0
 var _high_fps_time := 0.0
@@ -93,11 +99,20 @@ func update_performance(delta: float) -> void:
 		_apply_quality()
 		quality_changed.emit(resolved_quality)
 
+func set_time_of_day(id: String) -> void:
+	time_of_day = TIME_OF_DAY.sanitize(id)
+	_apply_quality()
+
+
 func _apply_quality() -> void:
+	var base_sun := 0.0
+	var base_ambient := 0.0
+	var base_fog := 0.0
 	if is_instance_valid(sunlight):
 		sunlight.shadow_enabled = resolved_quality in ["HIGH", "ULTRA"]
 		sunlight.light_energy = 0.9 if resolved_quality in ["HIGH", "ULTRA"] else 0.85
 		sunlight.light_color = Color("#FFE6BF") # warm sun against the cool ambient fill
+		base_sun = sunlight.light_energy
 	if is_instance_valid(environment):
 		var high_quality := resolved_quality in ["HIGH", "ULTRA"]
 		environment.ambient_light_energy = 0.48 if high_quality else (0.48 if resolved_quality == "MEDIUM" else 0.48)
@@ -116,6 +131,9 @@ func _apply_quality() -> void:
 		environment.fog_light_color = Color("#D9BE98")
 		environment.fog_sky_affect = 0.0
 		environment.fog_density = 0.0028 if resolved_quality == "ULTRA" else (0.0022 if high_quality else 0.0018)
+		base_ambient = environment.ambient_light_energy
+		base_fog = environment.fog_density
+	TIME_OF_DAY.apply(time_of_day, environment, sunlight, sky_material, base_sun, base_ambient, base_fog)
 
 func make_material(color: Color) -> Material:
 	if resolved_quality == "LOW":

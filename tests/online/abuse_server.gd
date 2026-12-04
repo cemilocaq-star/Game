@@ -13,6 +13,9 @@ func _run() -> void:
 	var net := NET.new()
 	net.name = "OxenWarNetwork"
 	net.auth_timeout_seconds = 3.0
+	var vote := float(OS.get_environment("ABUSE_VOTE_SECONDS"))
+	if vote > 0.0:
+		net.vote_seconds = vote
 	var cap := int(OS.get_environment("ABUSE_MAX_ROOMS"))
 	if cap > 0:
 		net.max_rooms = cap
