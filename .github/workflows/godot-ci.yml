@@ -229,6 +229,12 @@ jobs:
       - name: Vote card, time of day and next round in the game
         run: timeout 120s godot --headless --path . --script tests/test_vote_panel.gd
 
+      - name: Weapon skins (catalog, server cleaning, models)
+        run: timeout 120s godot --headless --path . --script tests/test_weapon_skins.gd
+
+      - name: Weapon skins in the arsenal and in hand
+        run: timeout 120s godot --headless --path . --script tests/test_skins_ui.gd
+
       - name: Test results screen, login card and tab icons
         run: timeout 60s godot --headless --path . --script tests/test_results_and_login_ui.gd
 

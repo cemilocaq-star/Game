@@ -38,6 +38,7 @@ const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
 const SCOREBOARD_PANEL := preload("res://scripts/ui/scoreboard_panel.gd")
 const SPECTATE_VIEW := preload("res://scripts/spectate_view.gd")
+const WEAPON_SKINS := preload("res://scripts/weapon_skins.gd")
 const VOTE_PANEL := preload("res://scripts/ui/vote_panel.gd")
 const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
@@ -196,6 +197,10 @@ var _vote_state: Dictionary = {}
 var _vote_state_at_ms := 0
 var _my_vote := -1
 var _vote_refresh_accum := 0.0
+## Skin chosen per weapon (weapon id -> skin id), saved in the user settings and sent to the server.
+var _weapon_skins: Dictionary = {}
+var _skin_flow: HFlowContainer
+var _skin_buttons: Dictionary = {}
 var _vote_panel: Dictionary = {}
 var _results_overlay: Control
 ## A stale snapshot from the finished round must not end the new round again.
@@ -382,6 +387,7 @@ func _start_multiplayer_client() -> void:
 	network.local_state_received.connect(_on_authoritative_local_state)
 	network.room_state_changed.connect(_on_network_room_state)
 	network.report_result_received.connect(_on_report_result)
+	network.skins_confirmed.connect(_on_skins_confirmed)
 	network.invite_received.connect(_on_room_invite_received)
 	network.set_local_player(player, local_player_name, player.cosmetic_color)
 	var target := await _resolve_server_target()
@@ -550,6 +556,7 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 				_:
 					network.request_quick_match(selected_game_mode, selected_map_index)
 		pending_launch_action = ""
+		network.request_set_skins(_weapon_skins)
 		_show_meme_toast("SERVER VERIFIED • " + message)
 	elif is_instance_valid(player) and not authenticated:
 		player.set_physics_process(false)
@@ -831,7 +838,7 @@ func _on_remote_player_state(peer_id: int, state: Dictionary) -> void:
 		state.get("accessory_id")
 	)
 	remote.set_big_head(active_event == "BIG_HEAD")
-	remote.sync_weapon(str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID)), bool(state.get("grounded", true)))
+	remote.sync_weapon(str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID)), bool(state.get("grounded", true)), str(state.get("skin_id", "")))
 	remote.set_aim_pitch(float(state.get("pitch", 0.0)))
 	remote.sync_reload(float(state.get("reload_left", 0.0)))
 	remote.apply_network_state(state.get("position", Vector3.ZERO), float(state.get("yaw", 0.0)), bool(state.get("sliding", false)), float(state.get("health", 100.0)), bool(state.get("dead", false)), str(state.get("team_id", "")), str(state.get("emote_id", "")), bool(state.get("is_swimming", false)))
@@ -1504,6 +1511,8 @@ func _spawn_player() -> void:
 	player.cosmetic_accessory = "accessory_cap" if accessory_value == null or str(accessory_value).is_empty() else str(accessory_value)
 	player.is_admin = local_admin_authorized
 	admin_available = player.is_admin
+	_load_weapon_skins()
+	player.weapon_skins = _weapon_skins.duplicate()
 	player.position = Vector3(0, 1.5, 6)
 	player.swim_map_index = active_map_index
 	player.reload_requested.connect(func(weapon_id: String):
@@ -1744,6 +1753,18 @@ func _build_arsenal_panel(root: Control) -> void:
 	_arsenal_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_arsenal_preview.custom_minimum_size.y = 100
 	detail.add_child(_arsenal_preview)
+	var skin_title := GAME_HUD.label(detail, "SKIN", UI_THEME.SIZE_S, UI_THEME.MUTED, "bold")
+	skin_title.name = "SkinTitle"
+	_skin_flow = HFlowContainer.new()
+	_skin_flow.name = "SkinChoices"
+	_skin_flow.add_theme_constant_override("h_separation", 6)
+	_skin_flow.add_theme_constant_override("v_separation", 6)
+	detail.add_child(_skin_flow)
+	_skin_buttons.clear()
+	var standard := _make_skin_button("", "STANDARD", UI_THEME.MUTED)
+	_skin_buttons[""] = standard
+	for skin_id: String in WEAPON_SKINS.ORDER:
+		_skin_buttons[skin_id] = _make_skin_button(skin_id, WEAPON_SKINS.skin_name(skin_id), WEAPON_SKINS.rarity_color(skin_id))
 	_arsenal_equip = GAME_HUD.button(detail, "EquipButton", "check", "Equip", "", UI_THEME.OK, Vector2(0.0, row_height + 4.0))
 	_arsenal_equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_arsenal_equip.pressed.connect(func(): _select_weapon(_arsenal_choice))
@@ -1760,7 +1781,86 @@ func _preview_arsenal_weapon(weapon_id: String) -> void:
 		var weapon_button: Button = _arsenal_buttons[id]
 		weapon_button.selected = id == weapon_id
 		weapon_button.badge = UI_THEME.OK if is_instance_valid(player) and player.selected_weapon_id == id else Color.TRANSPARENT
-	_arsenal_preview.show_weapon(weapon_id, stats.get("color", Color.WHITE))
+	_arsenal_preview.show_weapon(weapon_id, stats.get("color", Color.WHITE), str(_weapon_skins.get(weapon_id, "")))
+	_refresh_skin_buttons()
+
+
+## The server's answer: only skins it accepted are seen by other players, so the own screen follows it
+## (the saved file is left alone, a later session with more XP can use the skins again).
+func _on_skins_confirmed(accepted: Dictionary) -> void:
+	for weapon_id in WEAPON_ORDER:
+		var wanted := str(accepted.get(weapon_id, ""))
+		if str(_weapon_skins.get(weapon_id, "")) != wanted:
+			if wanted.is_empty():
+				_weapon_skins.erase(weapon_id)
+			else:
+				_weapon_skins[weapon_id] = wanted
+			if is_instance_valid(player):
+				player.set_weapon_skin(weapon_id, wanted)
+	if is_instance_valid(_arsenal_preview) and not _arsenal_choice.is_empty():
+		_refresh_skin_buttons()
+
+
+func _career_xp() -> int:
+	return progression.total_xp if is_instance_valid(progression) else 0
+
+
+func _load_weapon_skins() -> void:
+	var saved: Variant = JSON.parse_string(str(USER_SETTINGS.read_value("loadout", "weapon_skins", "{}")))
+	# Only the shape is checked here (the career XP arrives from the server later). What other players see
+	# is decided by the server, which checks the XP itself; a hand-edited file only changes your own screen.
+	_weapon_skins = WEAPON_SKINS.clean_selection(saved, WEAPON_ORDER, 1 << 30)
+
+
+func _make_skin_button(skin_id: String, caption: String, tint: Color) -> Button:
+	var button := Button.new()
+	button.name = "Skin_" + (skin_id if not skin_id.is_empty() else "standard")
+	button.text = caption
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0.0, 34.0)
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", tint)
+	button.pressed.connect(_choose_skin.bind(skin_id))
+	_skin_flow.add_child(button)
+	return button
+
+
+## Marks the chosen skin of the previewed weapon and shows what is still locked (and at which rank).
+func _refresh_skin_buttons() -> void:
+	var chosen := str(_weapon_skins.get(_arsenal_choice, ""))
+	var career := _career_xp()
+	for skin_id in _skin_buttons.keys():
+		var button: Button = _skin_buttons[skin_id]
+		var unlocked := WEAPON_SKINS.is_unlocked(skin_id, career)
+		var base_name := WEAPON_SKINS.skin_name(skin_id)
+		if unlocked:
+			button.text = base_name + ("  (ON)" if skin_id == chosen else "")
+			button.modulate = Color.WHITE
+		else:
+			var rank: Dictionary = _rank_for_total_xp(WEAPON_SKINS.min_xp(skin_id))
+			button.text = "%s  [%s]" % [base_name, str(rank.current.id).to_upper()]
+			button.modulate = Color(0.6, 0.62, 0.68, 1.0)
+
+
+func _choose_skin(skin_id: String) -> void:
+	if _arsenal_choice.is_empty():
+		return
+	if not WEAPON_SKINS.is_unlocked(skin_id, _career_xp()):
+		var rank: Dictionary = _rank_for_total_xp(WEAPON_SKINS.min_xp(skin_id))
+		_show_meme_toast("SKIN LOCKED • REACH %s RANK (%d XP)" % [str(rank.current.id).to_upper(), WEAPON_SKINS.min_xp(skin_id)])
+		return
+	if skin_id.is_empty():
+		_weapon_skins.erase(_arsenal_choice)
+	else:
+		_weapon_skins[_arsenal_choice] = skin_id
+	USER_SETTINGS.write_value("loadout", "weapon_skins", JSON.stringify(_weapon_skins))
+	if is_instance_valid(player):
+		player.set_weapon_skin(_arsenal_choice, skin_id)
+	if is_instance_valid(network):
+		network.request_set_skins(_weapon_skins)
+	var stats: Dictionary = PLAYER_SCRIPT.WEAPON_STATS[_arsenal_choice]
+	_arsenal_preview.show_weapon(_arsenal_choice, stats.get("color", Color.WHITE), skin_id)
+	_refresh_skin_buttons()
 
 
 func _inspect_current_weapon() -> void:

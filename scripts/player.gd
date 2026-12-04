@@ -607,6 +607,21 @@ func set_selected_weapon(weapon_id: String) -> void:
 		WEAPON_AUDIO.prewarm(weapon_id)
 		_blaster_audio.stream = make_weapon_stream(weapon_id)
 
+## The skin chosen for each weapon (weapon id -> skin id, see weapon_skins.gd); missing means the standard look.
+var weapon_skins: Dictionary = {}
+
+func skin_for(weapon_id: String) -> String:
+	return str(weapon_skins.get(weapon_id, ""))
+
+## Puts a skin on a weapon. The weapon in hand is rebuilt at once when it is the one that changed.
+func set_weapon_skin(weapon_id: String, skin_id: String) -> void:
+	if skin_id.is_empty():
+		weapon_skins.erase(weapon_id)
+	else:
+		weapon_skins[weapon_id] = skin_id
+	if weapon_id == selected_weapon_id and is_instance_valid(_camera):
+		_setup_blaster()
+
 func _setup_blaster() -> void:
 	if not is_instance_valid(_camera):
 		return
@@ -623,7 +638,7 @@ func _setup_blaster() -> void:
 		_camera.add_child(_weapon_pivot)
 	var weapon_data: Dictionary = WEAPON_CATALOG.data(selected_weapon_id)
 	var weapon_color: Color = weapon_data.get("color", Color("#8CEEFF"))
-	_blaster_model = WEAPON_MODEL.build(selected_weapon_id, weapon_color)
+	_blaster_model = WEAPON_MODEL.build(selected_weapon_id, weapon_color, skin_for(selected_weapon_id))
 	_blaster_model.position = WEAPON_REST
 	_blaster_model.scale = Vector3.ONE * VIEW_SCALE
 	_blaster_model.visible = not is_dead
@@ -654,7 +669,7 @@ func _attach_tp_weapon() -> void:
 	if not is_instance_valid(elbow):
 		return
 	var weapon_data: Dictionary = WEAPON_CATALOG.data(selected_weapon_id)
-	_tp_weapon = WEAPON_MODEL.build(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")))
+	_tp_weapon = WEAPON_MODEL.build(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")), skin_for(selected_weapon_id))
 	_tp_weapon_info = WEAPON_HOLD.measure(_tp_weapon, selected_weapon_id)
 	_tp_weapon.scale = Vector3.ONE * WEAPON_HOLD.WEAPON_SCALE
 	_tp_weapon.position = WEAPON_HOLD.GLOVE_LOCAL - (_tp_weapon_info.grip as Vector3) * WEAPON_HOLD.WEAPON_SCALE
@@ -662,7 +677,7 @@ func _attach_tp_weapon() -> void:
 	_tp_weapon.visible = false
 	elbow.add_child(_tp_weapon)
 	if is_instance_valid(_avatar):
-		_avatar.set_weapon(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")))
+		_avatar.set_weapon(selected_weapon_id, weapon_data.get("color", Color("#8CEEFF")), skin_for(selected_weapon_id))
 		_set_visual_layer_recursive(_avatar, 2)
 
 

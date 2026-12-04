@@ -45,6 +45,8 @@ var best_kill_streak := 0
 var blaster_mastery_xp := 0
 var grenade_mastery_xp := 0
 var equipped_weapon_id := "assault_rifle"
+## Chosen weapon skins (weapon id -> skin id), checked against this player's XP by the server.
+var skins: Dictionary = {}
 var reload_until_ms := 0
 var shots_fired := 0
 var shots_hit := 0

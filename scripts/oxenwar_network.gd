@@ -16,6 +16,8 @@ signal grenade_spawn_received(grenade_id: int, origin: Vector3, velocity: Vector
 signal grenade_exploded_received(grenade_id: int, position: Vector3)
 signal kill_feed_received(killer_name: String, victim_name: String, weapon_name: String)
 signal report_result_received(ok: bool, message: String)
+## The server answered a skin selection with the part it accepted (weapon id -> skin id).
+signal skins_confirmed(accepted: Dictionary)
 signal killstreak_received(player_name: String, streak: int, bonus: int)
 
 const PORT := 2456
@@ -49,6 +51,7 @@ const GUEST_USER_PREFIX := "guest-"
 ## An open server started from the game ("host a room on this PC") closes itself after this long without players.
 const OPEN_IDLE_QUIT_SECONDS := 600.0
 const NET_GUARD := preload("res://scripts/net_guard.gd")
+const WEAPON_SKINS := preload("res://scripts/weapon_skins.gd")
 const MAP_VOTE := preload("res://scripts/map_vote.gd")
 const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
@@ -549,6 +552,28 @@ func request_leave_room() -> void:
 func request_invite_friend(friend_user_id: String) -> void:
 	if is_authenticated and not is_dedicated_server and not friend_user_id.is_empty():
 		rpc_id(1, "_server_invite_friend", friend_user_id)
+
+## Tells the server which skin goes on which weapon; other players see them on your weapon.
+func request_set_skins(skins: Dictionary) -> void:
+	if is_authenticated and not is_dedicated_server:
+		rpc_id(1, "_server_set_skins", skins)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_set_skins(skins: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id) or not _server_players.has(peer_id) or not _allow_action(peer_id, "skins", 300):
+		return
+	var player = _server_players[peer_id]
+	var accepted: Dictionary = WEAPON_SKINS.clean_selection(skins, WEAPON_CATALOG.ORDER, int(player.xp))
+	player.skins = accepted
+	rpc_id(peer_id, "_client_skins_confirmed", accepted)
+
+@rpc("authority", "call_remote", "reliable")
+func _client_skins_confirmed(accepted: Dictionary) -> void:
+	if not multiplayer.is_server():
+		skins_confirmed.emit(accepted)
 
 func request_select_weapon(weapon_id: String) -> void:
 	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
@@ -2155,7 +2180,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"team_id": str(player.team_id), "emote_id": str(player.emote_id), "is_swimming": bool(player.is_swimming),
 			"score": player.score, "kills": player.kills, "deaths": player.deaths, "kill_streak": player.kill_streak,
 			"reload_left": maxf(0.0, float(player.reload_until_ms - now_ms) / 1000.0),
-			"equipped_weapon_id": player.equipped_weapon_id, "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
+			"equipped_weapon_id": player.equipped_weapon_id, "skin_id": str(player.skins.get(player.equipped_weapon_id, "")), "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))

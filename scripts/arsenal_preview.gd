@@ -26,10 +26,10 @@ func _ready() -> void:
 		_stage.add_child(light)
 
 
-func show_weapon(weapon_id: String, tint: Color) -> void:
+func show_weapon(weapon_id: String, tint: Color, skin_id: String = "") -> void:
 	if is_instance_valid(_model):
 		_model.free()
-	_model = WEAPON_MODEL.build(weapon_id, tint)
+	_model = WEAPON_MODEL.build(weapon_id, tint, skin_id)
 	_stage.add_child(_model)
 	var bounds := AABB()
 	var first := true

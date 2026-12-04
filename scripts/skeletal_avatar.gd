@@ -52,6 +52,7 @@ var _model_root: Node3D
 var _spin_root: Node3D
 var _weapon_attachment: BoneAttachment3D
 var _weapon_id := ""
+var _weapon_skin := ""
 var _clip := ""
 var _upper_clip := ""
 var _emote := ""
@@ -237,10 +238,11 @@ func _play_upper(clip_name: String) -> void:
 
 
 ## Held weapon, attached to the right hand slot. Pass "" to put it away.
-func set_weapon(weapon_id: String, color: Color) -> void:
-	if weapon_id == _weapon_id and (weapon_id.is_empty() or is_instance_valid(weapon_mount)):
+func set_weapon(weapon_id: String, color: Color, skin_id: String = "") -> void:
+	if weapon_id == _weapon_id and skin_id == _weapon_skin and (weapon_id.is_empty() or is_instance_valid(weapon_mount)):
 		return
 	_weapon_id = weapon_id
+	_weapon_skin = skin_id
 	if is_instance_valid(weapon_mount):
 		weapon_mount.free()
 	weapon_mount = null
@@ -251,7 +253,7 @@ func set_weapon(weapon_id: String, color: Color) -> void:
 		_weapon_attachment.name = "RightHandSlot"
 		_weapon_attachment.bone_name = "handslot.r"
 		skeleton.add_child(_weapon_attachment)
-	var body := WEAPON_MODEL.build(weapon_id, color)
+	var body := WEAPON_MODEL.build(weapon_id, color, skin_id)
 	var info: Dictionary = WEAPON_HOLD.measure(body, weapon_id)
 	weapon_mount = Node3D.new()
 	weapon_mount.name = "HeldWeapon"

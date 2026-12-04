@@ -127,6 +127,10 @@ func _run() -> void:
 			await _scenario_report_target()
 		"reporter":
 			await _scenario_reporter()
+		"skinner":
+			await _scenario_skinner()
+		"watcher":
+			await _scenario_watcher()
 		_:
 			if role.begins_with("fill"):
 				await _scenario_fill()
@@ -347,3 +351,32 @@ func _scenario_vote(creator: bool) -> void:
 	net.request_cast_vote(1)
 	await _wait(0.5)
 	_check(str(rooms[-1].phase) == "playing", "a vote during play does not reopen the vote")
+
+
+func _scenario_skinner() -> void:
+	var answers: Array = []
+	_client("skinner")
+	net.skins_confirmed.connect(func(accepted: Dictionary): answers.append(accepted))
+	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "skinner signs in")
+	net.request_create_room(false, "ffa", 4)
+	_check(await _wait_until(func(): return not _codes.is_empty(), 4.0), "skinner opened a public room")
+	# A new account (0 XP): the free skin is accepted, a locked skin, an unknown skin and an unknown weapon are not.
+	net.request_set_skins({"assault_rifle": "desert", "sniper": "gold", "pistol": "no_such_skin", "laser_cannon": "desert"})
+	_check(await _wait_until(func(): return answers.size() == 1, 3.0), "the server answers a skin selection")
+	_check(not answers.is_empty() and answers[0] == {"assault_rifle": "desert"}, "only the unlocked skin is accepted (%s)" % str(answers))
+	# Spam is ignored: a second selection right away gets no answer.
+	net.request_set_skins({"assault_rifle": "desert"})
+	await _wait(0.15)
+	_check(answers.size() == 1, "a skin selection sent again at once is ignored")
+	await _wait(14.0)
+
+
+func _scenario_watcher() -> void:
+	var seen: Array = []
+	_client("watcher")
+	net.player_state_received.connect(func(_peer: int, state: Dictionary): seen.append(str(state.get("skin_id", "?"))))
+	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "watcher signs in")
+	net.request_quick_match("ffa", 4)
+	_check(await _wait_until(func(): return not _codes.is_empty(), 5.0), "watcher joined a room")
+	_check(await _wait_until(func(): return seen.has("desert"), 6.0), "the watcher sees the other player's skin in the snapshot (%s)" % str(seen.slice(0, 4)))
+	_check(not seen.has("gold"), "the locked skin never reaches other players")

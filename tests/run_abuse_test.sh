@@ -61,7 +61,14 @@ grep -h "OXENWAR_ROUND_START" "$OUT"/server_vote.log | head -3
 grep -q "OXENWAR_ROUND_START.*round=2" "$OUT"/server_vote.log || { echo "the server did not start round 2"; status=1; }
 stop_server
 
-grep -hE "ONLINE_(NOTE|FAIL|RESULT)" "$OUT"/guards.log "$OUT"/fill1.log "$OUT"/fill2.log "$OUT"/over.log "$OUT"/solo.log "$OUT"/rtarget.log "$OUT"/reporter.log "$OUT"/votea.log "$OUT"/voteb.log
+start_server server_skins || exit 1
+run_client skinner skinner & SK=$!
+sleep 1.5
+run_client watcher watcher || status=1
+wait $SK || status=1
+stop_server
+
+grep -hE "ONLINE_(NOTE|FAIL|RESULT)" "$OUT"/guards.log "$OUT"/fill1.log "$OUT"/fill2.log "$OUT"/over.log "$OUT"/solo.log "$OUT"/rtarget.log "$OUT"/reporter.log "$OUT"/skinner.log "$OUT"/watcher.log "$OUT"/votea.log "$OUT"/voteb.log
 if grep -q "SCRIPT ERROR" "$OUT"/*.log; then
   echo "A script error was reported:"; grep -h "SCRIPT ERROR" -A2 "$OUT"/*.log | head -20; status=1
 fi

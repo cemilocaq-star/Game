@@ -14,12 +14,14 @@ extends RefCounted
 ##   "SightLine" a point on the sight line; ADS moves it onto the camera axis
 
 const CATALOG := preload("res://scripts/weapon_catalog.gd")
+const SKINS := preload("res://scripts/weapon_skins.gd")
 
 static var _bounds_cache: Dictionary = {}
 
 
-## The weapon as a node tree. `tint` is only stored (muzzle flash colour); the model keeps its own materials.
-static func build(weapon_id: String, tint: Color = Color.WHITE) -> Node3D:
+## The weapon as a node tree. `tint` is only stored (muzzle flash colour); the model keeps its own
+## materials unless a skin id (weapon_skins.gd) is given.
+static func build(weapon_id: String, tint: Color = Color.WHITE, skin_id: String = "") -> Node3D:
 	var id := CATALOG.sanitize(weapon_id)
 	var entry: Dictionary = CATALOG.data(id)
 	var root := Node3D.new()
@@ -33,6 +35,7 @@ static func build(weapon_id: String, tint: Color = Color.WHITE) -> Node3D:
 		push_error("Weapon model is not a 3D scene: " + id)
 		return root
 	var raw := raw_bounds(id, model)
+	SKINS.apply(model, skin_id, raw.size.x)
 	var scale_factor := float(entry.length) / maxf(raw.size.x, 0.0001)
 	var grip_fraction: Vector2 = entry.grip
 	var fore_fraction: Vector2 = entry.fore
@@ -52,6 +55,7 @@ static func build(weapon_id: String, tint: Color = Color.WHITE) -> Node3D:
 	root.set_meta("weapon_id", id)
 	root.set_meta("muzzle_color", tint)
 	root.set_meta("scale_factor", scale_factor)
+	root.set_meta("skin_id", SKINS.sanitize(skin_id))
 	return root
 
 
