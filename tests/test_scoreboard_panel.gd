@@ -69,6 +69,15 @@ func _test_fill() -> void:
 	var flag: Button = rows.find_child("ReportButton_7", true, false)
 	flag.pressed.emit()
 	_check(reported == [[7, "mate"]], "pressing the flag reports that peer (%s)" % str(reported))
+	var with_ping: Array = [_row("me", 3, 9, "red", -1, true), _row("mate", 2, 4, "red", 7)]
+	with_ping[1]["ping"] = 85
+	PANEL.fill(rows, with_ping, "me", _on_report)
+	var shown := rows.find_children("Ping", "Label", true, false)
+	var texts: Array = []
+	for label: Label in shown:
+		texts.append(label.text)
+	_check(texts == ["-", "85"], "the ping column shows '-' until measured, then milliseconds (%s)" % str(texts))
+	_check(PANEL.ping_color(30) != PANEL.ping_color(90) and PANEL.ping_color(90) != PANEL.ping_color(200), "ping is green, amber or red by quality")
 	PANEL.fill(rows, entries, "me")
 	_check(rows.find_child("ReportButton_7", true, false) == null, "no flags without a report callback (not signed in)")
 	var many: Array = []

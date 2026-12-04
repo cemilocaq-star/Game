@@ -373,10 +373,15 @@ func _scenario_skinner() -> void:
 
 func _scenario_watcher() -> void:
 	var seen: Array = []
+	var pings: Array = []
 	_client("watcher")
-	net.player_state_received.connect(func(_peer: int, state: Dictionary): seen.append(str(state.get("skin_id", "?"))))
+	net.player_state_received.connect(func(_peer: int, state: Dictionary):
+		seen.append(str(state.get("skin_id", "?")))
+		pings.append(int(state.get("ping", -1))))
 	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "watcher signs in")
 	net.request_quick_match("ffa", 4)
 	_check(await _wait_until(func(): return not _codes.is_empty(), 5.0), "watcher joined a room")
 	_check(await _wait_until(func(): return seen.has("desert"), 6.0), "the watcher sees the other player's skin in the snapshot (%s)" % str(seen.slice(0, 4)))
 	_check(not seen.has("gold"), "the locked skin never reaches other players")
+	# The other player's round trip reaches the scoreboard: present in every snapshot and within range.
+	_check(not pings.has(-1) and pings.all(func(ms): return ms >= 0 and ms <= 999), "every snapshot carries a sane ping")

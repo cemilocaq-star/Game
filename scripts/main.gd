@@ -932,6 +932,7 @@ func _update_player_match_stats(player_name: String, state: Dictionary, peer_id:
 		"name": player_name, "is_local": peer_id == LOCAL_MATCH_PLAYER, "peer_id": peer_id,
 		"kills": int(state.get("kills", 0)), "deaths": int(state.get("deaths", 0)),
 		"score": int(state.get("score", 0)), "team_id": str(state.get("team_id", "")),
+		"ping": int(state.get("ping", 0)) if peer_id != LOCAL_MATCH_PLAYER else (int(network.round_trip_ms()) if is_instance_valid(network) else 0),
 		"shots_fired": int(state.get("shots_fired", 0)), "shots_hit": int(state.get("shots_hit", 0)),
 		"damage_dealt": float(state.get("damage_dealt", 0.0)),
 		"damage_received": float(state.get("damage_received", 0.0)),

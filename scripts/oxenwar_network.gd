@@ -103,6 +103,7 @@ var _input_seq := 0
 var _seq_times: Dictionary = {} # client: input sequence -> send time (ms)
 var _local_history = NET_SYNC.PositionHistory.new() # client: where the predicted player was, per frame
 var _rtt_ms := 0.0
+var _peer_ping: Dictionary = {} # peer id -> round trip the player reported (ms), scoreboard only
 var _ping_left := 0.0
 var _client_state_cache: Dictionary = {} # client: peer id -> last merged state (partial snapshots)
 var _client_cache_room := ""
@@ -605,7 +606,7 @@ func _process(delta: float) -> void:
 	_ping_left -= delta
 	if _ping_left <= 0.0:
 		_ping_left = 1.0
-		rpc_id(1, "_server_ping", now)
+		rpc_id(1, "_server_ping", now, int(_rtt_ms))
 	if now - _last_send_ms < INPUT_SEND_MS:
 		return
 	_last_send_ms = now
@@ -627,10 +628,13 @@ func round_trip_ms() -> float:
 	return _rtt_ms
 
 @rpc("any_peer", "call_remote", "unreliable")
-func _server_ping(client_ms: int) -> void:
+func _server_ping(client_ms: int, reported_rtt_ms: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
-	rpc_id(multiplayer.get_remote_sender_id(), "_client_pong", client_ms)
+	var sender := multiplayer.get_remote_sender_id()
+	# The round trip the player measured, for the scoreboard only (never used for hit decisions).
+	_peer_ping[sender] = clampi(reported_rtt_ms, 0, 999)
+	rpc_id(sender, "_client_pong", client_ms)
 
 @rpc("authority", "call_remote", "unreliable")
 func _client_pong(client_ms: int) -> void:
@@ -732,6 +736,7 @@ func _server_drop_unauthenticated(delta: float) -> void:
 	for peer_id in _guard_auth.overdue(Time.get_ticks_msec(), int(auth_timeout_seconds * 1000.0)):
 		print("OxenWar dropping peer %d: not signed in after %d s" % [peer_id, int(auth_timeout_seconds)])
 		_guard_auth.forget(peer_id)
+		_peer_ping.erase(peer_id)
 		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id):
 			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 
@@ -747,6 +752,7 @@ func _allow_action(peer_id: int, action: String, min_ms: int) -> bool:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	_guard_auth.forget(peer_id)
+	_peer_ping.erase(peer_id)
 	_guard_rate.forget(peer_id)
 	var user_id := str(_peer_users.get(peer_id, ""))
 	if user_id.is_empty():
@@ -2183,6 +2189,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"equipped_weapon_id": player.equipped_weapon_id, "skin_id": str(player.skins.get(player.equipped_weapon_id, "")), "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
+			"ping": int(_peer_ping.get(peer_id, 0)),
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))
 		}
 		# Who to show on the kill cam (0 = nobody: a fall, an arena event or a self kill). Always sent, so a

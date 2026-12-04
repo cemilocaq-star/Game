@@ -8,6 +8,7 @@ const HUD := preload("res://scripts/ui/game_hud.gd")
 
 const NAME_COLUMN := 210.0
 const NUMBER_COLUMN := 64.0
+const PING_COLUMN := 52.0
 const REPORT_COLUMN := 64.0
 const MAX_ROWS := 16
 
@@ -53,6 +54,8 @@ static func build(root: Control) -> Dictionary:
 	_header_cell(header, "kill", THEME.DANGER)
 	_header_cell(header, "death", THEME.MUTED)
 	_header_cell(header, "trophy", THEME.WARM)
+	var ping_title := HUD.label(header, "PING", THEME.SIZE_XS, THEME.FAINT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+	ping_title.custom_minimum_size = Vector2(PING_COLUMN, 22.0)
 	var report_title := HUD.label(header, "", THEME.SIZE_XS, THEME.FAINT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	report_title.custom_minimum_size = Vector2(REPORT_COLUMN, 22.0)
 	var rule := ColorRect.new()
@@ -144,6 +147,21 @@ static func fill(rows: VBoxContainer, entries: Array, local_name: String, on_rep
 			shown += 1
 
 
+## "42" for a known round trip, "-" before the first measurement.
+static func ping_text(ms: int) -> String:
+	return "-" if ms <= 0 else str(ms)
+
+
+static func ping_color(ms: int) -> Color:
+	if ms <= 0:
+		return THEME.FAINT
+	if ms < 70:
+		return THEME.OK
+	if ms < 130:
+		return THEME.WARM
+	return THEME.DANGER
+
+
 static func _add_row(rows: VBoxContainer, entry: Dictionary, index: int, local_name: String, team: String, on_report: Callable) -> void:
 	var is_local := bool(entry.get("is_local", str(entry.name) == local_name))
 	var row_panel := PanelContainer.new()
@@ -171,6 +189,10 @@ static func _add_row(rows: VBoxContainer, entry: Dictionary, index: int, local_n
 	for key in ["kills", "deaths", "score"]:
 		var cell := HUD.label(row, str(int(entry[key])), THEME.SIZE_M, THEME.INK if is_local else Color("#AFC4D4"), "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 		cell.custom_minimum_size = Vector2(NUMBER_COLUMN, 0.0)
+	var ping := int(entry.get("ping", 0))
+	var ping_label := HUD.label(row, ping_text(ping), THEME.SIZE_S, ping_color(ping), "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+	ping_label.name = "Ping"
+	ping_label.custom_minimum_size = Vector2(PING_COLUMN, 0.0)
 	var peer_id := int(entry.get("peer_id", 0))
 	if on_report.is_valid() and not is_local and peer_id > 0:
 		var flag := Button.new()
