@@ -37,6 +37,8 @@ const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
 const SCOREBOARD_PANEL := preload("res://scripts/ui/scoreboard_panel.gd")
+const SPECTATE_VIEW := preload("res://scripts/spectate_view.gd")
+const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
 const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
@@ -177,12 +179,21 @@ var room_code_input: LineEdit
 var friend_name_input: LineEdit
 var room_status_label: Label
 var remote_players: Dictionary = {}
+## Latest server state of every other player, by peer id (kill cam, spectate and the report list use it).
+var _remote_states: Dictionary = {}
+var spectate: Node
+var _scoreboard_pinned := false
+var _tab_down_ms := 0
+var report_picker: Control
+var _report_target_peer := 0
+const TAB_PEEK_MS := 280
 const LOCAL_MATCH_PLAYER := 0
 var match_stats: Dictionary = {}
 var kill_feed_container: VBoxContainer
 var scoreboard_panel: Control
 var scoreboard_rows: VBoxContainer
 var scoreboard_local_stats: Label
+var scoreboard_hint: Label
 var active_room_mode := "ffa"
 var round_match_xp := 0
 var hill_points_red := 0.0
@@ -357,6 +368,7 @@ func _start_multiplayer_client() -> void:
 	network.authentication_changed.connect(_on_network_authentication_changed)
 	network.local_state_received.connect(_on_authoritative_local_state)
 	network.room_state_changed.connect(_on_network_room_state)
+	network.report_result_received.connect(_on_report_result)
 	network.invite_received.connect(_on_room_invite_received)
 	network.set_local_player(player, local_player_name, player.cosmetic_color)
 	var target := await _resolve_server_target()
@@ -788,6 +800,7 @@ func _on_invite_friend_pressed() -> void:
 		room_status_label.text = "Friend username not found"
 
 func _on_remote_player_state(peer_id: int, state: Dictionary) -> void:
+	_remote_states[peer_id] = state
 	var remote_name := str(state.get("display_name", "Player"))
 	_update_player_match_stats(remote_name, state, peer_id)
 	var remote = remote_players.get(peer_id)
@@ -894,7 +907,7 @@ func _on_grenade_exploded_received(grenade_id: int, position_value: Vector3) -> 
 
 func _update_player_match_stats(player_name: String, state: Dictionary, peer_id: int = LOCAL_MATCH_PLAYER) -> void:
 	match_stats[peer_id] = {
-		"name": player_name, "is_local": peer_id == LOCAL_MATCH_PLAYER,
+		"name": player_name, "is_local": peer_id == LOCAL_MATCH_PLAYER, "peer_id": peer_id,
 		"kills": int(state.get("kills", 0)), "deaths": int(state.get("deaths", 0)),
 		"score": int(state.get("score", 0)), "team_id": str(state.get("team_id", "")),
 		"shots_fired": int(state.get("shots_fired", 0)), "shots_hit": int(state.get("shots_hit", 0)),
@@ -931,13 +944,155 @@ func _refresh_scoreboard() -> void:
 	var local_stats: Dictionary = match_stats.get(LOCAL_MATCH_PLAYER, {})
 	if is_instance_valid(scoreboard_local_stats):
 		scoreboard_local_stats.text = "YOU  •  K %d   D %d   SCORE %d" % [int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0))]
-	SCOREBOARD_PANEL.fill(scoreboard_rows, entries, local_player_name)
+	var can_report: bool = is_instance_valid(network) and network.is_authenticated
+	SCOREBOARD_PANEL.fill(scoreboard_rows, entries, local_player_name, _on_report_flag_pressed if can_report else Callable())
 
+## The phone button and the menu toggle the board; it stays open until toggled again.
 func _toggle_scoreboard() -> void:
+	if not is_instance_valid(scoreboard_panel):
+		return
+	if scoreboard_panel.visible:
+		_hide_scoreboard()
+	else:
+		_show_scoreboard(true)
+
+
+func _show_scoreboard(pinned: bool) -> void:
+	if not is_instance_valid(scoreboard_panel):
+		return
+	scoreboard_panel.visible = true
+	_scoreboard_pinned = pinned
+	_refresh_scoreboard()
+	_update_scoreboard_hint()
+	if pinned and not _touch_device():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _hide_scoreboard() -> void:
+	_scoreboard_pinned = false
+	_close_report_picker()
 	if is_instance_valid(scoreboard_panel):
-		scoreboard_panel.visible = not scoreboard_panel.visible
-		if scoreboard_panel.visible:
-			_refresh_scoreboard()
+		scoreboard_panel.visible = false
+	_restore_mouse_capture()
+
+
+func _touch_device() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+
+
+## Gives the mouse back to the game, unless another panel still needs the cursor.
+func _restore_mouse_capture() -> void:
+	if _touch_device() or _scoreboard_pinned:
+		return
+	var other_panel_open := _is_pause_open() \
+		or (is_instance_valid(lobby_panel) and lobby_panel.visible) \
+		or (is_instance_valid(arsenal_panel) and arsenal_panel.visible) \
+		or (is_instance_valid(admin_panel) and admin_panel.visible)
+	if not other_panel_open and not _round_finished:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _update_scoreboard_hint() -> void:
+	if not is_instance_valid(scoreboard_hint):
+		return
+	if _touch_device():
+		scoreboard_hint.text = "Tap REPORT next to a player to report them"
+	elif _scoreboard_pinned:
+		scoreboard_hint.text = "TAB to close  •  click REPORT to report a player"
+	else:
+		scoreboard_hint.text = "Hold TAB to peek  •  tap TAB to keep it open and report players"
+
+
+## Hold Tab to peek (shown while held). A quick tap pins the board open with the cursor free, so a
+## player can be reported; Tab again closes it.
+func _on_tab_event(pressed: bool) -> void:
+	if pressed:
+		if is_instance_valid(scoreboard_panel) and scoreboard_panel.visible and _scoreboard_pinned:
+			_hide_scoreboard()
+			return
+		_tab_down_ms = Time.get_ticks_msec()
+		_show_scoreboard(false)
+		return
+	if not is_instance_valid(scoreboard_panel) or not scoreboard_panel.visible or _scoreboard_pinned:
+		return
+	if Time.get_ticks_msec() - _tab_down_ms >= TAB_PEEK_MS:
+		_hide_scoreboard()
+	else:
+		_show_scoreboard(true)
+
+
+func _on_report_flag_pressed(peer_id: int, player_name: String, _button: Control) -> void:
+	_open_report_picker(peer_id, player_name)
+
+
+func _build_report_picker(root: Control) -> void:
+	report_picker = GAME_HUD.plate(root, "ReportPicker", 0.5, 0.5, -170.0, -150.0, 340.0, 300.0, UI_THEME.DANGER)
+	report_picker.z_index = 30
+	report_picker.visible = false
+	var column := VBoxContainer.new()
+	column.name = "ReasonList"
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = 16.0
+	column.offset_right = -16.0
+	column.offset_top = 12.0
+	column.offset_bottom = -12.0
+	column.add_theme_constant_override("separation", 6)
+	report_picker.add_child(column)
+	var title := GAME_HUD.label(column, "REPORT PLAYER", UI_THEME.SIZE_L, UI_THEME.INK, "bold")
+	title.name = "ReportTitle"
+	for reason in PLAYER_REPORTS.reason_ids():
+		var choice := Button.new()
+		choice.name = "Reason_" + reason
+		choice.text = PLAYER_REPORTS.reason_label(reason).to_upper()
+		choice.focus_mode = Control.FOCUS_NONE
+		choice.custom_minimum_size = Vector2(0.0, maxf(36.0, _ui_root.touch_target * 0.8) if is_instance_valid(_ui_root) else 36.0)
+		choice.pressed.connect(_submit_report.bind(reason))
+		column.add_child(choice)
+	var cancel := Button.new()
+	cancel.name = "ReportCancel"
+	cancel.text = "CANCEL"
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.pressed.connect(_close_report_picker)
+	column.add_child(cancel)
+
+
+func _open_report_picker(peer_id: int, player_name: String) -> void:
+	if not is_instance_valid(report_picker):
+		return
+	_report_target_peer = peer_id
+	var title: Label = report_picker.find_child("ReportTitle", true, false)
+	if is_instance_valid(title):
+		title.text = "REPORT  " + player_name.to_upper()
+	report_picker.visible = true
+
+
+func _close_report_picker() -> void:
+	_report_target_peer = 0
+	if is_instance_valid(report_picker):
+		report_picker.visible = false
+
+
+func _submit_report(reason: String) -> void:
+	var target := _report_target_peer
+	_close_report_picker()
+	if target > 0 and is_instance_valid(network):
+		network.request_report_player(target, reason)
+
+
+func _on_report_result(ok: bool, message: String) -> void:
+	_show_meme_toast(("REPORT SENT • " if ok else "REPORT NOT SENT • ") + message)
+
+
+## Right after dying: the camera follows the killer's eyes (kill cam), then teammates can be cycled.
+func _begin_killcam(state: Dictionary) -> void:
+	if not is_instance_valid(spectate) or not is_instance_valid(player):
+		return
+	var killer := int(state.get("killer_peer", 0))
+	var killer_state: Dictionary = _remote_states.get(killer, {})
+	var metres := 0.0
+	if not killer_state.is_empty():
+		metres = (killer_state.get("position", Vector3.ZERO) as Vector3).distance_to(player.global_position)
+	spectate.begin(killer, str(killer_state.get("display_name", "")), str(state.get("killer_weapon", "")).to_upper(), metres, player.view_camera(), str(state.get("team_id", "")))
 
 func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_name: String) -> void:
 	if not is_instance_valid(kill_feed_container):
@@ -983,6 +1138,9 @@ func _on_remote_player_left(peer_id: int) -> void:
 	if is_instance_valid(remote):
 		remote.queue_free()
 	remote_players.erase(peer_id)
+	_remote_states.erase(peer_id)
+	if _report_target_peer == peer_id:
+		_close_report_picker()
 	if match_stats.erase(peer_id):
 		_queue_scoreboard_refresh()
 
@@ -1077,8 +1235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		network.request_objective_interact()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
-		_toggle_scoreboard()
+	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
+		_on_tab_event(event.pressed)
 		get_viewport().set_input_as_handled()
 		return
 	if not admin_available or not event is InputEventKey or not event.pressed or event.echo:
@@ -1126,6 +1284,10 @@ func _update_combat_feedback(state: Dictionary) -> void:
 	if is_instance_valid(sfx):
 		sfx.set_low_health(health_now, not bool(state.get("dead", false)))
 	var dead_now := bool(state.get("dead", false))
+	if dead_now and not _prev_local_dead:
+		_begin_killcam(state)
+	elif _prev_local_dead and not dead_now and is_instance_valid(spectate):
+		spectate.end()
 	if _prev_local_dead and not dead_now and is_instance_valid(sfx):
 		sfx.play_recorded("respawn", -8.0)
 	_prev_local_dead = dead_now
@@ -1447,7 +1609,14 @@ func _build_hud() -> void:
 	scoreboard_panel = board.panel
 	scoreboard_rows = board.rows
 	scoreboard_local_stats = board.local_stats
+	scoreboard_hint = board.hint
+	_build_report_picker(root)
+	spectate = SPECTATE_VIEW.new()
+	spectate.name = "SpectateView"
+	add_child(spectate)
+	spectate.setup(root, self, _remote_states, remote_players)
 	_refresh_scoreboard()
+	_update_scoreboard_hint()
 	parts.ScoreboardButton.pressed.connect(_toggle_scoreboard)
 	_build_arsenal_panel(root)
 	parts.ArsenalButton.pressed.connect(_toggle_arsenal)
@@ -2045,6 +2214,9 @@ func _finish_round() -> void:
 	if _round_finished:
 		return
 	_round_finished = true
+	if is_instance_valid(spectate):
+		spectate.end()
+	_hide_scoreboard()
 	var standings: Array[Dictionary] = []
 	var team_totals := {"red": 0, "blue": 0}
 	for stats in match_stats.values():

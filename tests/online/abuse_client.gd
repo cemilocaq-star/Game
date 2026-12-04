@@ -6,6 +6,8 @@ extends SceneTree
 ##            tickets get the peer dropped; room spam is rate limited.
 ##   fillN    opens a room and holds it (N = 1, 2 ...). The first N up to the cap succeed.
 ##   over     a player past the room cap: create and quick match are refused, nothing is opened.
+##   rtarget / reporter  the player report: a reporter in a room with a target. Self reports, unknown
+##            players, bad reasons and duplicates are refused; one valid report is accepted.
 ##   solo     the only player of a room may open a new one even when the server is at its cap.
 
 const NET := preload("res://tests/online/network_under_test.gd")
@@ -115,6 +117,10 @@ func _run() -> void:
 			await _scenario_over()
 		"solo":
 			await _scenario_solo()
+		"rtarget":
+			await _scenario_report_target()
+		"reporter":
+			await _scenario_reporter()
 		_:
 			if role.begins_with("fill"):
 				await _scenario_fill()
@@ -219,3 +225,57 @@ func _scenario_solo() -> void:
 	net.request_create_room(true, "ffa", 4)
 	_check(await _wait_until(func(): return _codes.size() == 2, 4.0), "the only player of a room can open a new one at the cap")
 	_check(_codes.size() == 2 and _codes[0] != _codes[1], "it is a different room")
+
+
+func _scenario_report_target() -> void:
+	_client("rtarget")
+	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "report target signs in")
+	net.request_create_room(false, "ffa", 4) # a public room, so the reporter's quick match lands in it
+	_check(await _wait_until(func(): return not _codes.is_empty(), 4.0), "report target opened a room")
+	print("ONLINE_NOTE rtarget: holding room %s" % ",".join(_codes))
+	await _wait(16.0)
+
+
+func _scenario_reporter() -> void:
+	var results: Array = []
+	var others: Array[int] = []
+	_client("reporter")
+	net.report_result_received.connect(func(ok: bool, message: String): results.append([ok, message]))
+	net.player_state_received.connect(func(peer: int, _state: Dictionary):
+		if not others.has(peer):
+			others.append(peer))
+	_check(await _wait_until(func(): return net.is_authenticated, 6.0), "reporter signs in")
+	# Reporting without a room is refused politely.
+	net.request_report_player(12345, "cheating")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0), "a report outside a room gets an answer")
+	_check(not results.is_empty() and not bool(results[0][0]), "...and it is refused")
+	await _wait(0.6)
+	net.request_quick_match("ffa", 4)
+	_check(await _wait_until(func(): return not _codes.is_empty(), 5.0), "reporter joined a room")
+	_check(await _wait_until(func(): return not others.is_empty(), 5.0), "reporter sees the other player")
+	if others.is_empty():
+		return
+	var target: int = others[0]
+	var me := get_multiplayer().get_unique_id()
+	results.clear()
+	net.request_report_player(me, "cheating")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0) and not bool(results[0][0]), "reporting yourself is refused")
+	results.clear()
+	net.rpc_id(1, "_server_report_player", target, "not_a_reason")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0) and not bool(results[0][0]), "an unknown reason is refused by the server")
+	results.clear()
+	net.request_report_player(99999, "cheating")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0) and not bool(results[0][0]), "a player who is not in the room is refused")
+	results.clear()
+	net.request_report_player(target, "cheating")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0), "a valid report gets an answer")
+	_check(not results.is_empty() and bool(results[0][0]), "a valid report is accepted (%s)" % str(results))
+	results.clear()
+	net.request_report_player(target, "griefing")
+	_check(await _wait_until(func(): return results.size() == 1, 3.0) and not bool(results[0][0]), "the same player cannot be reported twice in a match")
+	_check(not results.is_empty() and "already" in str(results[0][1]).to_lower(), "...with the reason given (%s)" % str(results))
+	# Client side: an invalid reason never leaves the client.
+	results.clear()
+	net.request_report_player(target, "bogus")
+	await _wait(0.8)
+	_check(results.is_empty(), "the client does not even send an unknown reason")

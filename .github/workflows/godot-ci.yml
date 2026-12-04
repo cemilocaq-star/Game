@@ -208,6 +208,21 @@ jobs:
       - name: Test server abuse guards (rate limiter, sign-in tracker)
         run: timeout 60s godot --headless --path . --script tests/test_net_guard.gd
 
+      - name: Player report rules
+        run: timeout 120s godot --headless --path . --script tests/test_player_reports.gd
+
+      - name: Spectator rules
+        run: timeout 120s godot --headless --path . --script tests/test_spectator.gd
+
+      - name: Spectate camera
+        run: timeout 120s godot --headless --path . --script tests/test_spectate_view.gd
+
+      - name: Scoreboard panel
+        run: timeout 120s godot --headless --path . --script tests/test_scoreboard_panel.gd
+
+      - name: Kill cam, scoreboard Tab and report picker in the game
+        run: timeout 120s godot --headless --path . --script tests/test_killcam_integration.gd
+
       - name: Test results screen, login card and tab icons
         run: timeout 60s godot --headless --path . --script tests/test_results_and_login_ui.gd
 
@@ -346,7 +361,7 @@ jobs:
 
       - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
         shell: bash
-        run: timeout 240s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
+        run: timeout 330s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
 
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash

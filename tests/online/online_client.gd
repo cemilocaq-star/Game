@@ -23,6 +23,8 @@ var _other_peer := -1
 var _other_track: Array = [] # positions of the other player over time
 var _health_trace: Array = [] # my own health as the server reports it
 var _saw_dead := false
+var _killer_seen := -1
+var _killer_weapon_seen := ""
 var _saw_respawn := false
 var _fx: Array = [] # shooter peer id of every shot effect I received
 var _kill_feed: Array = []
@@ -153,6 +155,8 @@ func _on_local_state(state: Dictionary) -> void:
 		_health_trace.append(health)
 	if bool(state.get("dead", false)):
 		_saw_dead = true
+		_killer_seen = int(state.get("killer_peer", -1))
+		_killer_weapon_seen = str(state.get("killer_weapon", ""))
 	elif _saw_dead:
 		_saw_respawn = true
 
@@ -234,6 +238,8 @@ func _run_shooter() -> void:
 	_check(int(_local.get("kills", 0)) == 1, "the server counts exactly one kill for me (%d)" % int(_local.get("kills", 0)))
 	_check(bool(_others[_other_peer].get("dead", false)), "the other player is dead on the server")
 	_check(int(_others[_other_peer].get("deaths", 0)) == 1, "and has exactly one death")
+	_check(int(_others[_other_peer].get("killer_peer", -1)) == get_multiplayer().get_unique_id(), "the dead player's state names me as the killer (kill cam)")
+	_check(str(_others[_other_peer].get("killer_weapon", "")) != "", "...and the weapon that killed them (%s)" % str(_others[_other_peer].get("killer_weapon", "")))
 
 	# 5. Shooting a dead player does not kill them again.
 	for extra in range(2):
@@ -270,6 +276,9 @@ func _run_target() -> void:
 	_check(damage_steps_ok, "every damage step was exactly one rifle hit (%s)" % str(_health_trace))
 	_check(_saw_dead, "the server reported me dead")
 	_check(_saw_respawn, "and later alive again")
+	_check(_killer_seen == _other_peer, "my own dead state named the shooter as my killer (%d vs %d)" % [_killer_seen, _other_peer])
+	_check(_killer_weapon_seen != "", "...and the weapon (%s)" % _killer_weapon_seen)
+	_check(int(_local.get("killer_peer", -1)) == 0, "after respawning nobody is named as a killer any more")
 	_check(_fx.size() >= 3, "I received the shot effects of the fight (%d)" % _fx.size())
 	_check(not _kill_feed.is_empty() and str(_kill_feed[0][1]) == "TestB", "I received the kill feed with me as the victim")
 	_check(_disconnected.has(_other_peer), "peer cleanup reached me")

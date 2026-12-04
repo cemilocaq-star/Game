@@ -42,7 +42,17 @@ ABUSE_MAX_ROOMS=1 start_server server_solo || exit 1
 run_client solo solo || status=1
 stop_server
 
-grep -hE "ONLINE_(NOTE|FAIL|RESULT)" "$OUT"/guards.log "$OUT"/fill1.log "$OUT"/fill2.log "$OUT"/over.log "$OUT"/solo.log
+start_server server_reports || exit 1
+run_client rtarget rtarget & RT=$!
+sleep 1.5
+run_client reporter reporter || status=1
+wait $RT || status=1
+grep -h "OXENWAR_REPORT" "$OUT"/server_reports.log | head -3
+grep -q "OXENWAR_REPORT" "$OUT"/server_reports.log || { echo "the server did not log the accepted report"; status=1; }
+[ "$(grep -c OXENWAR_REPORT "$OUT"/server_reports.log)" -eq 1 ] || { echo "expected exactly one logged report"; status=1; }
+stop_server
+
+grep -hE "ONLINE_(NOTE|FAIL|RESULT)" "$OUT"/guards.log "$OUT"/fill1.log "$OUT"/fill2.log "$OUT"/over.log "$OUT"/solo.log "$OUT"/rtarget.log "$OUT"/reporter.log
 if grep -q "SCRIPT ERROR" "$OUT"/*.log; then
   echo "A script error was reported:"; grep -h "SCRIPT ERROR" -A2 "$OUT"/*.log | head -20; status=1
 fi

@@ -563,6 +563,11 @@ func set_arsenal_open(open: bool) -> void:
 	if open:
 		Input.action_release("fire")
 
+## The camera that shows the player's own view (the spectate camera hands control back to it).
+func view_camera() -> Camera3D:
+	return _camera
+
+
 func set_combat_dead(dead: bool) -> void:
 	if dead == is_dead:
 		return

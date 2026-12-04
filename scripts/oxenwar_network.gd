@@ -15,6 +15,7 @@ signal pellet_fx_received(shooter_peer_id: int, origin: Vector3, endpoints: Pack
 signal grenade_spawn_received(grenade_id: int, origin: Vector3, velocity: Vector3)
 signal grenade_exploded_received(grenade_id: int, position: Vector3)
 signal kill_feed_received(killer_name: String, victim_name: String, weapon_name: String)
+signal report_result_received(ok: bool, message: String)
 signal killstreak_received(player_name: String, streak: int, bonus: int)
 
 const PORT := 2456
@@ -48,6 +49,7 @@ const GUEST_USER_PREFIX := "guest-"
 ## An open server started from the game ("host a room on this PC") closes itself after this long without players.
 const OPEN_IDLE_QUIT_SECONDS := 600.0
 const NET_GUARD := preload("res://scripts/net_guard.gd")
+const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 ## A connection that has not signed in after this long is dropped, so idle sockets cannot fill the 32 slots.
 const AUTH_TIMEOUT_SECONDS := 20.0
 ## Creating or entering a room builds a physics world; one such action per peer per this many ms.
@@ -333,6 +335,62 @@ func _sanitize_mode(mode: String) -> String:
 	if mode == "team_deathmatch" or mode == "king_of_the_hill" or mode == "demolition":
 		return mode
 	return "ffa"
+
+## Report another player of the room (a peer id from the scoreboard) for one of PLAYER_REPORTS.REASONS.
+func request_report_player(target_peer: int, reason: String) -> void:
+	if is_authenticated and not is_dedicated_server and target_peer > 0 and PLAYER_REPORTS.is_valid_reason(reason):
+		rpc_id(1, "_server_report_player", target_peer, reason)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_report_player(target_peer: int, reason: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id):
+		return
+	var user_id := str(_peer_users[peer_id])
+	var room_code := str(_user_rooms.get(user_id, ""))
+	if room_code.is_empty() or not _rooms.has(room_code):
+		rpc_id(peer_id, "_client_report_result", false, "Join a match to report a player")
+		return
+	var room: Dictionary = _rooms[room_code]
+	var target_in_room := false
+	var target_user := ""
+	for member_uid in room.members.keys():
+		if int(room.members[member_uid]) == target_peer and target_peer > 0:
+			target_in_room = true
+			target_user = str(member_uid)
+	if not room.has("reports"):
+		room["reports"] = PLAYER_REPORTS.Ledger.new()
+	var verdict: Dictionary = room.reports.submit(peer_id, target_peer, reason, Time.get_ticks_msec(), target_in_room)
+	if not bool(verdict.ok):
+		rpc_id(peer_id, "_client_report_result", false, str(verdict.error))
+		return
+	var record: Dictionary = PLAYER_REPORTS.record(
+		"" if _is_guest_user(user_id) else user_id, "" if _is_guest_user(target_user) else target_user,
+		str(_profiles.get(user_id, {}).get("display_name", "Player")), str(_profiles.get(target_user, {}).get("display_name", "Player")),
+		reason, room_code, str(room.get("mode", "ffa")), int(Time.get_unix_time_from_system()))
+	print("OXENWAR_REPORT ", JSON.stringify(record), " distinct=", int(verdict.distinct), " review=", bool(verdict.review))
+	rpc_id(peer_id, "_client_report_result", true, "Report sent. Thank you.")
+	_store_report(record, int(verdict.distinct), bool(verdict.review))
+
+## Keeps the report for review. Without the secret (open or local servers) the log line above is the record.
+func _store_report(record: Dictionary, distinct: int, needs_review: bool) -> void:
+	if _server_secret.is_empty():
+		return
+	var payload := record.duplicate()
+	payload["action"] = "report_player"
+	payload["distinct_reporters"] = clampi(distinct, 1, 64)
+	payload["needs_review"] = needs_review
+	var headers := PackedStringArray(["apikey: " + SUPABASE_KEY, "Content-Type: application/json", "x-oxenwar-server-secret: " + _server_secret])
+	var result := await _http_json(HTTPClient.METHOD_POST, SUPABASE_URL + "/functions/v1/oxenwar-server-sync", headers, payload)
+	if not result.get("ok", false):
+		push_warning("OxenWar report was logged but not stored (HTTP %d)" % int(result.get("status", 0)))
+
+@rpc("authority", "call_remote", "reliable")
+func _client_report_result(ok: bool, message: String) -> void:
+	if not multiplayer.is_server():
+		report_result_received.emit(ok, message)
 
 func request_emote(emote_id: String) -> void:
 	if is_authenticated and not is_dedicated_server and (emote_id.is_empty() or EMOTE_CATALOG.is_valid(emote_id)):
@@ -1103,6 +1161,8 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 			_award_kill_xp(room_code, shooter)
 			target.deaths += 1
 			target.kill_streak = 0
+			target.killer_peer = peer_id
+			target.killer_weapon = str(weapon.name)
 			_award_killstreak(room_code, peer_id)
 			_broadcast_kill_feed(room_code, peer_id, target_peer, str(weapon.name))
 		shooter.score += 10 + (50 if was_killed else 0)
@@ -1239,6 +1299,9 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 			if killed:
 				target.deaths += 1
 				target.kill_streak = 0
+				if target_peer != owner_peer:
+					target.killer_peer = owner_peer
+					target.killer_weapon = "GRENADE"
 			if _server_players.has(owner_peer) and target_peer != owner_peer:
 				if killed:
 					_server_players[owner_peer].kills += 1
@@ -2074,6 +2137,10 @@ func _broadcast_snapshot(code: String) -> void:
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))
 		}
+		# Who to show on the kill cam (0 = nobody: a fall, an arena event or a self kill). Always sent, so a
+		# client that merges partial snapshots never keeps the killer of an earlier death.
+		state["killer_peer"] = int(player.killer_peer) if player.is_dead else 0
+		state["killer_weapon"] = str(player.killer_weapon) if player.is_dead else ""
 		if full_state:
 			state["display_name"] = str(profile.get("display_name", "Player"))
 			state["color"] = _color_for_profile(profile)
