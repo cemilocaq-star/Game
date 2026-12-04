@@ -2097,6 +2097,30 @@ func _rebuild_arena() -> void:
 	map_extras.clear()
 	_build_arena()
 
+## Where the player is ("B SITE", "BLUE GATE", "INN ROOF"), shown at the top of the HUD in the zone colour.
+var _callout_color: Color = UI_THEME.MUTED
+var _callout_name := "CITADEL DISTRICT"
+var _callout_next_ms := 0
+
+
+func _callout_text() -> String:
+	var now := Time.get_ticks_msec()
+	if now >= _callout_next_ms:
+		_callout_next_ms = now + 150
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and is_instance_valid(player):
+			# While spectating the camera is the watched player's, so the name follows what is on screen.
+			var spot: Vector3 = camera.global_position
+			if camera == player.view_camera():
+				spot = player.global_position + Vector3(0.0, 0.1, 0.0)
+			else:
+				spot.y -= 1.55
+			var found: Dictionary = ARENA_LAYOUT.callout_at(active_map_index, spot)
+			_callout_name = str(found.name)
+			_callout_color = found.color
+	return _callout_name
+
+
 func _map_name() -> String:
 	return MAP_NAMES[clampi(active_map_index, 0, MAP_NAMES.size() - 1)]
 
@@ -2663,7 +2687,8 @@ func _update_hud() -> void:
 		var seconds := ceili(_active_bomb_fuse if _active_bomb_fuse >= 0.0 else round_left)
 		round_label.text = "%02d:%02d" % [int(seconds / 60), seconds % 60]
 	if status_label:
-		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else "PARKOUR ARENA"
+		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else _callout_text()
+		status_label.add_theme_color_override("font_color", UI_THEME.MUTED if active_event == "LOW_GRAVITY" else _callout_color)
 	if is_instance_valid(grenade_button):
 		var online: bool = is_instance_valid(network) and network.is_authenticated
 		grenade_button.disabled = not online

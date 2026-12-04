@@ -229,6 +229,9 @@ jobs:
       - name: Vote card, time of day and next round in the game
         run: timeout 120s godot --headless --path . --script tests/test_vote_panel.gd
 
+      - name: Citadel competitive checks (callouts, sites, routes, perches)
+        run: timeout 300s godot --headless --path . --script tests/test_map_competitive.gd
+
       - name: Weapon skins (catalog, server cleaning, models)
         run: timeout 120s godot --headless --path . --script tests/test_weapon_skins.gd
 

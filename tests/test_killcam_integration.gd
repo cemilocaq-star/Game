@@ -92,6 +92,16 @@ func _run_tests() -> void:
 	game._on_report_result(true, "Report sent. Thank you.")
 	game._on_report_result(false, "You already reported that player in this match")
 
+	# The top of the HUD names the spot the player stands in, in the colour of its zone.
+	game.player.global_position = Vector3(0.0, 0.1, 28.0)
+	game._callout_next_ms = 0
+	game._update_hud()
+	_check(game.status_label.text == "B SITE", "the HUD names B site (%s)" % game.status_label.text)
+	game.player.global_position = Vector3(-46.0, 0.1, 0.0)
+	game._callout_next_ms = 0
+	game._update_hud()
+	_check(game.status_label.text == "BLUE SPAWN", "the HUD names the blue spawn (%s)" % game.status_label.text)
+
 	game._on_remote_player_left(7)
 	_check(not game._remote_states.has(7), "a player who leaves is forgotten by the kill cam list")
 	_finish()

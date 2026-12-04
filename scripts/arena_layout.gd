@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAP_WORLD_SCRIPT := preload("res://scripts/map_world_builder.gd")
 const CITADEL := preload("res://scripts/maps/map_citadel.gd")
+const CALLOUTS := preload("res://scripts/maps/citadel_callouts.gd")
 
 const MAP_NAMES := ["CITADEL DISTRICT"]
 const MAP_COUNT := 1
@@ -20,6 +21,17 @@ static func sanitize_map(map_index: int) -> int:
 
 static func map_name(map_index: int) -> String:
 	return MAP_NAMES[sanitize_map(map_index)]
+
+
+## The name of the spot a world position is in ("B SITE", "BLUE GATE", "INN ROOF"...), its zone
+## ("a", "b", "mid", "blue", "red") and the colour of that zone: {"name", "zone", "color"}.
+static func callout_at(_map_index: int, position: Vector3) -> Dictionary:
+	return CALLOUTS.callout_at(position)
+
+
+## Every callout name of the map.
+static func callout_names(_map_index: int) -> Array[String]:
+	return CALLOUTS.names()
 
 
 ## Floor-level centre of an energy site ("A" or "B") for the demolition mode.

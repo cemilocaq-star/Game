@@ -607,10 +607,42 @@ static func _avenue_center() -> void:
 	_b("CrossInlayN", Vector3(12.0, 0.04, 24.0), Vector3(0.0, 0.02, -26.0), C_PAVE, false)
 	_cyl("SiteMarkA", 3.4, 0.05, Vector3(0.0, 0.03, -29.0), C_SAND, false)
 	_cyl("SiteMarkB", 3.4, 0.05, Vector3(0.0, 0.03, 28.0), C_SAND, false)
+	_site_zones()
 	_bridge("SpanC", 0.0)
 	for k in range(2):
 		var bz := -1.0 if k == 0 else 1.0
 		_lamp("BrLamp%d" % k, bz * 3.4, -35.0)
+
+
+## Colour coding of the two bomb sites (matches the callout zones): a wide warm disc and a big letter for A,
+## a cool one for B, plus two "default plant" crates beside each site for post-plant cover.
+static func _site_zones() -> void:
+	_side(1.0, "C")
+	_cyl("SiteZoneA", 7.5, 0.03, Vector3(0.0, 0.03, -29.0), C_OCHRE, false)
+	_cyl("SiteZoneB", 7.5, 0.03, Vector3(0.0, 0.03, 28.0), C_TEAL, false)
+	if _full:
+		# Readable from the way players come: A from its south, B from the plaza (clear of the well behind the site).
+		for site: Array in [["A", -33.6, Color("#FFD28A"), 0.0], ["B", 23.6, Color("#9BE8F5"), 180.0]]:
+			var letter := Label3D.new()
+			letter.name = "SiteLetter" + str(site[0])
+			letter.text = str(site[0])
+			letter.font_size = 220
+			letter.pixel_size = 0.014
+			letter.rotation_degrees = Vector3(-90.0, float(site[3]), 0.0)
+			letter.position = Vector3(0.0, 0.09, float(site[1]))
+			letter.modulate = site[2]
+			letter.outline_size = 24
+			letter.outline_modulate = Color(0.1, 0.1, 0.12, 0.85)
+			letter.shaded = false
+			letter.double_sided = false
+			letter.no_depth_test = false
+			_root.add_child(letter)
+	for sx: float in [-1.0, 1.0]:
+		var n := 0 if sx < 0.0 else 1
+		_crate("ASiteBox%d" % n, sx * 2.3, -31.4, Vector3(1.3, 1.3, 1.3))
+		_crate("BSiteBox%d" % n, sx * 2.3, 30.9, Vector3(1.3, 1.3, 1.3))
+	_crate("BSiteBoxLow0", -2.2, 25.4, Vector3(1.1, 0.9, 1.1))
+	_crate("BSiteBoxLow1", 2.2, 25.4, Vector3(1.1, 0.9, 1.1))
 
 
 # ---------------------------------------------------------------- team base (blue frame, -X)
