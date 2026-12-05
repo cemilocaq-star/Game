@@ -1670,6 +1670,8 @@ func _build_hud() -> void:
 	if touch:
 		pause_menu.add_shortcut("ArsenalShortcut", "ARSENAL", "arsenal", _toggle_arsenal)
 		pause_menu.add_shortcut("LobbyShortcut", "LOBBY", "lobby", _toggle_lobby)
+		# The third-person switch left the screen too (it is rarely needed in a fight): "toggle_view".
+		pause_menu.add_shortcut("ViewShortcut", "CAMERA VIEW", "view", func(): if is_instance_valid(player): player.toggle_third_person())
 	_apply_hud_opacity()
 	_refresh_aim_assist_setting()
 	if touch:
