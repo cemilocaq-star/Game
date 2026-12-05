@@ -112,6 +112,12 @@ func _apply_quality() -> void:
 		sunlight.shadow_enabled = resolved_quality in ["HIGH", "ULTRA"]
 		sunlight.light_energy = 0.9 if resolved_quality in ["HIGH", "ULTRA"] else 0.85
 		sunlight.light_color = Color("#FFE6BF") # warm sun against the cool ambient fill
+		# Citadel is 120 m long: on the higher tiers the shadows reach across the plaza (4 cascades, 80 m) so
+		# buildings and crates ground each other like in a competitive map; lower tiers keep the cheap setup.
+		var wide_shadows := resolved_quality in ["HIGH", "ULTRA"]
+		sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if wide_shadows else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sunlight.directional_shadow_max_distance = 80.0 if wide_shadows else 52.0
+		_apply_antialiasing()
 		base_sun = sunlight.light_energy
 	if is_instance_valid(environment):
 		var high_quality := resolved_quality in ["HIGH", "ULTRA"]
@@ -134,6 +140,24 @@ func _apply_quality() -> void:
 		base_ambient = environment.ambient_light_energy
 		base_fog = environment.fog_density
 	TIME_OF_DAY.apply(time_of_day, environment, sunlight, sky_material, base_sun, base_ambient, base_fog)
+
+## Edge smoothing on the 3D viewport: 2x on HIGH, 4x on ULTRA; none on touch screens or the lower tiers
+## (the pixel-art textures stay crisp and phones keep their frame time).
+func _apply_antialiasing() -> void:
+	if not is_instance_valid(sunlight) or not sunlight.is_inside_tree():
+		return
+	var viewport := sunlight.get_viewport()
+	if viewport == null:
+		return
+	var mode := Viewport.MSAA_DISABLED
+	if not DisplayServer.is_touchscreen_available():
+		match resolved_quality:
+			"ULTRA":
+				mode = Viewport.MSAA_4X
+			"HIGH":
+				mode = Viewport.MSAA_2X
+	viewport.msaa_3d = mode
+
 
 func make_material(color: Color) -> Material:
 	if resolved_quality == "LOW":

@@ -47,11 +47,18 @@ func _run() -> void:
 	game.add_child(review)
 	review.far = 400.0
 	review.current = true
+	var quality := OS.get_environment("OXENWAR_CAPTURE_QUALITY")
+	if quality != "":
+		var graphics = game.get("graphics")
+		graphics.quality_setting = quality.to_upper()
+		graphics._resolve_quality()
+		graphics._apply_quality()
 	game.get("graphics").set_time_of_day("day")
 	await create_timer(0.3).timeout
 	var shots := {
 		"siteA": [Vector3(-16.0, 9.0, -43.0), Vector3(0.0, 0.0, -30.0)],
 		"siteB": [Vector3(0.0, 4.0, 14.5), Vector3(0.0, 0.0, 30.0)],
+		"siteB_approach": [Vector3(-13.0, 1.7, 12.0), Vector3(0.0, 1.0, 28.0)],
 		"top": [Vector3(0.0, 95.0, 1.0), Vector3(0.0, 0.0, 0.0)],
 	}
 	for key in shots:

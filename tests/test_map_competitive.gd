@@ -114,6 +114,7 @@ func _test_measured() -> void:
 	# The sites.
 	var site_points := {"A": LAYOUT.objective_site(0, "A"), "B": LAYOUT.objective_site(0, "B")}
 	var costs_by_site := {}
+	var cover_share := {}
 	for site in ["A", "B"]:
 		var point: Vector3 = site_points[site]
 		var site_node: int = analysis.nearest_node(point + Vector3(0, 0.22, 0))
@@ -143,7 +144,7 @@ func _test_measured() -> void:
 			_check(routes.size() >= 3, "%s spawn has %d routes to site %s (need 3)" % [team, routes.size(), site])
 			if not routes.is_empty():
 				lengths[team] = float(routes[0].cost)
-				_check(float(routes[0].cost) >= 40.0 and float(routes[0].cost) <= 100.0, "%s spawn is %.0f m from site %s (40-100 m wanted)" % [team, float(routes[0].cost), site])
+				_check(float(routes[0].cost) >= 50.0 and float(routes[0].cost) <= 100.0, "%s spawn is %.0f m from site %s (50-100 m wanted)" % [team, float(routes[0].cost), site])
 				for route in routes:
 					_check(float(route.squeezed_share) <= 0.05, "a route to site %s is squeezed (%.0f%%)" % [site, float(route.squeezed_share) * 100.0])
 		if lengths.has("blue") and lengths.has("red"):
@@ -175,7 +176,10 @@ func _test_measured() -> void:
 				covered += 1
 		var share := float(covered) / maxf(float(tested), 1.0)
 		report.append("  site %s: %.0f%% of the ground 6-14 m away has no view of the site (cover)" % [site, share * 100.0])
-		_check(share >= 0.2 and share <= 0.85, "site %s: %.0f%% of the surroundings are hidden from it (20-85%% wanted)" % [site, share * 100.0])
+		_check(share >= 0.3 and share <= 0.85, "site %s: %.0f%% of the surroundings are hidden from it (30-85%% wanted)" % [site, share * 100.0])
+		cover_share[site] = share
+	# Neither site is clearly more exposed than the other (B was 25% against 40% for A).
+	_check(absf(float(cover_share.A) - float(cover_share.B)) <= 0.15, "cover differs too much between the sites: A %.0f%%, B %.0f%%" % [float(cover_share.A) * 100.0, float(cover_share.B) * 100.0])
 	# The two sites are not next to each other: rotating between them takes a while.
 	var a_to_b: float = float(costs_by_site.A[analysis.nearest_node(site_points.B + Vector3(0, 0.22, 0))])
 	report.append("  rotation A <-> B: %.0f m" % a_to_b)

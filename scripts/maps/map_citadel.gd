@@ -643,6 +643,19 @@ static func _site_zones() -> void:
 		_crate("BSiteBox%d" % n, sx * 2.3, 30.9, Vector3(1.3, 1.3, 1.3))
 	_crate("BSiteBoxLow0", -2.2, 25.4, Vector3(1.1, 0.9, 1.1))
 	_crate("BSiteBoxLow1", 2.2, 25.4, Vector3(1.1, 0.9, 1.1))
+	# Cover on the approaches of B (it was the more open site): four hoardings on the diagonals, turned
+	# across the line to the site, so attackers and defenders each have something to stand behind.
+	# A low stone screen in the middle of the way from the plaza (no straight shot from the fountain to the
+	# site; two lanes either side of it, each more than 6 m wide).
+	_b("BSiteScreen", Vector3(5.0, 3.0, 0.8), Vector3(0.0, 1.5, 21.0), C_STONE_D)
+	for sx: float in [-1.0, 1.0]:
+		var n := 0 if sx < 0.0 else 1
+		_hoard("BSiteCoverN%d" % n, sx * 6.6, 22.0, false, 3.2, C_WOOD_D)
+		_hoard("BSiteCoverS%d" % n, sx * 6.6, 34.0, false, 3.2, C_WOOD_D)
+		# Plaza side of B: a broken line of hoardings (gaps of 6 m or more stay open for running through).
+		_hoard("BSiteCoverP%d" % n, sx * 4.8, 19.0, true, 2.6, C_WOOD_D)
+		_hoard("BSiteCoverQ%d" % n, sx * 11.0, 20.5, true, 3.6, C_WOOD_D)
+		_hoard("BSiteCoverL%d" % n, sx * 11.5, 28.0, false, 3.4, C_WOOD_D)
 
 
 # ---------------------------------------------------------------- team base (blue frame, -X)
