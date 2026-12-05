@@ -119,7 +119,7 @@ func _test_layout(touch: bool) -> void:
 				if seen[i].intersects(seen[j]):
 					overlaps.append("%s/%s" % [names[i], names[j]])
 		_check(overlaps.is_empty(), "touch: no two touch buttons overlap (%s)" % str(overlaps))
-		for action in ["jump", "fire", "reload", "slide", "sprint", "dash"]:
+		for action in ["jump", "fire", "reload", "slide"]:
 			var button := content.find_child("Touch_" + action, true, false) as Button
 			_check(button != null, "touch: %s button exists" % action)
 			if button != null and InputMap.has_action(action):

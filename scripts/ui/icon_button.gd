@@ -49,6 +49,16 @@ var badge: Color = Color.TRANSPARENT:
 		queue_redraw()
 var hold_mode: bool = false
 var touch_down: bool = false
+## Godot turns only the FIRST finger on the screen into mouse events. With a thumb on the move stick every
+## other finger would be ignored by a normal Button (jump, fire and reload could not be pressed while
+## moving). With `multitouch` on, the button reads its own finger from the touch events instead, so any
+## number of fingers can use different buttons at the same time. The emulated mouse events of the first
+## finger are swallowed so a press is never counted twice.
+var multitouch: bool = false
+## While a finger rests on this button and slides (the fire button of a phone), the slide is reported
+## here so the view can keep turning without lifting the finger.
+signal touch_dragged(relative: Vector2, speed: float)
+var _finger: int = -1
 
 var _icon_texture: Texture2D
 var _hover: float = 0.0
@@ -82,6 +92,43 @@ func _init() -> void:
 		_set_touch(false))
 
 
+func _gui_input(event: InputEvent) -> void:
+	if not multitouch:
+		return
+	if event is InputEventMouseButton or event is InputEventMouseMotion:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			accept_event()
+		return
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed and not touch.canceled:
+			if _finger == -1 and not disabled:
+				_finger = touch.index
+				_finger_down()
+		elif touch.index == _finger:
+			var inside: bool = Rect2(Vector2.ZERO, size).has_point(touch.position) and not touch.canceled
+			_finger = -1
+			_finger_up(inside)
+		accept_event()
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if drag.index == _finger:
+			touch_dragged.emit(drag.relative, drag.velocity.length())
+			accept_event()
+
+
+func _finger_down() -> void:
+	if toggle_mode:
+		button_pressed = not button_pressed
+	emit_signal("button_down")
+
+
+func _finger_up(inside: bool) -> void:
+	emit_signal("button_up")
+	if inside and not toggle_mode:
+		emit_signal("pressed")
+
+
 func _set_touch(value: bool) -> void:
 	if touch_down != value:
 		touch_down = value
@@ -90,6 +137,7 @@ func _set_touch(value: bool) -> void:
 
 ## Forces the released state (a screen closed, the pause menu opened): no stuck touch controls.
 func release() -> void:
+	_finger = -1
 	_set_touch(false)
 	_animate(0.0, 0.0)
 
