@@ -60,7 +60,7 @@ func _run() -> void:
 	# Switching weapons cancels a reload and plays the raise.
 	player.set("_blaster_cooldown", 0.0)
 	player.request_reload()
-	player.set_selected_weapon("hand_cannon")
+	player.set_selected_weapon("pistol")
 	_check(not player.is_reloading(), "switching weapon cancels the reload")
 	_check(player.get("_view_anim").is_switching(), "switching weapon plays the raise")
 	model = player.get("_blaster_model")

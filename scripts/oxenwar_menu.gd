@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const COMPETITIVE_THEME := preload("res://scripts/competitive_theme.gd")
 const FPS_UI := preload("res://scripts/fps_ui.gd")
+const UI_ICONS := preload("res://scripts/ui/ui_icons.gd")
 const USER_SETTINGS := preload("res://scripts/user_settings.gd")
 const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 signal play_requested(identity: Dictionary)
@@ -22,6 +23,8 @@ var guest_input: LineEdit
 ## Looks for open servers on the local network. Off in headless runs (tests, dedicated servers).
 var lan_scan_enabled := DisplayServer.get_name() != "headless"
 var is_admin := false
+## One glyph per tab (the same icon library as the HUD).
+const NAV_ICONS := {"play": "play", "stats": "trophy", "friends": "team", "character": "customize"}
 var active_tab := "play"
 var registration_mode := false
 var password_input: LineEdit
@@ -305,10 +308,12 @@ func _refresh_nav() -> void:
 		nav_box.remove_child(child)
 		child.queue_free()
 	for tab in ["play", "stats", "friends", "character"]:
-		var button := FPS_UI.nav_button(_t(tab), tab == active_tab)
+		var button := FPS_UI.nav_button(_t(tab), tab == active_tab, NAV_ICONS[tab])
 		button.name = "Nav_" + tab
 		if compact_layout:
-			_tighten_button(button, 16, 10)
+			_tighten_button(button, 16, 6)
+			button.add_theme_constant_override("icon_max_width", 16)
+			button.add_theme_constant_override("h_separation", 4)
 		button.pressed.connect(_on_tab_pressed.bind(tab))
 		nav_box.add_child(button)
 
@@ -362,19 +367,29 @@ func _build_auth(parent: VBoxContainer) -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var card := PanelContainer.new()
+	card.name = "AuthCard"
 	card.custom_minimum_size = Vector2(420, 0)
-	card.add_theme_stylebox_override("panel", FPS_UI.panel_style(0.95))
+	var card_style := FPS_UI.panel_style(0.94)
+	card_style.border_width_top = 4
+	card_style.border_color = FPS_UI.ACCENT
+	card_style.shadow_color = Color(FPS_UI.ACCENT.r, FPS_UI.ACCENT.g, FPS_UI.ACCENT.b, 0.16)
+	card_style.shadow_size = 18
+	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 	var form := VBoxContainer.new()
 	form.add_theme_constant_override("separation", 12)
 	card.add_child(form)
 	# The quickest way in is first: a name and one button, no account.
+	var guest_head := HBoxContainer.new()
+	guest_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	guest_head.add_theme_constant_override("separation", 10)
+	guest_head.add_child(UI_ICONS.make("play", 26, FPS_UI.ACCENT))
 	var guest_title := Label.new()
 	guest_title.text = _t("guest_play")
-	guest_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	guest_title.add_theme_font_size_override("font_size", 22)
+	guest_title.add_theme_font_size_override("font_size", 24)
 	guest_title.add_theme_color_override("font_color", FPS_UI.TEXT)
-	form.add_child(guest_title)
+	guest_head.add_child(guest_title)
+	form.add_child(guest_head)
 	var guest_hint := _paragraph(_t("guest_hint"))
 	guest_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guest_hint.add_theme_color_override("font_color", MUTED)
@@ -388,15 +403,23 @@ func _build_auth(parent: VBoxContainer) -> void:
 	var guest_button := _button(_t("guest_play"), true)
 	guest_button.name = "GuestPlayButton"
 	guest_button.custom_minimum_size.y = 56
+	guest_button.icon = UI_ICONS.texture("play")
+	guest_button.add_theme_constant_override("icon_max_width", 22)
+	for icon_state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		guest_button.add_theme_color_override(icon_state, FPS_UI.DARK_TEXT)
 	guest_button.pressed.connect(_on_guest_play)
 	form.add_child(guest_button)
-	form.add_child(HSeparator.new())
+	form.add_child(_divider(_t("or_divider")))
+	var account_head := HBoxContainer.new()
+	account_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	account_head.add_theme_constant_override("separation", 8)
+	account_head.add_child(UI_ICONS.make("key", 20, FPS_UI.GOLD))
 	var title := Label.new()
 	title.text = _t("login_title")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", MUTED)
-	form.add_child(title)
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", FPS_UI.TEXT)
+	account_head.add_child(title)
+	form.add_child(account_head)
 	var heading := _paragraph(_t("auth_hint"))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", MUTED)
@@ -426,6 +449,27 @@ func _build_auth(parent: VBoxContainer) -> void:
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.add_theme_color_override("font_color", FPS_UI.GOLD)
 	form.add_child(message_label)
+
+## A hairline with a small word in the middle ("OR") between two ways to get in.
+func _divider(word: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	for index in range(3):
+		if index == 1:
+			var label := Label.new()
+			label.text = word
+			label.add_theme_font_size_override("font_size", 14)
+			label.add_theme_color_override("font_color", FPS_UI.MUTED)
+			row.add_child(label)
+		else:
+			var line := ColorRect.new()
+			line.color = FPS_UI.EDGE
+			line.custom_minimum_size.y = 1
+			line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(line)
+	return row
 
 func _field(label_text: String, hint: String, secret: bool = false) -> LineEdit:
 	var field := LineEdit.new()
@@ -981,7 +1025,7 @@ func _render_weapon_mastery() -> void:
 		return
 	var mastery: Dictionary = result.get("data", {})
 	for weapon in [
-		{"id": "blaster", "name": "AETHER BLASTER", "xp": int(mastery.get("blaster_xp", 0))},
+		{"id": "blaster", "name": "FIREARMS", "xp": int(mastery.get("blaster_xp", 0))},
 		{"id": "grenade", "name": "GRENADE", "xp": int(mastery.get("grenade_xp", 0))}
 	]:
 		var xp := int(weapon.xp)

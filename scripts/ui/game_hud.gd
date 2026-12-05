@@ -209,10 +209,10 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	var card_width := 300.0 if touch else 384.0
 	var card_height := 84.0
 	var card := plate(root, "WeaponCard", 0.5, 1.0, -card_width * 0.5, -(card_height + 12.0), card_width, card_height, THEME.WARM)
-	w.weapon_icon = ICONS.make("w_aether", 58.0, THEME.INK)
+	w.weapon_icon = ICONS.make("w_assault_rifle", 58.0, THEME.INK)
 	w.weapon_icon.position = Vector2(14.0, 13.0)
 	card.add_child(w.weapon_icon)
-	w.equipped_weapon_label = label(card, "AETHER BLASTER", THEME.SIZE_M, THEME.INK, "bold")
+	w.equipped_weapon_label = label(card, "ASSAULT RIFLE", THEME.SIZE_M, THEME.INK, "bold")
 	w.equipped_weapon_label.position = Vector2(82.0, 6.0)
 	w.equipped_weapon_label.size = Vector2(card_width - 82.0 - (side + 24.0), 24.0)
 	w.equipped_weapon_label.clip_text = true
@@ -220,7 +220,7 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	w.weapon_role_label.position = Vector2(82.0, 30.0)
 	w.weapon_role_label.size = Vector2(card_width - 82.0 - (side + 24.0), 18.0)
 	w.weapon_role_label.clip_text = true
-	w.weapon_mastery_label = label(card, "BLASTER LEVEL 0  •  GRENADE LEVEL 0", THEME.SIZE_XS, THEME.XP, "bold")
+	w.weapon_mastery_label = label(card, "FIREARMS LEVEL 0  •  GRENADE LEVEL 0", THEME.SIZE_XS, THEME.XP, "bold")
 	w.weapon_mastery_label.position = Vector2(82.0, 52.0)
 	w.weapon_mastery_label.size = Vector2(card_width - 82.0 - (side + 24.0), 18.0)
 	w.weapon_mastery_label.clip_text = true

@@ -1,10 +1,10 @@
 extends SceneTree
 ## Third-person weapon holding: arm IK accuracy, grip glued to the glove, weapon pointing forward,
-## no clipping into the torso for any of the 27 weapons, local third person and remote avatars.
+## no clipping into the torso for any of the 10 weapons, local third person and remote avatars.
 
 const HOLD := preload("res://scripts/weapon_hold.gd")
 const RIG := preload("res://scripts/character_motion_rig.gd")
-const VISUALS := preload("res://scripts/arcade_weapon_visuals.gd")
+const VISUALS := preload("res://scripts/weapon_model.gd")
 const PLAYER := preload("res://scripts/player.gd")
 const REMOTE := preload("res://scripts/oxenwar_remote_player.gd")
 const CLEARANCE := 0.02 ## metres the weapon must keep from the torso cylinder
@@ -65,8 +65,8 @@ func _test_ik() -> void:
 
 
 func _test_measure_all_weapons() -> void:
-	for weapon_id: String in PLAYER.ARCADE_WEAPON_LOCAL:
-		var model: Node3D = VISUALS.build_weapon(weapon_id, Color.WHITE)
+	for weapon_id: String in PLAYER.WEAPON_STATS:
+		var model: Node3D = VISUALS.build(weapon_id, Color.WHITE)
 		var info: Dictionary = HOLD.measure(model, weapon_id)
 		var box: AABB = info.aabb
 		_check(box.size.length() > 0.1, "%s has measurable bounds" % weapon_id)
@@ -106,9 +106,9 @@ func _test_rig(outfit: String) -> void:
 	var worst_aim := 0.0
 	var tightest := 10.0
 	var dropped_off_hand := 0
-	for weapon_id: String in PLAYER.ARCADE_WEAPON_LOCAL:
-		var data: Dictionary = PLAYER.ARCADE_WEAPON_LOCAL[weapon_id]
-		var mount: Node3D = VISUALS.build_weapon(weapon_id, data.color)
+	for weapon_id: String in PLAYER.WEAPON_STATS:
+		var data: Dictionary = PLAYER.WEAPON_STATS[weapon_id]
+		var mount: Node3D = VISUALS.build(weapon_id, data.color)
 		var info: Dictionary = HOLD.measure(mount, weapon_id)
 		mount.scale = Vector3.ONE * HOLD.WEAPON_SCALE
 		elbow_right.add_child(mount)
@@ -187,9 +187,9 @@ func _test_local_player() -> void:
 	for frame in range(5):
 		player.call("_process", 1.0 / 60.0)
 	_check(weapon.visible, "the world weapon shows in third person")
-	player.set_selected_weapon("ranger_rifle")
+	player.set_selected_weapon("carbine")
 	var rebuilt: Node3D = player.get("_tp_weapon")
-	_check(rebuilt != weapon and rebuilt.name == "ArcadeWeapon_ranger_rifle", "switching weapon swaps the world model")
+	_check(rebuilt != weapon and rebuilt.name == "Weapon_carbine", "switching weapon swaps the world model")
 	for frame in range(5):
 		player.call("_process", 1.0 / 60.0)
 	_check(rebuilt.visible, "the new world weapon is visible in third person")
@@ -210,7 +210,7 @@ func _test_remote() -> void:
 	root.add_child(host)
 	var remote := REMOTE.new()
 	host.add_child(remote)
-	for weapon_id in ["aether", "ranger_rifle", "rotary_arc", "hand_cannon"]:
+	for weapon_id in ["assault_rifle", "carbine", "pump_shotgun", "pistol"]:
 		remote.sync_weapon(weapon_id, true)
 		for frame in range(80):
 			remote.call("_process", 1.0 / 60.0)

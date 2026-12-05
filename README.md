@@ -16,16 +16,16 @@ OxenWar is a free-to-play Godot 4.4.1 parkour arena project. Its visual directio
 - Server-owned score, XP awards and event timers.
 - Event-specific procedural 3D centerpieces, animated particles, original synthesized motifs, and hash-verified CC0 event cues/music.
 - Local 3D footsteps with distinct generated sound profiles for stone, wood, metal, grass, dirt and ice; surfaces can be identified by `surface_type` metadata or `surface_<type>` groups.
-- Twenty-seven selectable weapon archetypes: the original 23 arcade props plus Ranger Rifle, Heavy Sidearm, Longshot and Rotary Arc. The four additions are original, non-functional first-person game props with separate silhouettes, colors, synthetic audio and cosmetic impact styles.
-- A scrollable 27-card Arsenal screen opens with V or the ARSENAL HUD button. Each of the 27 weapons has a dedicated 3D silhouette and color identity; Ranger Rifle, Heavy Sidearm and Longshot now combine CC0 authored bodies with the existing fictional energy attachments. E/R and mobile WEAPON + / WEAPON - cycle the full roster, while number keys 1–8 remain quick-select shortcuts. Equipping rebuilds the view model with a short transition; firing uses a weapon-specific synthetic pitch, and the server remains authoritative for selection, hit validation, cooldown, range and damage.
+- Ten realistic firearms (pistol, revolver, SMG, carbine, assault rifle, pump and combat shotguns, double-barrel, marksman and sniper rifles) with CC0 low-poly models, class-specific handling, server-validated damage, range, cooldown and shotgun pellets.
+- An Arsenal screen (V or the ARSENAL HUD button) shows each weapon's real model, role and numbers. 1-9 and 0 pick weapons directly; E/R and mobile WEAPON + / WEAPON - cycle the arsenal. Equipping rebuilds the view model with a short raise, and the server stays authoritative for selection, hit validation, cooldown, range and damage.
 - Server-authoritative health: players start with 100 HP, each confirmed pulse hit deals 34 damage, zero HP triggers a 4-second K.O. state, then automatic full-health respawn; a final hit grants a bonus score.
 - Consecutive-kill streaks are tracked by the server, reset when eliminated, and award milestone score bonuses at 3, 5, 7 and 10 kills with live HUD announcements.
-- Weapon mastery is awarded by the game server from accepted combat events. Match XP is synced through the authenticated server-sync function into `player_weapon_mastery`; the Career Stats page reads persistent Aether Blaster and Grenade totals and shows Recruit/Bronze/Silver/Gold progression (100/300/600 XP). The migration `20261109193000_oxenwar_weapon_mastery.sql` and updated `oxenwar-server-sync` Edge Function must be deployed before hosted persistence works. Weapon skin unlock/equip is not yet implemented.
+- Weapon mastery is awarded by the game server from accepted combat events. Match XP is synced through the authenticated server-sync function into `player_weapon_mastery`; the Career Stats page reads persistent firearm and Grenade totals and shows Recruit/Bronze/Silver/Gold progression (100/300/600 XP). The migration `20261109193000_oxenwar_weapon_mastery.sql` and updated `oxenwar-server-sync` Edge Function must be deployed before hosted persistence works. Weapon skin unlock/equip is not yet implemented.
 - Free-for-all and Team Deathmatch room modes. Team assignment is server-owned, with team spawns, team HUD colours and friendly-fire protection.
 - Server-simulated grenades with a 2.5-second fuse, 5-metre blast radius, distance-scaled damage, cooldown validation and replicated projectile/explosion visuals.
 - One large map, **Citadel District** (120 x 96 m): a walled industrial-medieval town with a central plaza, fountain and clock tower, two fortified team bases (blue west, red east) with gatehouse, keep and wall-walks, a sunken canal that doubles as a sewer route, a south alley district with balcony houses, an underpass block, an arcade and a bell-tower sniper perch. Gameplay is mirror-symmetric between the teams. The seven earlier small maps were removed.
 - XP is granted by the server: 25 XP per kill plus 5 per kill-streak step (max 5 steps), 20 XP for finishing a round and 100 more for winning it; the DOUBLE_XP event doubles all of it. Match XP is capped at 50000 when it is saved.
-- Combat feel: a hit in the top fifth of a player does 1.5x damage (two Aether headshots kill); the server counts headshots and the crosshair shows a gold hit marker for them. Pause menu has a HUD opacity slider (25-100%) so small phone screens can show more of the arena. Touch devices get an aim assist (setting, default 50%): the view slows up to 50% while the crosshair is within 4° of a visible enemy; it never moves the crosshair and the server still decides every shot. A cyan ring around the crosshair shows spawn protection.
+- Combat feel: a hit in the top fifth of a player does 1.5x damage (a sniper headshot kills in one); the server counts headshots and the crosshair shows a gold hit marker for them. Pause menu has a HUD opacity slider (25-100%) so small phone screens can show more of the arena. Touch devices get an aim assist (setting, default 50%): the view slows up to 50% while the crosshair is within 4° of a visible enemy; it never moves the crosshair and the server still decides every shot. A cyan ring around the crosshair shows spawn protection.
 - Spawns follow common multiplayer-FPS rules (Valve spawn guidance): the server picks the spawn point that is far from enemies and out of their line of sight, never on top of another player (free-for-all uses both sides), and a respawned player is protected for 2 s (ends early when they shoot or throw). Fixed: respawn used the peer id as the slot, so most players spawned on the same point.
 - Citadel District measured in Godot 4.4.1 (software renderer, so no real FPS): after static batching a view costs 107-273 draw calls and 31-43k triangles; the scene holds about 5200 nodes (639 collision bodies, 1289 nodes on the server).
 - Look (low-poly references: Firewatch, Tunic, Monument Valley, Superhot): flat colours with subtle pixel textures, flat-shaded round shapes, warm sun against a cool ambient fill, a gradient sky, and a light warm depth haze (fog on every quality tier, 0.0018-0.0028 density) with clean contrast/saturation instead of the old washed-out grading on LOW/MEDIUM. Not measured on a real device.
@@ -55,7 +55,7 @@ Database schema source is in `supabase/migrations/`. Apply all new migrations, i
 
 - Players are skinned KayKit Adventurers (CC0): Rogue, RogueHooded, Knight, Barbarian, Mage (`assets/characters/kaykit/`). One shared skeleton, 76 clips from `Rogue.glb`; `scripts/skeletal_avatar.gd` picks idle/walk/run/strafe/jump/death/emote clips and plays an upper-body aim/reload/shoot layer while a weapon is held. Outfit ids choose the character.
 - The older procedural body is still in the scene tree (tests and weapon hold maths use it) but is not rendered while the skinned character loads.
-- Weapon bodies from CC0 packs: Quaternius (`assets/weapons/quaternius/`) and Kenney (`assets/weapons/kenney/`); see each CREDITS.md.
+- Ten weapon bodies from CC0 Quaternius packs (`assets/weapons/models/`, see its CREDITS.md); weapon icons are silhouettes rendered from those models.
 
 ## Run locally
 
@@ -67,7 +67,7 @@ Database schema source is in `supabase/migrations/`. Apply all new migrations, i
 6. Run a dedicated server in another terminal: `godot --headless --path . -- --server`.
 7. In the game, enter the server's LAN address or public hostname and press **CONNECT**.
    In the main menu the server is found automatically (see `server/README.md`, *Automatic server discovery*); a friend's room is joined with the room code only. **CUSTOM SERVER** in the lobby accepts a manual address. With no server online, **START** opens the offline training arena.
-8. Choose **FREE FOR ALL** or **TEAM DEATHMATCH** in the in-game mode selector. Use **CREATE ROOM** to make a private friend room, **JOIN** with its code, or **QUICK MATCH** to enter a public room of the selected mode. The default arena is Sunken Oasis; an authorized admin can cycle through the available themed arenas.
+8. Choose **FREE FOR ALL** or **TEAM DEATHMATCH** in the in-game mode selector. Use **CREATE ROOM** to make a private friend room, **JOIN** with its code, or **QUICK MATCH** to enter a public room of the selected mode. The only arena is Citadel District.
 
 For a private room, share its six-character code with an existing OxenWar friend. The server checks the friendship relationship before allowing entry. Public quick-match rooms are available to all authenticated players.
 
@@ -80,7 +80,7 @@ For a private room, share its six-character code with an existing OxenWar friend
 - Ctrl: slide
 - Q: dash
 - Left mouse button / mobile PULSE: fire the selected arcade weapon
-- Number keys 1–8: select a weapon; E / R: cycle forward/backward (mobile has WEAPON + / WEAPON -)
+- Number keys 1–9 and 0: select a weapon; E / R: cycle forward/backward (mobile has WEAPON + / WEAPON -)
 - G: throw a server-simulated grenade
 - Escape / Android Back / MENU button: pause menu (look sensitivity, master volume, controls help, leave match); it also frees the mouse
 
@@ -117,9 +117,6 @@ The client arena uses a lightweight procedural environment builder (`scripts/map
 ## Character model detail pass
 The local player, remote players and 3D customization preview now share the same original cartoon-troll detail model: rounded oversized heads, expressive eyes and brows, ears, cheeks, smiles, hair and outfit accents. Pilot/goggle, neon and other costume variations reuse the selected cosmetic outfit. The meshes are procedural low-poly visuals, not imported character assets; the existing movement capsule, server physics and network snapshots remain unchanged.
 
-## Aether Blaster detail pass
-The Aether Blaster retains its original procedural model. The selectable arcade weapon registry now adds distinct server-validated damage/cooldown/range profiles and color-coded impact effects for each fictional archetype. Duck Launcher, Banana Boomerang and Confetti Cannon use intentionally silly visual impact cues. Weapon models are currently represented by the shared first-person device; unique first-person meshes and per-weapon mastery are follow-up work.
-
 ## Combat visual effects pass
 Grenade detonations now use a client-only layered effect with an expanding shock ring, short orange light flash, rising smoke puffs and outward sparks. Remote Aether Blaster impacts receive a brief cyan energy flash and ring at the reported endpoint. These effects are cosmetic only: authoritative grenade movement, blast radius, damage, hit validation and score logic remain on the server.
 
@@ -148,10 +145,10 @@ Players can trigger four distinct emotes: Griddy (**B** / mobile **GRIDDY**), Go
 The in-game HUD now uses restrained translucent panels for combat status, vitals and lobby controls, with cyan accent borders and custom health, stamina and XP progress-bar styling. The health label changes to a warning tint at low health. HUD presentation is client-side only; gameplay values and authoritative state are unchanged.
 
 ## Kill feed and match scoreboard
-Confirmed eliminations now generate a reliable server-authored kill-feed event for every room member, identifying the killer, victim and weapon type (Aether Blaster or grenade). The server tracks deaths alongside kills and includes both in authoritative snapshots. The client displays the five most recent elimination notices and a live scoreboard sorted by kills, then score, with K/D/score columns. Press **Tab** on desktop or use the **SCOREBOARD** touch button on mobile. These UI elements do not award kills or alter combat authority.
+Confirmed eliminations now generate a reliable server-authored kill-feed event for every room member, identifying the killer, victim and weapon (firearm name or grenade). The server tracks deaths alongside kills and includes both in authoritative snapshots. The client displays the five most recent elimination notices and a live scoreboard sorted by kills, then score, with K/D/score columns. Press **Tab** on desktop or use the **SCOREBOARD** touch button on mobile. These UI elements do not award kills or alter combat authority.
 
 ## Match results and combat statistics
-The server now records accepted Aether Blaster shots, confirmed hits, damage dealt and damage received, and replicates these fields in authoritative player snapshots. The match-results overlay shows the local player's K/D, score, weapon accuracy, damage dealt/received, a ranked top-five table and an MVP selected by score (kills break ties). Team Deathmatch additionally reports red/blue team kill totals and the winning side or a draw. Accuracy is specifically blaster hit rate; grenade damage is included in damage totals but not in the weapon accuracy denominator.
+The server now records accepted weapon shots, confirmed hits, damage dealt and damage received, and replicates these fields in authoritative player snapshots. The match-results overlay shows the local player's K/D, score, weapon accuracy, damage dealt/received, a ranked top-five table and an MVP selected by score (kills break ties). Team Deathmatch additionally reports red/blue team kill totals and the winning side or a draw. Accuracy is specifically blaster hit rate; grenade damage is included in damage totals but not in the weapon accuracy denominator.
 
 ## Career profile and persistent statistics
 The authenticated profile menu now has a Career Statistics tab. It reads the player's own aggregate row from `player_stats` and displays matches, wins/losses/draws, total kills/deaths, K/D, server-recorded weapon accuracy, best score, best kills, best damage, total damage and accumulated playtime. Match outcomes and combat totals are submitted only by the dedicated server through the signed server-session endpoint; the client has read-only access under the existing RLS policy. Apply migration `20261109170000_oxenwar_career_statistics.sql` and redeploy the `oxenwar-server-sync` Edge Function before expecting career totals to update. Abandoned sessions count as matches played but do not increment win/loss/draw totals.
@@ -166,21 +163,14 @@ The server snapshot now includes the authoritative per-match XP total. The resul
 A third multiplayer mode, King of the Hill, assigns players to balanced red/blue teams. The dedicated server tracks players inside the central capture zone, pauses capture while contested, awards control points while one team holds the zone, and determines match outcomes from objective control time. Capture progress and team totals are replicated to the HUD; the arena marks the central objective with a luminous boundary. Capture and scoring are server-authoritative.
 
 
-## Expanded arcade arsenal and weapon presentation
-The roster has 27 server-registered weapon archetypes plus the separate grenade throwable. Fifteen additions expand the range from crystal and orbit effects to bubbles, pixels, frost, solar energy, slime, moon discs and deliberately silly duck/chicken props. The client arsenal is a scrollable card grid; selecting a card changes the selected server weapon and rebuilds a distinct procedural first-person silhouette. These meshes are lightweight Godot primitives, not imported production weapon assets. Equip transition, existing firing recoil, colored beams and original synthesized shot audio are presentation effects only. The server continues to validate equipped IDs and combat values.
-
-
-### Weapon inspect and sound pass
-- Press **H** to inspect the equipped arcade weapon, or open the Arsenal and use **INSPECT [H]**. The inspect motion briefly presents the prop at an angle, then restores its first-person position; a subtle idle sway continues between actions.
-- Each of the 27 weapons now has a separately synthesized original sound profile built from its own frequency/sweep/overtone mix. These are generated locally at runtime and are not recordings or imitations of real-world weapons.
-- The new pass is presentation-only: server-side damage, range, cooldown and selection validation remain unchanged. There is no magazine/ammunition/reload economy in this phase.
-
-
-### Weapon animation and impact FX pass
-- Firing presentation now varies by archetype family: heavier arcade props use a short weighty kick, bow/lance archetypes use a draw-like pulse, staffs sweep, orbiting/disc props roll, and playful bubble/slime/duck props wobble.
-- Confirmed beam endpoints now receive a weapon-aware impact burst. Pixel/glitch, bubble/slime, heavy spark, disc/orbit and playful confetti families use different particle silhouettes and inherit the weapon palette.
-- These are client-side cosmetic effects only. They do not change server hit validation, cooldowns, range, damage, or match statistics.
-
+## Arsenal and weapon presentation
+`scripts/weapon_catalog.gd` is the single source of truth for the ten weapons (names, roles, damage, cooldown, range, pellets, colours, model fit and reload times); the server, the client, the HUD and the tests all read it.
+- **Models:** CC0 Quaternius guns (`assets/weapons/models/`). `scripts/weapon_model.gd` turns each into a game weapon: pointing -Z, grip at the origin, with Grip, ForeGrip, Muzzle and SightLine markers. The same node is used in first person, on the third-person rig, on other players and in the arsenal preview.
+- **Handling per class** (`scripts/weapon_viewmodel_anim.gd`): recoil kick and muzzle rise, aim speed, draw time and sway weight differ per class. Seven original reload choreographies (pistol, SMG, rifle, shell-by-shell shotgun, revolver cylinder, break-action, bolt) and hand cycling after each shot (pump, bolt). ADS is computed from each model's own sight line so every gun aims through the screen centre.
+- **Shotguns** fire several pellets per shot in a cone. The server rolls and applies every pellet (lag compensated), sums the damage per target and sends the extra pellet tracers to clients.
+- **Sound:** each weapon has a synthesised layered profile (crack, blast, body, sub, tail); nothing is copied from recordings.
+- **Icons:** `tools/build_weapon_icons.gd` renders the weapon icons from the models themselves; `tools/qa/capture_weapons.gd` renders a side-view sheet with the markers for checking the fit.
+- Press **H** to inspect the equipped weapon.
 
 ## HUD overlays and menu fixes
 - Crosshair with a hit marker (white for a confirmed hit, red when the same snapshot also contains a kill) and a red edge flash when health drops. These are client-only and derived from the authoritative snapshot (`shots_hit`, `kills`, `health`).

@@ -1,7 +1,8 @@
 extends RefCounted
-## The icon library. Every icon is a white glyph on transparent (assets/ui/icons/*.svg, from
-## game-icons.net, CC BY 3.0, see assets/ui/ICON_CREDITS.md), tinted where it is drawn so the same
-## glyph can be cyan in a menu, red on a damage event and amber on a reward.
+## The icon library. Every icon is a white glyph on transparent, tinted where it is drawn so the same
+## glyph can be cyan in a menu, red on a damage event and amber on a reward. Most are SVGs from
+## game-icons.net (CC BY 3.0, see assets/ui/ICON_CREDITS.md); the weapon icons (w_*.png) are silhouettes
+## rendered from the weapon models themselves by tools/build_weapon_icons.gd.
 ##
 ## Names: weapons are "w_<weapon id>", events are "e_<event id lower case>", the rest are plain
 ## ("jump", "health", "settings" ...).
@@ -12,8 +13,16 @@ static var _cache: Dictionary = {}
 static var _warned: Dictionary = {}
 
 
+## The resource path of an icon ("" when there is none): SVG first, then PNG.
+static func path_of(icon_name: String) -> String:
+	for extension in [".svg", ".png"]:
+		if ResourceLoader.exists(DIR + icon_name + extension):
+			return DIR + icon_name + extension
+	return ""
+
+
 static func has(icon_name: String) -> bool:
-	return ResourceLoader.exists(DIR + icon_name + ".svg")
+	return not path_of(icon_name).is_empty()
 
 
 ## The texture for an icon, or null (with one warning) when the name is unknown.
@@ -22,7 +31,7 @@ static func texture(icon_name: String) -> Texture2D:
 		return _cache[icon_name] as Texture2D
 	var result: Texture2D = null
 	if has(icon_name):
-		result = load(DIR + icon_name + ".svg") as Texture2D
+		result = load(path_of(icon_name)) as Texture2D
 	if result == null and not _warned.has(icon_name):
 		_warned[icon_name] = true
 		push_warning("UI icon not found: " + icon_name)
@@ -59,7 +68,8 @@ static func all_names() -> Array[String]:
 		return result
 	for file_name in dir.get_files():
 		var clean := file_name.trim_suffix(".import").trim_suffix(".remap")
-		if clean.ends_with(".svg") and not result.has(clean.trim_suffix(".svg")):
-			result.append(clean.trim_suffix(".svg"))
+		var stem := clean.get_basename()
+		if (clean.ends_with(".svg") or clean.ends_with(".png")) and not result.has(stem):
+			result.append(stem)
 	result.sort()
 	return result

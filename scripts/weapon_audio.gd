@@ -13,36 +13,20 @@ const VARIANTS := 3
 const OWN := "own"
 const FAR := "far"
 const LAYER_OFFSETS_MS := [0.0, 1.5, 3.0]
+const DEFAULT_ID := "assault_rifle"
 
 ## [base frequency, sweep amount, overtone frequency, overtone mix] per weapon.
 const BODY := {
-	"aether": [260.0, 105.0, 520.0, 0.22],
-	"minicore": [520.0, 190.0, 880.0, 0.14],
-	"hand_cannon": [145.0, 55.0, 290.0, 0.30],
-	"pulse_carbine": [340.0, 125.0, 680.0, 0.18],
-	"star_piercer": [780.0, 620.0, 1560.0, 0.08],
-	"duck_launcher": [210.0, 80.0, 430.0, 0.34],
-	"banana_boomerang": [430.0, 260.0, 860.0, 0.20],
-	"confetti_cannon": [690.0, 410.0, 1380.0, 0.12],
-	"prism_scepter": [610.0, 180.0, 1220.0, 0.24],
-	"vortex_orbiter": [190.0, 150.0, 570.0, 0.28],
-	"comet_bow": [390.0, 300.0, 1170.0, 0.10],
-	"bubble_burst": [310.0, 220.0, 930.0, 0.32],
-	"glitch_ray": [880.0, 510.0, 1760.0, 0.16],
-	"meteor_mallet": [115.0, 35.0, 230.0, 0.38],
-	"frost_wand": [560.0, 360.0, 1120.0, 0.12],
-	"solar_lance": [470.0, 90.0, 1410.0, 0.26],
-	"slime_slinger": [175.0, 95.0, 350.0, 0.36],
-	"pixel_storm": [960.0, 240.0, 1920.0, 0.10],
-	"thunder_drum": [95.0, 28.0, 190.0, 0.42],
-	"moon_disc": [270.0, 210.0, 810.0, 0.18],
-	"jellyfish_staff": [720.0, 440.0, 1440.0, 0.20],
-	"portal_popper": [225.0, 420.0, 900.0, 0.24],
-	"rubber_chicken": [390.0, 720.0, 1170.0, 0.42],
-	"ranger_rifle": [305.0, 95.0, 610.0, 0.18],
-	"heavy_sidearm": [155.0, 48.0, 310.0, 0.28],
-	"longshot": [820.0, 540.0, 1640.0, 0.09],
-	"rotary_arc": [175.0, 34.0, 525.0, 0.25],
+	"pistol": [190.0, 60.0, 380.0, 0.10],
+	"revolver": [120.0, 40.0, 240.0, 0.14],
+	"smg": [270.0, 90.0, 540.0, 0.08],
+	"carbine": [215.0, 70.0, 430.0, 0.09],
+	"assault_rifle": [175.0, 60.0, 350.0, 0.10],
+	"pump_shotgun": [100.0, 30.0, 200.0, 0.16],
+	"combat_shotgun": [112.0, 34.0, 224.0, 0.14],
+	"double_barrel": [88.0, 24.0, 176.0, 0.18],
+	"marksman": [150.0, 50.0, 300.0, 0.09],
+	"sniper": [105.0, 30.0, 210.0, 0.12],
 }
 
 static var _cache: Dictionary = {}
@@ -54,12 +38,12 @@ static func weapon_ids() -> Array:
 
 ## How heavy a weapon sounds, 0 (light/high) to 1 (deep).
 static func weight(weapon_id: String) -> float:
-	var profile: Array = BODY.get(weapon_id, BODY["aether"])
+	var profile: Array = BODY.get(weapon_id, BODY[DEFAULT_ID])
 	return clampf((230.0 - float(profile[0])) / 170.0, 0.0, 1.0)
 
 
 static func stream(weapon_id: String, perspective: String = OWN, variant: int = 0) -> AudioStreamWAV:
-	var id := weapon_id if BODY.has(weapon_id) else "aether"
+	var id := weapon_id if BODY.has(weapon_id) else DEFAULT_ID
 	var index := posmod(variant, VARIANTS)
 	var key := "%s|%s|%d" % [id, perspective, index]
 	if not _cache.has(key):
@@ -99,11 +83,20 @@ static func _render(weapon_id: String, perspective: String, variant: int) -> Aud
 		var fundamental := sin(TAU * (base * jitter - sweep * t / body_seconds) * t)
 		var overtone := sin(TAU * overtone_frequency * jitter * t) * overtone_mix
 		var wobble := sin(TAU * (base * 0.5) * t) * 0.08
-		body[i] = (fundamental * (0.72 - overtone_mix * 0.35) + overtone + wobble) * envelope * 0.72
+		body[i] = (fundamental * (0.72 - overtone_mix * 0.35) + overtone + wobble) * envelope * 0.5
 	if far:
 		_lowpass(body, 1800.0)
 		_scale(body, 0.85)
 	_mix(out, body, offset, 1.0)
+
+	# BLAST: the burst of gas, broadband noise that loses its top end quickly; heavier weapons are darker and longer.
+	var blast := PackedFloat32Array()
+	blast.resize(int(SAMPLE_RATE * lerpf(0.09, 0.2, heavy)))
+	for i in range(blast.size()):
+		var blast_progress := float(i) / float(blast.size())
+		blast[i] = (rng.randf() * 2.0 - 1.0) * pow(1.0 - blast_progress, 2.6)
+	_lowpass(blast, lerpf(4200.0, 1600.0, heavy) * (0.22 if far else 1.0))
+	_mix(out, blast, offset, 0.95)
 
 	# TAIL: low-passed noise, longer for heavy weapons and for distant fire.
 	var tail := PackedFloat32Array()

@@ -65,7 +65,7 @@ func _check_model(model_name: String) -> void:
 	var head_height := avatar.skeleton.get_bone_global_rest(head).origin.y * avatar._animation_scale
 	_check(head_height > 1.25 and head_height < 1.75, "%s neck height %.2f m is a human size" % [model_name, head_height])
 	_check(avatar.skeleton.find_bone("handslot.r") >= 0, "%s has a right hand slot" % model_name)
-	for weapon_id in PLAYER.ARCADE_WEAPON_LOCAL:
+	for weapon_id in PLAYER.WEAPON_STATS:
 		avatar.set_weapon(weapon_id, Color.WHITE)
 		_check(is_instance_valid(avatar.weapon_mount) and avatar.weapon_mount.get_parent() is BoneAttachment3D, "%s holds %s in its hand" % [model_name, weapon_id])
 	# Drive every state for a few frames; nothing may error and the clip must change as expected.
@@ -102,7 +102,7 @@ func _check_remote_player() -> void:
 		_check(avatar.model_name == "Knight", "remote player outfit picks its character, got %s" % avatar.model_name)
 		var visual: MeshInstance3D = remote.get("_visual")
 		_check(visual.layers == 0, "the procedural body is no longer rendered")
-		remote.sync_weapon("ranger_rifle", true)
+		remote.sync_weapon("carbine", true)
 		_check(is_instance_valid(avatar.weapon_mount), "remote avatar holds the synced weapon")
 		remote.apply_network_state(Vector3(2, 0, 0), 0.0, false, 100.0, false, "", "wave", false)
 		for i in 4:

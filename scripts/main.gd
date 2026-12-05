@@ -37,6 +37,12 @@ const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
 const SCOREBOARD_PANEL := preload("res://scripts/ui/scoreboard_panel.gd")
+const SPECTATE_VIEW := preload("res://scripts/spectate_view.gd")
+const WEAPON_SKINS := preload("res://scripts/weapon_skins.gd")
+const VOTE_PANEL := preload("res://scripts/ui/vote_panel.gd")
+const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
+const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
+const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
 const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
 ## Must match the server's grenade cooldown in oxenwar_network.gd (_server_throw_grenade).
@@ -176,12 +182,36 @@ var room_code_input: LineEdit
 var friend_name_input: LineEdit
 var room_status_label: Label
 var remote_players: Dictionary = {}
+## Latest server state of every other player, by peer id (kill cam, spectate and the report list use it).
+var _remote_states: Dictionary = {}
+var spectate: Node
+var _scoreboard_pinned := false
+var _tab_down_ms := 0
+var report_picker: Control
+var _report_target_peer := 0
+const TAB_PEEK_MS := 280
+## The round/vote state the server sent last (time of day, round number, vote options and counts).
+var _round_no_seen := 1
+var _time_of_day_shown := ""
+var _vote_state: Dictionary = {}
+var _vote_state_at_ms := 0
+var _my_vote := -1
+var _vote_refresh_accum := 0.0
+## Skin chosen per weapon (weapon id -> skin id), saved in the user settings and sent to the server.
+var _weapon_skins: Dictionary = {}
+var _skin_flow: HFlowContainer
+var _skin_buttons: Dictionary = {}
+var _vote_panel: Dictionary = {}
+var _results_overlay: Control
+## A stale snapshot from the finished round must not end the new round again.
+var _ignore_round_end_until_ms := 0
 const LOCAL_MATCH_PLAYER := 0
 var match_stats: Dictionary = {}
 var kill_feed_container: VBoxContainer
 var scoreboard_panel: Control
 var scoreboard_rows: VBoxContainer
 var scoreboard_local_stats: Label
+var scoreboard_hint: Label
 var active_room_mode := "ffa"
 var round_match_xp := 0
 var hill_points_red := 0.0
@@ -223,9 +253,8 @@ var lobby_panel: Control
 var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
 var _grenade_used_ms := -100000
-const WEAPON_ORDER := ["aether", "minicore", "hand_cannon", "pulse_carbine", "star_piercer", "duck_launcher", "banana_boomerang", "confetti_cannon", "prism_scepter", "vortex_orbiter", "comet_bow", "bubble_burst", "glitch_ray", "meteor_mallet", "frost_wand", "solar_lance", "slime_slinger", "pixel_storm", "thunder_drum", "moon_disc", "jellyfish_staff", "portal_popper", "rubber_chicken", "ranger_rifle", "heavy_sidearm", "longshot", "rotary_arc"]
-const WEAPON_DISPLAY := {"aether":"AETHER BLASTER", "minicore":"MINICORE", "hand_cannon":"NOVA HAND CANNON", "pulse_carbine":"PULSE CARBINE", "star_piercer":"STAR PIERCER", "duck_launcher":"DUCK LAUNCHER", "banana_boomerang":"BANANA BOOMERANG", "confetti_cannon":"CONFETTI CANNON", "prism_scepter":"PRISM SCEPTER", "vortex_orbiter":"VORTEX ORBITER", "comet_bow":"COMET BOW", "bubble_burst":"BUBBLE BURST", "glitch_ray":"GLITCH RAY", "meteor_mallet":"METEOR MALLET", "frost_wand":"FROST WAND", "solar_lance":"SOLAR LANCE", "slime_slinger":"SLIME SLINGER", "pixel_storm":"PIXEL STORM", "thunder_drum":"THUNDER DRUM", "moon_disc":"MOON DISC", "jellyfish_staff":"JELLYFISH STAFF", "portal_popper":"PORTAL POPPER", "rubber_chicken":"RUBBER CHICKEN", "ranger_rifle":"RANGER RIFLE", "heavy_sidearm":"HEAVY SIDEARM", "longshot":"LONGSHOT", "rotary_arc":"ROTARY ARC"}
-const WEAPON_ROLE := {"aether":"Energy blaster", "minicore":"Rapid pulse", "hand_cannon":"Heavy pulse", "pulse_carbine":"Balanced burst", "star_piercer":"Long-range prism", "duck_launcher":"Duck gag", "banana_boomerang":"Ricochet gag", "confetti_cannon":"Party burst", "prism_scepter":"Crystal beam", "vortex_orbiter":"Orbiting energy", "comet_bow":"Charged comet", "bubble_burst":"Bubble spray", "glitch_ray":"Pixel beam", "meteor_mallet":"Meteor bonk", "frost_wand":"Frost pulse", "solar_lance":"Solar charge", "slime_slinger":"Slime glob", "pixel_storm":"Voxel burst", "thunder_drum":"Thunder beat", "moon_disc":"Lunar ring", "jellyfish_staff":"Floating glow", "portal_popper":"Portal pulse", "rubber_chicken":"Squeaky chaos", "ranger_rifle":"Balanced rifle prop", "heavy_sidearm":"Heavy pulse sidearm", "longshot":"Precision prism", "rotary_arc":"Rotating energy array"}
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
+const WEAPON_ORDER: Array[String] = WEAPON_CATALOG.ORDER
 
 const RANK_THRESHOLDS := [
 	{"id":"bronze", "xp":0, "color":Color("#B87945")},
@@ -347,6 +376,7 @@ func _start_multiplayer_client() -> void:
 	add_child(network)
 	network.player_state_received.connect(_on_remote_player_state)
 	network.blaster_fx_received.connect(_on_blaster_fx_received)
+	network.pellet_fx_received.connect(_on_pellet_fx_received)
 	network.grenade_spawn_received.connect(_on_grenade_spawn_received)
 	network.grenade_exploded_received.connect(_on_grenade_exploded_received)
 	network.kill_feed_received.connect(_on_kill_feed_received)
@@ -356,6 +386,8 @@ func _start_multiplayer_client() -> void:
 	network.authentication_changed.connect(_on_network_authentication_changed)
 	network.local_state_received.connect(_on_authoritative_local_state)
 	network.room_state_changed.connect(_on_network_room_state)
+	network.report_result_received.connect(_on_report_result)
+	network.skins_confirmed.connect(_on_skins_confirmed)
 	network.invite_received.connect(_on_room_invite_received)
 	network.set_local_player(player, local_player_name, player.cosmetic_color)
 	var target := await _resolve_server_target()
@@ -524,6 +556,7 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 				_:
 					network.request_quick_match(selected_game_mode, selected_map_index)
 		pending_launch_action = ""
+		network.request_set_skins(_weapon_skins)
 		_show_meme_toast("SERVER VERIFIED • " + message)
 	elif is_instance_valid(player) and not authenticated:
 		player.set_physics_process(false)
@@ -541,7 +574,7 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 func _on_authoritative_local_state(state: Dictionary) -> void:
 	if not is_instance_valid(player):
 		return
-	var synced_weapon := str(state.get("equipped_weapon_id", "aether"))
+	var synced_weapon := str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID))
 	if WEAPON_ORDER.has(synced_weapon):
 		player.set_selected_weapon(synced_weapon)
 		_refresh_weapon_card(synced_weapon)
@@ -557,7 +590,7 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 	if is_instance_valid(weapon_mastery_label):
 		var blaster_xp := int(state.get("blaster_mastery_xp", 0))
 		var grenade_xp := int(state.get("grenade_mastery_xp", 0))
-		weapon_mastery_label.text = "BLASTER %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
+		weapon_mastery_label.text = "FIREARMS %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
 	player.stamina = float(state.get("stamina", player.stamina))
@@ -585,6 +618,8 @@ func _on_network_room_state(state: Dictionary) -> void:
 			_show_meme_toast("MAP: %s" % _map_name())
 	_update_objective_core(state)
 	_sync_sunshine(state.get("meme", {}))
+	if state.has("phase"):
+		_on_round_phase_state(state)
 	if state.has("event_id"):
 		var next_event := str(state.get("event_id", ""))
 		if next_event != active_event:
@@ -616,7 +651,7 @@ func _on_network_room_state(state: Dictionary) -> void:
 			else:
 				var hill_owner := "RED" if hill_control >= 100.0 else ("BLUE" if hill_control <= -100.0 else ("CONTESTED" if absf(hill_control) > 0.1 else "NEUTRAL"))
 				objective_label.text = "HILL %s  •  RED %02d / BLUE %02d  •  CAPTURE %d%%" % [hill_owner, int(hill_points_red), int(hill_points_blue), int(absf(hill_control))]
-		if round_left <= 0.0 and not _round_finished:
+		if round_left <= 0.0 and not _round_finished and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
 			_finish_round()
 	if state.has("members"):
 		var members: Array = state.get("members", [])
@@ -787,6 +822,7 @@ func _on_invite_friend_pressed() -> void:
 		room_status_label.text = "Friend username not found"
 
 func _on_remote_player_state(peer_id: int, state: Dictionary) -> void:
+	_remote_states[peer_id] = state
 	var remote_name := str(state.get("display_name", "Player"))
 	_update_player_match_stats(remote_name, state, peer_id)
 	var remote = remote_players.get(peer_id)
@@ -802,7 +838,7 @@ func _on_remote_player_state(peer_id: int, state: Dictionary) -> void:
 		state.get("accessory_id")
 	)
 	remote.set_big_head(active_event == "BIG_HEAD")
-	remote.sync_weapon(str(state.get("equipped_weapon_id", "aether")), bool(state.get("grounded", true)))
+	remote.sync_weapon(str(state.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID)), bool(state.get("grounded", true)), str(state.get("skin_id", "")))
 	remote.set_aim_pitch(float(state.get("pitch", 0.0)))
 	remote.sync_reload(float(state.get("reload_left", 0.0)))
 	remote.apply_network_state(state.get("position", Vector3.ZERO), float(state.get("yaw", 0.0)), bool(state.get("sliding", false)), float(state.get("health", 100.0)), bool(state.get("dead", false)), str(state.get("team_id", "")), str(state.get("emote_id", "")), bool(state.get("is_swimming", false)))
@@ -821,20 +857,43 @@ func _on_blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Ve
 	if is_instance_valid(player) and player.is_inside_tree():
 		own_body.append(player.get_rid())
 		ears = player.global_position + Vector3.UP * 1.5
-	WORLD_AUDIO.play_at(self, WEAPON_AUDIO.stream(weapon_id, WEAPON_AUDIO.FAR, randi() % WEAPON_AUDIO.VARIANTS), origin, -7.0, 42.0, 9.0, ears, own_body, 1.0, "RemoteAetherPulseAudio", AUDIO_BUSES.WEAPONS)
+	WORLD_AUDIO.play_at(self, WEAPON_AUDIO.stream(weapon_id, WEAPON_AUDIO.FAR, randi() % WEAPON_AUDIO.VARIANTS), origin, -7.0, 42.0, 9.0, ears, own_body, 1.0, "RemoteWeaponAudio", AUDIO_BUSES.WEAPONS)
+	var beam_color: Color = PLAYER_SCRIPT.WEAPON_STATS.get(weapon_id, {}).get("color", Color("#FFE7A3"))
+	_spawn_tracer(origin, endpoint, beam_color)
+	if origin.distance_to(endpoint) < 64.0:
+		COMBAT_FX_SCRIPT.hit_impact(self, endpoint, weapon_id, beam_color, _impact_power(weapon_id))
+
+
+## The pellets of a shotgun blast (the first one arrives with _on_blaster_fx_received).
+func _on_pellet_fx_received(_shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String) -> void:
+	var beam_color: Color = PLAYER_SCRIPT.WEAPON_STATS.get(weapon_id, {}).get("color", Color("#FFE7A3"))
+	for index in range(1, endpoints.size()):
+		_spawn_tracer(origin, endpoints[index], beam_color)
+		if origin.distance_to(endpoints[index]) < 40.0 and index % 2 == 0:
+			COMBAT_FX_SCRIPT.hit_impact(self, endpoints[index], weapon_id, beam_color, _impact_power(weapon_id))
+
+
+## Bullet size for impact effects: pellets are small, long-range rounds are bigger.
+func _impact_power(weapon_id: String) -> float:
+	var entry: Dictionary = WEAPON_CATALOG.data(weapon_id)
+	if int(entry.pellets) > 1:
+		return 0.55
+	return clampf(float(entry.damage) / 30.0, 0.7, 1.6)
+
+
+## A thin, short-lived tracer line from the muzzle to where the shot ended.
+func _spawn_tracer(origin: Vector3, endpoint: Vector3, color: Color) -> void:
 	var beam := MeshInstance3D.new()
-	beam.name = "RemoteAetherPulse"
+	beam.name = "RemoteBulletTracer"
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.035, 0.035, 1.0)
+	mesh.size = Vector3(0.012, 0.012, 1.0)
 	beam.mesh = mesh
 	var material := StandardMaterial3D.new()
-	var beam_colors := {"aether":Color("#35EFFF"), "minicore":Color("#FF9B54"), "hand_cannon":Color("#F2D36D"), "pulse_carbine":Color("#76E6C5"), "star_piercer":Color("#C6A0FF"), "duck_launcher":Color("#FFE56B"), "banana_boomerang":Color("#E7F26C"), "confetti_cannon":Color("#FF83C8"), "prism_scepter":Color("#E98BFF"), "vortex_orbiter":Color("#7A9DFF"), "comet_bow":Color("#F7A8FF"), "bubble_burst":Color("#8EEAFF"), "glitch_ray":Color("#B6FF63"), "meteor_mallet":Color("#FF815D"), "frost_wand":Color("#8FCFFF"), "solar_lance":Color("#FFD46A"), "slime_slinger":Color("#B9F56E"), "pixel_storm":Color("#80F6DB"), "thunder_drum":Color("#7DC8FF"), "moon_disc":Color("#BCC7FF"), "jellyfish_staff":Color("#D39BFF"), "portal_popper":Color("#9C72FF"), "rubber_chicken":Color("#FFB56C")}
-	var beam_color: Color = beam_colors.get(weapon_id, PLAYER_SCRIPT.ARCADE_WEAPON_LOCAL.get(weapon_id, {}).get("color", Color("#35EFFF")))
-	material.albedo_color = beam_color
+	material.albedo_color = Color(color.r, color.g, color.b, 0.85)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled = true
-	material.emission = beam_color
-	material.emission_energy_multiplier = 2.4
+	material.emission = color
+	material.emission_energy_multiplier = 2.0
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam.material_override = material
 	add_child(beam)
@@ -842,34 +901,7 @@ func _on_blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Ve
 	var up := Vector3.RIGHT if absf((endpoint - origin).normalized().dot(Vector3.UP)) > 0.97 else Vector3.UP
 	beam.look_at(endpoint, up)
 	beam.scale.z = maxf(0.05, origin.distance_to(endpoint))
-	get_tree().create_timer(0.085).timeout.connect(beam.queue_free)
-	if origin.distance_to(endpoint) < 64.0:
-		COMBAT_FX_SCRIPT.hit_impact(self, endpoint, weapon_id, beam_color)
-	if weapon_id == "duck_launcher" or weapon_id == "banana_boomerang" or weapon_id == "confetti_cannon":
-		var gag := MeshInstance3D.new()
-		gag.name = "ArcadeWeaponImpact"
-		if weapon_id == "banana_boomerang":
-			var banana := CapsuleMesh.new()
-			banana.radius = 0.11
-			banana.height = 0.42
-			gag.mesh = banana
-		else:
-			var gag_mesh := SphereMesh.new()
-			gag_mesh.radius = 0.18 if weapon_id == "duck_launcher" else 0.12
-			gag_mesh.height = 0.24 if weapon_id == "duck_launcher" else 0.18
-			gag.mesh = gag_mesh
-		var gag_material := StandardMaterial3D.new()
-		gag_material.albedo_color = beam_color
-		gag_material.emission_enabled = true
-		gag_material.emission = beam_color
-		gag_material.emission_energy_multiplier = 1.8
-		gag.material_override = gag_material
-		add_child(gag)
-		gag.global_position = endpoint
-		gag.rotation = Vector3(randf(), randf(), randf())
-		var gag_tween := create_tween()
-		gag_tween.tween_property(gag, "scale", Vector3.ZERO, 0.32)
-		gag_tween.tween_callback(gag.queue_free)
+	get_tree().create_timer(0.07).timeout.connect(beam.queue_free)
 
 func _on_grenade_spawn_received(grenade_id: int, origin: Vector3, launch_velocity: Vector3) -> void:
 	var grenade := MeshInstance3D.new()
@@ -897,9 +929,10 @@ func _on_grenade_exploded_received(grenade_id: int, position_value: Vector3) -> 
 
 func _update_player_match_stats(player_name: String, state: Dictionary, peer_id: int = LOCAL_MATCH_PLAYER) -> void:
 	match_stats[peer_id] = {
-		"name": player_name, "is_local": peer_id == LOCAL_MATCH_PLAYER,
+		"name": player_name, "is_local": peer_id == LOCAL_MATCH_PLAYER, "peer_id": peer_id,
 		"kills": int(state.get("kills", 0)), "deaths": int(state.get("deaths", 0)),
 		"score": int(state.get("score", 0)), "team_id": str(state.get("team_id", "")),
+		"ping": int(state.get("ping", 0)) if peer_id != LOCAL_MATCH_PLAYER else (int(network.round_trip_ms()) if is_instance_valid(network) else 0),
 		"shots_fired": int(state.get("shots_fired", 0)), "shots_hit": int(state.get("shots_hit", 0)),
 		"damage_dealt": float(state.get("damage_dealt", 0.0)),
 		"damage_received": float(state.get("damage_received", 0.0)),
@@ -934,13 +967,155 @@ func _refresh_scoreboard() -> void:
 	var local_stats: Dictionary = match_stats.get(LOCAL_MATCH_PLAYER, {})
 	if is_instance_valid(scoreboard_local_stats):
 		scoreboard_local_stats.text = "YOU  •  K %d   D %d   SCORE %d" % [int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0))]
-	SCOREBOARD_PANEL.fill(scoreboard_rows, entries, local_player_name)
+	var can_report: bool = is_instance_valid(network) and network.is_authenticated
+	SCOREBOARD_PANEL.fill(scoreboard_rows, entries, local_player_name, _on_report_flag_pressed if can_report else Callable())
 
+## The phone button and the menu toggle the board; it stays open until toggled again.
 func _toggle_scoreboard() -> void:
+	if not is_instance_valid(scoreboard_panel):
+		return
+	if scoreboard_panel.visible:
+		_hide_scoreboard()
+	else:
+		_show_scoreboard(true)
+
+
+func _show_scoreboard(pinned: bool) -> void:
+	if not is_instance_valid(scoreboard_panel):
+		return
+	scoreboard_panel.visible = true
+	_scoreboard_pinned = pinned
+	_refresh_scoreboard()
+	_update_scoreboard_hint()
+	if pinned and not _touch_device():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _hide_scoreboard() -> void:
+	_scoreboard_pinned = false
+	_close_report_picker()
 	if is_instance_valid(scoreboard_panel):
-		scoreboard_panel.visible = not scoreboard_panel.visible
-		if scoreboard_panel.visible:
-			_refresh_scoreboard()
+		scoreboard_panel.visible = false
+	_restore_mouse_capture()
+
+
+func _touch_device() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+
+
+## Gives the mouse back to the game, unless another panel still needs the cursor.
+func _restore_mouse_capture() -> void:
+	if _touch_device() or _scoreboard_pinned:
+		return
+	var other_panel_open := _is_pause_open() \
+		or (is_instance_valid(lobby_panel) and lobby_panel.visible) \
+		or (is_instance_valid(arsenal_panel) and arsenal_panel.visible) \
+		or (is_instance_valid(admin_panel) and admin_panel.visible)
+	if not other_panel_open and not _round_finished:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _update_scoreboard_hint() -> void:
+	if not is_instance_valid(scoreboard_hint):
+		return
+	if _touch_device():
+		scoreboard_hint.text = "Tap REPORT next to a player to report them"
+	elif _scoreboard_pinned:
+		scoreboard_hint.text = "TAB to close  •  click REPORT to report a player"
+	else:
+		scoreboard_hint.text = "Hold TAB to peek  •  tap TAB to keep it open and report players"
+
+
+## Hold Tab to peek (shown while held). A quick tap pins the board open with the cursor free, so a
+## player can be reported; Tab again closes it.
+func _on_tab_event(pressed: bool) -> void:
+	if pressed:
+		if is_instance_valid(scoreboard_panel) and scoreboard_panel.visible and _scoreboard_pinned:
+			_hide_scoreboard()
+			return
+		_tab_down_ms = Time.get_ticks_msec()
+		_show_scoreboard(false)
+		return
+	if not is_instance_valid(scoreboard_panel) or not scoreboard_panel.visible or _scoreboard_pinned:
+		return
+	if Time.get_ticks_msec() - _tab_down_ms >= TAB_PEEK_MS:
+		_hide_scoreboard()
+	else:
+		_show_scoreboard(true)
+
+
+func _on_report_flag_pressed(peer_id: int, player_name: String, _button: Control) -> void:
+	_open_report_picker(peer_id, player_name)
+
+
+func _build_report_picker(root: Control) -> void:
+	report_picker = GAME_HUD.plate(root, "ReportPicker", 0.5, 0.5, -170.0, -150.0, 340.0, 300.0, UI_THEME.DANGER)
+	report_picker.z_index = 30
+	report_picker.visible = false
+	var column := VBoxContainer.new()
+	column.name = "ReasonList"
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = 16.0
+	column.offset_right = -16.0
+	column.offset_top = 12.0
+	column.offset_bottom = -12.0
+	column.add_theme_constant_override("separation", 6)
+	report_picker.add_child(column)
+	var title := GAME_HUD.label(column, "REPORT PLAYER", UI_THEME.SIZE_L, UI_THEME.INK, "bold")
+	title.name = "ReportTitle"
+	for reason in PLAYER_REPORTS.reason_ids():
+		var choice := Button.new()
+		choice.name = "Reason_" + reason
+		choice.text = PLAYER_REPORTS.reason_label(reason).to_upper()
+		choice.focus_mode = Control.FOCUS_NONE
+		choice.custom_minimum_size = Vector2(0.0, maxf(36.0, _ui_root.touch_target * 0.8) if is_instance_valid(_ui_root) else 36.0)
+		choice.pressed.connect(_submit_report.bind(reason))
+		column.add_child(choice)
+	var cancel := Button.new()
+	cancel.name = "ReportCancel"
+	cancel.text = "CANCEL"
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.pressed.connect(_close_report_picker)
+	column.add_child(cancel)
+
+
+func _open_report_picker(peer_id: int, player_name: String) -> void:
+	if not is_instance_valid(report_picker):
+		return
+	_report_target_peer = peer_id
+	var title: Label = report_picker.find_child("ReportTitle", true, false)
+	if is_instance_valid(title):
+		title.text = "REPORT  " + player_name.to_upper()
+	report_picker.visible = true
+
+
+func _close_report_picker() -> void:
+	_report_target_peer = 0
+	if is_instance_valid(report_picker):
+		report_picker.visible = false
+
+
+func _submit_report(reason: String) -> void:
+	var target := _report_target_peer
+	_close_report_picker()
+	if target > 0 and is_instance_valid(network):
+		network.request_report_player(target, reason)
+
+
+func _on_report_result(ok: bool, message: String) -> void:
+	_show_meme_toast(("REPORT SENT • " if ok else "REPORT NOT SENT • ") + message)
+
+
+## Right after dying: the camera follows the killer's eyes (kill cam), then teammates can be cycled.
+func _begin_killcam(state: Dictionary) -> void:
+	if not is_instance_valid(spectate) or not is_instance_valid(player):
+		return
+	var killer := int(state.get("killer_peer", 0))
+	var killer_state: Dictionary = _remote_states.get(killer, {})
+	var metres := 0.0
+	if not killer_state.is_empty():
+		metres = (killer_state.get("position", Vector3.ZERO) as Vector3).distance_to(player.global_position)
+	spectate.begin(killer, str(killer_state.get("display_name", "")), str(state.get("killer_weapon", "")).to_upper(), metres, player.view_camera(), str(state.get("team_id", "")))
 
 func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_name: String) -> void:
 	if not is_instance_valid(kill_feed_container):
@@ -959,12 +1134,12 @@ func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_nam
 	fade.tween_property(entry, "modulate:a", 0.0, 0.45)
 	fade.tween_callback(entry.queue_free)
 
-## The kill feed carries the weapon's display name ("AETHER BLASTER") or "GRENADE"; this finds its icon.
+## The kill feed carries the weapon's display name ("ASSAULT RIFLE") or "GRENADE"; this finds its icon.
 func _kill_feed_icon(weapon_name: String) -> String:
 	if weapon_name.to_upper() == "GRENADE":
 		return "grenade"
 	for weapon_id: String in WEAPON_ORDER:
-		if str(WEAPON_DISPLAY.get(weapon_id, "")).to_upper() == weapon_name.to_upper():
+		if WEAPON_CATALOG.display_name(weapon_id).to_upper() == weapon_name.to_upper():
 			return UI_ICONS.weapon_name(weapon_id)
 	return "kill"
 
@@ -986,10 +1161,18 @@ func _on_remote_player_left(peer_id: int) -> void:
 	if is_instance_valid(remote):
 		remote.queue_free()
 	remote_players.erase(peer_id)
+	_remote_states.erase(peer_id)
+	if _report_target_peer == peer_id:
+		_close_report_picker()
 	if match_stats.erase(peer_id):
 		_queue_scoreboard_refresh()
 
 func _process(delta: float) -> void:
+	if not _vote_panel.is_empty():
+		_vote_refresh_accum += delta
+		if _vote_refresh_accum >= 0.25:
+			_vote_refresh_accum = 0.0
+			_refresh_vote_panel()
 	if is_instance_valid(crosshair) and is_instance_valid(player):
 		crosshair.visible = not player.ui_blocked and not player.arsenal_open and not player.is_dead and not _round_finished
 	if OS.get_cmdline_user_args().has("--server"):
@@ -1058,9 +1241,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var number_to_weapon := {KEY_1:"aether", KEY_2:"minicore", KEY_3:"hand_cannon", KEY_4:"pulse_carbine", KEY_5:"star_piercer", KEY_6:"duck_launcher", KEY_7:"banana_boomerang", KEY_8:"confetti_cannon"}
-		if number_to_weapon.has(event.keycode):
-			_select_weapon(str(number_to_weapon[event.keycode]))
+		# 1..9 pick the first nine weapons of the arsenal order, 0 the tenth.
+		var slot: int = event.keycode - KEY_1 if event.keycode >= KEY_1 and event.keycode <= KEY_9 else (9 if event.keycode == KEY_0 else -1)
+		if slot >= 0 and slot < WEAPON_ORDER.size():
+			_select_weapon(WEAPON_ORDER[slot])
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_H:
@@ -1079,8 +1263,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		network.request_objective_interact()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
-		_toggle_scoreboard()
+	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
+		_on_tab_event(event.pressed)
 		get_viewport().set_input_as_handled()
 		return
 	if not admin_available or not event is InputEventKey or not event.pressed or event.echo:
@@ -1128,6 +1312,10 @@ func _update_combat_feedback(state: Dictionary) -> void:
 	if is_instance_valid(sfx):
 		sfx.set_low_health(health_now, not bool(state.get("dead", false)))
 	var dead_now := bool(state.get("dead", false))
+	if dead_now and not _prev_local_dead:
+		_begin_killcam(state)
+	elif _prev_local_dead and not dead_now and is_instance_valid(spectate):
+		spectate.end()
 	if _prev_local_dead and not dead_now and is_instance_valid(sfx):
 		sfx.play_recorded("respawn", -8.0)
 	_prev_local_dead = dead_now
@@ -1259,6 +1447,7 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 52.0
 	sun.shadow_blur = 2.0
 	add_child(sun)
+	graphics.sky_material = sky_material
 	graphics.configure(env, sun)
 
 func _build_arena() -> void:
@@ -1268,8 +1457,10 @@ func _build_arena() -> void:
 		_arena_sky.sky_horizon_color = sky_palette[1]
 		_arena_sky.ground_horizon_color = sky_palette[1]
 		_arena_sky.ground_bottom_color = Color(sky_palette[1]).darkened(0.4)
+		if is_instance_valid(graphics):
+			graphics.set_time_of_day(graphics.time_of_day) # the round's light on top of the map's sky
 	var role_colors := {
-		"floor": Color("#8E8573"),
+		"floor": Color("#7B725F"),
 		"wall": Color("#8A8478"),
 		"stage": Color("#A59B88"),
 		"platform": Color("#9A8F7C")
@@ -1321,6 +1512,8 @@ func _spawn_player() -> void:
 	player.cosmetic_accessory = "accessory_cap" if accessory_value == null or str(accessory_value).is_empty() else str(accessory_value)
 	player.is_admin = local_admin_authorized
 	admin_available = player.is_admin
+	_load_weapon_skins()
+	player.weapon_skins = _weapon_skins.duplicate()
 	player.position = Vector3(0, 1.5, 6)
 	player.swim_map_index = active_map_index
 	player.reload_requested.connect(func(weapon_id: String):
@@ -1449,7 +1642,14 @@ func _build_hud() -> void:
 	scoreboard_panel = board.panel
 	scoreboard_rows = board.rows
 	scoreboard_local_stats = board.local_stats
+	scoreboard_hint = board.hint
+	_build_report_picker(root)
+	spectate = SPECTATE_VIEW.new()
+	spectate.name = "SpectateView"
+	add_child(spectate)
+	spectate.setup(root, self, _remote_states, remote_players)
 	_refresh_scoreboard()
+	_update_scoreboard_hint()
 	parts.ScoreboardButton.pressed.connect(_toggle_scoreboard)
 	_build_arsenal_panel(root)
 	parts.ArsenalButton.pressed.connect(_toggle_arsenal)
@@ -1529,7 +1729,7 @@ func _build_arsenal_panel(root: Control) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
@@ -1537,9 +1737,9 @@ func _build_arsenal_panel(root: Control) -> void:
 	var cell := maxf(row_height + 10.0, 66.0)
 	_arsenal_buttons.clear()
 	for weapon_id: String in WEAPON_ORDER:
-		var weapon_button := GAME_HUD.button(grid, "Weapon_" + weapon_id, UI_ICONS.weapon_name(weapon_id), "", "", UI_THEME.INK, Vector2(cell, cell))
+		var weapon_button := GAME_HUD.button(grid, "Weapon_" + weapon_id, UI_ICONS.weapon_name(weapon_id), "", "", UI_THEME.INK, Vector2(cell * 1.5, cell))
 		weapon_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		weapon_button.tooltip_text = str(WEAPON_DISPLAY[weapon_id])
+		weapon_button.tooltip_text = WEAPON_CATALOG.display_name(weapon_id)
 		weapon_button.pressed.connect(_preview_arsenal_weapon.bind(weapon_id))
 		_arsenal_buttons[weapon_id] = weapon_button
 	var detail := VBoxContainer.new()
@@ -1554,6 +1754,18 @@ func _build_arsenal_panel(root: Control) -> void:
 	_arsenal_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_arsenal_preview.custom_minimum_size.y = 100
 	detail.add_child(_arsenal_preview)
+	var skin_title := GAME_HUD.label(detail, "SKIN", UI_THEME.SIZE_S, UI_THEME.MUTED, "bold")
+	skin_title.name = "SkinTitle"
+	_skin_flow = HFlowContainer.new()
+	_skin_flow.name = "SkinChoices"
+	_skin_flow.add_theme_constant_override("h_separation", 6)
+	_skin_flow.add_theme_constant_override("v_separation", 6)
+	detail.add_child(_skin_flow)
+	_skin_buttons.clear()
+	var standard := _make_skin_button("", "STANDARD", UI_THEME.MUTED)
+	_skin_buttons[""] = standard
+	for skin_id: String in WEAPON_SKINS.ORDER:
+		_skin_buttons[skin_id] = _make_skin_button(skin_id, WEAPON_SKINS.skin_name(skin_id), WEAPON_SKINS.rarity_color(skin_id))
 	_arsenal_equip = GAME_HUD.button(detail, "EquipButton", "check", "Equip", "", UI_THEME.OK, Vector2(0.0, row_height + 4.0))
 	_arsenal_equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_arsenal_equip.pressed.connect(func(): _select_weapon(_arsenal_choice))
@@ -1561,18 +1773,95 @@ func _build_arsenal_panel(root: Control) -> void:
 
 func _preview_arsenal_weapon(weapon_id: String) -> void:
 	_arsenal_choice = weapon_id
-	var stats: Dictionary = PLAYER_SCRIPT.ARCADE_WEAPON_LOCAL[weapon_id]
+	var stats: Dictionary = PLAYER_SCRIPT.WEAPON_STATS[weapon_id]
 	var current: bool = is_instance_valid(player) and player.selected_weapon_id == weapon_id
-	_arsenal_weapon_label.text = "%s\n%s  •  %.0f m  •  %.2f s" % [
-		WEAPON_DISPLAY[weapon_id], WEAPON_ROLE[weapon_id], stats.get("range", 65.0), stats.get("cooldown", 0.24)
-	]
+	_arsenal_weapon_label.text = "%s\n%s\n%s" % [WEAPON_CATALOG.display_name(weapon_id), WEAPON_CATALOG.role(weapon_id), WEAPON_CATALOG.summary(weapon_id)]
 	_arsenal_equip.caption = "Equipped" if current else "Equip"
 	_arsenal_equip.disabled = current
 	for id in _arsenal_buttons.keys():
 		var weapon_button: Button = _arsenal_buttons[id]
 		weapon_button.selected = id == weapon_id
 		weapon_button.badge = UI_THEME.OK if is_instance_valid(player) and player.selected_weapon_id == id else Color.TRANSPARENT
-	_arsenal_preview.show_weapon(weapon_id, stats.get("color", Color.WHITE))
+	_arsenal_preview.show_weapon(weapon_id, stats.get("color", Color.WHITE), str(_weapon_skins.get(weapon_id, "")))
+	_refresh_skin_buttons()
+
+
+## The server's answer: only skins it accepted are seen by other players, so the own screen follows it
+## (the saved file is left alone, a later session with more XP can use the skins again).
+func _on_skins_confirmed(accepted: Dictionary) -> void:
+	for weapon_id in WEAPON_ORDER:
+		var wanted := str(accepted.get(weapon_id, ""))
+		if str(_weapon_skins.get(weapon_id, "")) != wanted:
+			if wanted.is_empty():
+				_weapon_skins.erase(weapon_id)
+			else:
+				_weapon_skins[weapon_id] = wanted
+			if is_instance_valid(player):
+				player.set_weapon_skin(weapon_id, wanted)
+	if is_instance_valid(_arsenal_preview) and not _arsenal_choice.is_empty():
+		_refresh_skin_buttons()
+
+
+func _career_xp() -> int:
+	return progression.total_xp if is_instance_valid(progression) else 0
+
+
+func _load_weapon_skins() -> void:
+	var saved: Variant = JSON.parse_string(str(USER_SETTINGS.read_value("loadout", "weapon_skins", "{}")))
+	# Only the shape is checked here (the career XP arrives from the server later). What other players see
+	# is decided by the server, which checks the XP itself; a hand-edited file only changes your own screen.
+	_weapon_skins = WEAPON_SKINS.clean_selection(saved, WEAPON_ORDER, 1 << 30)
+
+
+func _make_skin_button(skin_id: String, caption: String, tint: Color) -> Button:
+	var button := Button.new()
+	button.name = "Skin_" + (skin_id if not skin_id.is_empty() else "standard")
+	button.text = caption
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0.0, 34.0)
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", tint)
+	button.pressed.connect(_choose_skin.bind(skin_id))
+	_skin_flow.add_child(button)
+	return button
+
+
+## Marks the chosen skin of the previewed weapon and shows what is still locked (and at which rank).
+func _refresh_skin_buttons() -> void:
+	var chosen := str(_weapon_skins.get(_arsenal_choice, ""))
+	var career := _career_xp()
+	for skin_id in _skin_buttons.keys():
+		var button: Button = _skin_buttons[skin_id]
+		var unlocked := WEAPON_SKINS.is_unlocked(skin_id, career)
+		var base_name := WEAPON_SKINS.skin_name(skin_id)
+		if unlocked:
+			button.text = base_name + ("  (ON)" if skin_id == chosen else "")
+			button.modulate = Color.WHITE
+		else:
+			var rank: Dictionary = _rank_for_total_xp(WEAPON_SKINS.min_xp(skin_id))
+			button.text = "%s  [%s]" % [base_name, str(rank.current.id).to_upper()]
+			button.modulate = Color(0.6, 0.62, 0.68, 1.0)
+
+
+func _choose_skin(skin_id: String) -> void:
+	if _arsenal_choice.is_empty():
+		return
+	if not WEAPON_SKINS.is_unlocked(skin_id, _career_xp()):
+		var rank: Dictionary = _rank_for_total_xp(WEAPON_SKINS.min_xp(skin_id))
+		_show_meme_toast("SKIN LOCKED • REACH %s RANK (%d XP)" % [str(rank.current.id).to_upper(), WEAPON_SKINS.min_xp(skin_id)])
+		return
+	if skin_id.is_empty():
+		_weapon_skins.erase(_arsenal_choice)
+	else:
+		_weapon_skins[_arsenal_choice] = skin_id
+	USER_SETTINGS.write_value("loadout", "weapon_skins", JSON.stringify(_weapon_skins))
+	if is_instance_valid(player):
+		player.set_weapon_skin(_arsenal_choice, skin_id)
+	if is_instance_valid(network):
+		network.request_set_skins(_weapon_skins)
+	var stats: Dictionary = PLAYER_SCRIPT.WEAPON_STATS[_arsenal_choice]
+	_arsenal_preview.show_weapon(_arsenal_choice, stats.get("color", Color.WHITE), skin_id)
+	_refresh_skin_buttons()
 
 
 func _inspect_current_weapon() -> void:
@@ -1809,6 +2098,30 @@ func _rebuild_arena() -> void:
 	map_extras.clear()
 	_build_arena()
 
+## Where the player is ("B SITE", "BLUE GATE", "INN ROOF"), shown at the top of the HUD in the zone colour.
+var _callout_color: Color = UI_THEME.MUTED
+var _callout_name := "CITADEL DISTRICT"
+var _callout_next_ms := 0
+
+
+func _callout_text() -> String:
+	var now := Time.get_ticks_msec()
+	if now >= _callout_next_ms:
+		_callout_next_ms = now + 150
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and is_instance_valid(player):
+			# While spectating the camera is the watched player's, so the name follows what is on screen.
+			var spot: Vector3 = camera.global_position
+			if camera == player.view_camera():
+				spot = player.global_position + Vector3(0.0, 0.1, 0.0)
+			else:
+				spot.y -= 1.55
+			var found: Dictionary = ARENA_LAYOUT.callout_at(active_map_index, spot)
+			_callout_name = str(found.name)
+			_callout_color = found.color
+	return _callout_name
+
+
 func _map_name() -> String:
 	return MAP_NAMES[clampi(active_map_index, 0, MAP_NAMES.size() - 1)]
 
@@ -2024,9 +2337,9 @@ func _request_grenade() -> void:
 
 func _refresh_weapon_card(weapon_id: String) -> void:
 	if is_instance_valid(equipped_weapon_label):
-		equipped_weapon_label.text = str(WEAPON_DISPLAY.get(weapon_id, weapon_id.to_upper()))
+		equipped_weapon_label.text = WEAPON_CATALOG.display_name(weapon_id)
 	if is_instance_valid(weapon_role_label):
-		weapon_role_label.text = str(WEAPON_ROLE.get(weapon_id, "")).to_upper()
+		weapon_role_label.text = WEAPON_CATALOG.role(weapon_id).to_upper()
 	if is_instance_valid(weapon_icon) and UI_ICONS.has(UI_ICONS.weapon_name(weapon_id)):
 		weapon_icon.texture = UI_ICONS.texture(UI_ICONS.weapon_name(weapon_id))
 
@@ -2045,10 +2358,74 @@ func _toggle_lobby() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Time of day, the vote between rounds and the start of the next round (all decided by the server).
+func _on_round_phase_state(state: Dictionary) -> void:
+	var tod := TIME_OF_DAY.sanitize(str(state.get("time_of_day", TIME_OF_DAY.DEFAULT)))
+	if tod != _time_of_day_shown:
+		var first_time := _time_of_day_shown.is_empty()
+		_time_of_day_shown = tod
+		if is_instance_valid(graphics):
+			graphics.set_time_of_day(tod)
+		if not first_time:
+			_show_meme_toast("TIME OF DAY: %s" % TIME_OF_DAY.label(tod))
+	var round_no := int(state.get("round_no", 1))
+	var phase := str(state.get("phase", "playing"))
+	if phase == "voting":
+		_vote_state = state
+		_vote_state_at_ms = Time.get_ticks_msec()
+		_refresh_vote_panel()
+	elif phase == "playing" and round_no > _round_no_seen:
+		_round_no_seen = round_no
+		_begin_next_round(round_no)
+	_round_no_seen = maxi(_round_no_seen, round_no)
+
+
+func _on_vote_pressed(option_index: int) -> void:
+	_my_vote = option_index
+	if is_instance_valid(network):
+		network.request_cast_vote(option_index)
+	_refresh_vote_panel()
+
+
+func _refresh_vote_panel() -> void:
+	if _vote_panel.is_empty() or not is_instance_valid(_vote_panel.get("root")):
+		return
+	var elapsed := float(Time.get_ticks_msec() - _vote_state_at_ms) / 1000.0
+	VOTE_PANEL.update(_vote_panel, _vote_state.get("vote_options", []), _vote_state.get("vote_counts", []), _my_vote, float(_vote_state.get("vote_left", 0.0)) - elapsed, _map_name())
+
+
+## The server started a new round: close the results, clear the old match and give the game back.
+func _begin_next_round(round_no: int) -> void:
+	_ignore_round_end_until_ms = Time.get_ticks_msec() + 1500
+	_my_vote = -1
+	_vote_state = {}
+	_vote_panel = {}
+	if is_instance_valid(_results_overlay):
+		_results_overlay.queue_free()
+	_results_overlay = null
+	if not _round_finished:
+		return
+	_round_finished = false
+	round_left = ROUND_SECONDS
+	match_stats.clear()
+	_last_objective_result = ""
+	hill_points_red = 0.0
+	hill_points_blue = 0.0
+	if is_instance_valid(spectate):
+		spectate.end()
+	if is_instance_valid(player):
+		player.ui_blocked = false
+	_restore_mouse_capture()
+	_show_meme_toast("ROUND %d  •  %s" % [round_no, TIME_OF_DAY.label(_time_of_day_shown)])
+
+
 func _finish_round() -> void:
 	if _round_finished:
 		return
 	_round_finished = true
+	if is_instance_valid(spectate):
+		spectate.end()
+	_hide_scoreboard()
 	var standings: Array[Dictionary] = []
 	var team_totals := {"red": 0, "blue": 0}
 	for stats in match_stats.values():
@@ -2101,108 +2478,50 @@ func _finish_round() -> void:
 	for panel_node in [scoreboard_panel, arsenal_panel, emote_wheel]:
 		if is_instance_valid(panel_node):
 			panel_node.visible = false
-	var overlay := Control.new()
-	overlay.name = "MatchResultsOverlay"
-	overlay.z_index = 70
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud_layer.add_child(overlay)
-	overlay.theme = COMPETITIVE_THEME.create()
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	overlay.add_child(scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(580, 440)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.055, 0.09, 0.98)
-	panel_style.border_color = Color(0.12, 0.82, 0.76, 1.0)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(16)
-	panel_style.content_margin_left = 24
-	panel_style.content_margin_right = 24
-	panel_style.content_margin_top = 18
-	panel_style.content_margin_bottom = 18
-	panel.add_theme_stylebox_override("panel", panel_style)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 8)
-	panel.add_child(column)
-	var title := Label.new()
-	title.text = "MATCH RESULTS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.45, 1.0, 0.86))
-	column.add_child(title)
-	var winner := Label.new()
-	if not team_winner.is_empty():
-		winner.text = team_winner
-	elif tied:
-		winner.text = "DRAW  •  %d KILLS" % winner_kills
-	else:
-		winner.text = "WINNER  %s  •  %d KILLS" % [winner_name, winner_kills]
-	winner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	winner.add_theme_font_size_override("font_size", 20)
-	winner.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
-	column.add_child(winner)
-	var result_reveal := create_tween()
-	column.modulate.a = 0.0
-	result_reveal.tween_property(column, "modulate:a", 1.0, 0.24)
-	var mvp := Label.new()
-	mvp.text = "MVP  •  %s" % mvp_name
-	mvp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mvp.add_theme_color_override("font_color", Color("#FFD47A"))
-	column.add_child(mvp)
 	var local_stats: Dictionary = match_stats.get(LOCAL_MATCH_PLAYER, {})
 	var shots := int(local_stats.get("shots_fired", 0))
 	var hits := int(local_stats.get("shots_hit", 0))
 	var accuracy := 100.0 * float(hits) / float(shots) if shots > 0 else 0.0
-	var personal := Label.new()
-	personal.text = "YOUR PERFORMANCE\nKILLS  %d     DEATHS  %d     SCORE  %d\nWEAPON ACCURACY  %.1f%%  (%d / %d)\nDAMAGE DEALT  %.0f     DAMAGE RECEIVED  %.0f" % [
-		int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0)),
-		accuracy, hits, shots, float(local_stats.get("damage_dealt", 0.0)), float(local_stats.get("damage_received", 0.0))
-	]
-	personal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	personal.add_theme_color_override("font_color", Color("#D7E8F5"))
-	column.add_child(personal)
+	var banner := ""
+	var banner_color: Color = UI_THEME.ACCENT
+	if not team_winner.is_empty():
+		banner = team_winner
+		if team_winner.begins_with("RED"):
+			banner_color = UI_THEME.TEAM_RED
+		elif team_winner.begins_with("BLUE"):
+			banner_color = UI_THEME.TEAM_BLUE
+	elif tied:
+		banner = "DRAW  •  %d KILLS" % winner_kills
+	else:
+		banner = "WINNER  %s  •  %d KILLS" % [winner_name, winner_kills]
+	var team_line := ""
+	if active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
+		team_line = ("RED CONTROL  %d SEC     •     BLUE CONTROL  %d SEC" if active_room_mode == "king_of_the_hill" else "RED TEAM  %d KILLS     •     BLUE TEAM  %d KILLS") % [int(team_totals.red), int(team_totals.blue)]
+	var screen: Dictionary = RESULTS_SCREEN.build(hud_layer, {
+		"title": "MATCH RESULTS", "banner": banner, "banner_color": banner_color, "mvp": mvp_name,
+		"local": {
+			"kills": int(local_stats.get("kills", 0)), "deaths": int(local_stats.get("deaths", 0)),
+			"score": int(local_stats.get("score", 0)), "accuracy": accuracy, "hits": hits, "shots": shots,
+			"damage": float(local_stats.get("damage_dealt", 0.0)), "received": float(local_stats.get("damage_received", 0.0)),
+		},
+		"standings": standings, "team_line": team_line,
+	})
+	var overlay: Control = screen.overlay
+	_results_overlay = overlay
+	overlay.theme = COMPETITIVE_THEME.create()
+	if is_instance_valid(network) and network.is_authenticated:
+		_vote_panel = VOTE_PANEL.build(screen.vote_slot, _on_vote_pressed)
+		_refresh_vote_panel()
+	var column: VBoxContainer = screen.column
+	var result_reveal := create_tween()
+	column.modulate.a = 0.0
+	result_reveal.tween_property(column, "modulate:a", 1.0, 0.24)
 	var earned_xp := maxi(0, int(local_stats.get("match_xp", round_match_xp)))
 	var career_xp := progression.total_xp if is_instance_valid(progression) else earned_xp
 	var previous_rank := _rank_for_total_xp(maxi(0, career_xp - earned_xp))
 	var current_rank := _rank_for_total_xp(career_xp)
-	_add_match_xp_card(column, earned_xp, career_xp, previous_rank, current_rank)
-	var table_header := Label.new()
-	table_header.text = "RANK   PLAYER                 K     D     SCORE    DMG"
-	table_header.add_theme_color_override("font_color", Color("#74DDE5"))
-	column.add_child(table_header)
-	var board := VBoxContainer.new()
-	board.add_theme_constant_override("separation", 2)
-	column.add_child(board)
-	for index in range(mini(5, standings.size())):
-		var entry: Dictionary = standings[index]
-		var row_label := Label.new()
-		row_label.text = "%d.     %-20s %3d   %3d   %5d   %5.0f" % [
-			index + 1, str(entry.name).substr(0, 20), int(entry.kills), int(entry.deaths),
-			int(entry.score), float(entry.damage_dealt)
-		]
-		row_label.add_theme_color_override("font_color", Color("#FFFFFF") if bool(entry.is_local) else Color("#AFC4D4"))
-		board.add_child(row_label)
-	if active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
-		var teams := Label.new()
-		teams.text = ("RED CONTROL  %d SEC     •     BLUE CONTROL  %d SEC" if active_room_mode == "king_of_the_hill" else "RED TEAM  %d KILLS     •     BLUE TEAM  %d KILLS") % [int(team_totals.red), int(team_totals.blue)]
-		teams.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		teams.add_theme_color_override("font_color", Color("#F0B8C0"))
-		column.add_child(teams)
-	var restart := Button.new()
-	restart.text = "BACK TO MENU"
-	restart.custom_minimum_size = Vector2(180, 42)
-	restart.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	restart.pressed.connect(func(): get_tree().reload_current_scene())
-	column.add_child(restart)
+	_add_match_xp_card(screen.xp_slot, earned_xp, career_xp, previous_rank, current_rank)
+	(screen.back_button as Button).pressed.connect(func(): get_tree().reload_current_scene())
 
 
 func _rank_for_total_xp(total_xp: int) -> Dictionary:
@@ -2224,14 +2543,16 @@ func _add_match_xp_card(parent: VBoxContainer, earned_xp: int, total_xp: int, pr
 	var rank: Dictionary = current_rank.current
 	var before: Dictionary = previous_rank.current
 	var ranked_up := str(before.id) != str(rank.id)
+	var rank_color: Color = rank.color
 	var card := PanelContainer.new()
+	card.name = "MatchXpCard"
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#10283A")
-	style.border_color = rank.color if ranked_up else Color("#28516A")
+	style.bg_color = Color(UI_THEME.XP.r, UI_THEME.XP.g, UI_THEME.XP.b, 0.10)
+	style.border_color = rank_color if ranked_up else Color(UI_THEME.XP.r, UI_THEME.XP.g, UI_THEME.XP.b, 0.55)
 	style.set_border_width_all(2 if ranked_up else 1)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
+	style.border_width_left = 4
+	style.content_margin_left = 16
+	style.content_margin_right = 16
 	style.content_margin_top = 10
 	style.content_margin_bottom = 10
 	card.add_theme_stylebox_override("panel", style)
@@ -2239,44 +2560,38 @@ func _add_match_xp_card(parent: VBoxContainer, earned_xp: int, total_xp: int, pr
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 5)
 	card.add_child(stack)
-	var heading := Label.new()
-	heading.text = "RANK UP!" if ranked_up else "MATCH XP REWARD"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 17)
-	heading.add_theme_color_override("font_color", rank.color if ranked_up else Color("#65E6D3"))
-	stack.add_child(heading)
-	var badge := Label.new()
-	badge.text = "◆  %s  ◆" % str(rank.id).to_upper()
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.add_theme_font_size_override("font_size", 23)
-	badge.add_theme_color_override("font_color", rank.color)
-	stack.add_child(badge)
-	var reward := Label.new()
-	reward.text = "+%d XP  •  %d TOTAL XP" % [earned_xp, total_xp]
-	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reward.add_theme_color_override("font_color", Color("#F4FAFF"))
-	stack.add_child(reward)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 8)
+	stack.add_child(head)
+	head.add_child(UI_ICONS.make("xp", 22, rank_color if ranked_up else UI_THEME.XP))
+	GAME_HUD.label(head, "RANK UP!" if ranked_up else "MATCH XP REWARD", UI_THEME.SIZE_M, rank_color if ranked_up else UI_THEME.XP, "bold")
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 10)
+	stack.add_child(line)
+	line.add_child(UI_ICONS.make("medal", 30, rank_color))
+	GAME_HUD.label(line, str(rank.id).to_upper(), UI_THEME.SIZE_L, rank_color, "bold")
+	GAME_HUD.label(line, "+%d XP" % earned_xp, UI_THEME.SIZE_L, UI_THEME.INK, "bold")
+	GAME_HUD.label(stack, "%d TOTAL XP" % total_xp, UI_THEME.SIZE_S, UI_THEME.MUTED, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 	var progress := ProgressBar.new()
 	progress.min_value = 0.0
 	progress.max_value = 100.0
 	progress.value = float(current_rank.progress) * 100.0
 	progress.show_percentage = false
-	progress.custom_minimum_size.y = 12
+	progress.custom_minimum_size.y = 10
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#203B50")
-	track.set_corner_radius_all(6)
+	track.bg_color = Color(0.02, 0.05, 0.08, 0.9)
+	track.set_corner_radius_all(3)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = rank.color
-	fill.set_corner_radius_all(6)
+	fill.bg_color = rank_color
+	fill.set_corner_radius_all(3)
 	progress.add_theme_stylebox_override("background", track)
 	progress.add_theme_stylebox_override("fill", fill)
 	stack.add_child(progress)
 	if ranked_up:
-		var transition := Label.new()
-		transition.text = "%s  →  %s" % [str(before.id).to_upper(), str(rank.id).to_upper()]
-		transition.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		transition.add_theme_color_override("font_color", Color("#FFE08A"))
-		stack.add_child(transition)
+		GAME_HUD.label(stack, "%s  →  %s" % [str(before.id).to_upper(), str(rank.id).to_upper()], UI_THEME.SIZE_S, UI_THEME.WARM, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+		card.pivot_offset = Vector2(150, 40)
 		card.scale = Vector2(0.88, 0.88)
 		card.modulate.a = 0.0
 		var tween := create_tween()
@@ -2373,7 +2688,8 @@ func _update_hud() -> void:
 		var seconds := ceili(_active_bomb_fuse if _active_bomb_fuse >= 0.0 else round_left)
 		round_label.text = "%02d:%02d" % [int(seconds / 60), seconds % 60]
 	if status_label:
-		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else "PARKOUR ARENA"
+		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else _callout_text()
+		status_label.add_theme_color_override("font_color", UI_THEME.MUTED if active_event == "LOW_GRAVITY" else _callout_color)
 	if is_instance_valid(grenade_button):
 		var online: bool = is_instance_valid(network) and network.is_authenticated
 		grenade_button.disabled = not online

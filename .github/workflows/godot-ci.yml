@@ -205,6 +205,42 @@ jobs:
       - name: Test HUD overlays, pause menu and settings
         run: timeout 60s godot --headless --path . --script tests/test_ui_overlays.gd
 
+      - name: Test server abuse guards (rate limiter, sign-in tracker)
+        run: timeout 60s godot --headless --path . --script tests/test_net_guard.gd
+
+      - name: Player report rules
+        run: timeout 120s godot --headless --path . --script tests/test_player_reports.gd
+
+      - name: Spectator rules
+        run: timeout 120s godot --headless --path . --script tests/test_spectator.gd
+
+      - name: Spectate camera
+        run: timeout 120s godot --headless --path . --script tests/test_spectate_view.gd
+
+      - name: Scoreboard panel
+        run: timeout 120s godot --headless --path . --script tests/test_scoreboard_panel.gd
+
+      - name: Kill cam, scoreboard Tab and report picker in the game
+        run: timeout 120s godot --headless --path . --script tests/test_killcam_integration.gd
+
+      - name: Next-round vote and time-of-day presets
+        run: timeout 120s godot --headless --path . --script tests/test_map_vote.gd
+
+      - name: Vote card, time of day and next round in the game
+        run: timeout 120s godot --headless --path . --script tests/test_vote_panel.gd
+
+      - name: Citadel competitive checks (callouts, sites, routes, perches)
+        run: timeout 300s godot --headless --path . --script tests/test_map_competitive.gd
+
+      - name: Weapon skins (catalog, server cleaning, models)
+        run: timeout 120s godot --headless --path . --script tests/test_weapon_skins.gd
+
+      - name: Weapon skins in the arsenal and in hand
+        run: timeout 120s godot --headless --path . --script tests/test_skins_ui.gd
+
+      - name: Test results screen, login card and tab icons
+        run: timeout 60s godot --headless --path . --script tests/test_results_and_login_ui.gd
+
       - name: Test FPS-style main menu buttons and offline fallback
         run: timeout 60s godot --headless --path . --script tests/test_menu_ui.gd
 
@@ -243,6 +279,9 @@ jobs:
 
       - name: Test server-authoritative spread on the real fire path
         run: timeout 90s godot --headless --path . --script tests/test_server_spread.gd
+
+      - name: Test shotgun pellets on the server
+        run: timeout 90s godot --headless --path . --script tests/test_shotgun_pellets.gd
 
       - name: Test server XP awards
         run: timeout 90s godot --headless --path . --script tests/test_xp_awards.gd
@@ -334,6 +373,10 @@ jobs:
       - name: Online test (real server and two clients over UDP, hit validation, reconciliation)
         shell: bash
         run: timeout 180s bash tests/run_online_test.sh godot
+
+      - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
+        shell: bash
+        run: timeout 330s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
 
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash

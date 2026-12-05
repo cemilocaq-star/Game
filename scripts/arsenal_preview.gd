@@ -1,7 +1,7 @@
 extends SubViewportContainer
 ## One shared model uses the same builder as the first-person weapon.
 
-const WEAPON_VISUALS := preload("res://scripts/arcade_weapon_visuals.gd")
+const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
 var _viewport := SubViewport.new()
 var _stage := Node3D.new()
 var _camera := Camera3D.new()
@@ -26,10 +26,10 @@ func _ready() -> void:
 		_stage.add_child(light)
 
 
-func show_weapon(weapon_id: String, tint: Color) -> void:
+func show_weapon(weapon_id: String, tint: Color, skin_id: String = "") -> void:
 	if is_instance_valid(_model):
 		_model.free()
-	_model = WEAPON_VISUALS.build_weapon(weapon_id, tint)
+	_model = WEAPON_MODEL.build(weapon_id, tint, skin_id)
 	_stage.add_child(_model)
 	var bounds := AABB()
 	var first := true
@@ -40,7 +40,7 @@ func show_weapon(weapon_id: String, tint: Color) -> void:
 		first = false
 	var center := bounds.get_center()
 	var extent := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
-	_camera.size = maxf(0.5, extent * 1.30)
+	_camera.size = maxf(0.5, extent * 1.0)
 	_camera.position = center + Vector3(2.4, 1.1, -1.5)
 	_camera.look_at(center)
 

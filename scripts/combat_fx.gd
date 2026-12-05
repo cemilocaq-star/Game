@@ -102,102 +102,57 @@ static func grenade_explosion(parent: Node3D, world_position: Vector3) -> void:
 	tween.tween_callback(root.queue_free)
 
 
-static func hit_impact(parent: Node3D, world_position: Vector3, weapon_id: String = "aether", tint: Color = Color("#72F6FF")) -> void:
+## A bullet strike: a quick warm flash, a handful of sparks thrown outward and a small dust puff.
+## `power` scales the size (1 = a rifle round; a shotgun pellet passes 0.55, a sniper round 1.5).
+static func hit_impact(parent: Node3D, world_position: Vector3, weapon_id: String = "assault_rifle", tint: Color = Color("#FFD9A0"), power: float = 1.0) -> void:
 	var root := Node3D.new()
-	root.name = "ArcadeWeaponImpactFX_" + weapon_id
+	root.name = "BulletImpactFX_" + weapon_id
 	parent.add_child(root)
 	root.global_position = world_position
 	var flash := OmniLight3D.new()
 	flash.light_color = tint
-	flash.light_energy = 2.2
-	flash.omni_range = 2.8
+	flash.light_energy = 1.6 * power
+	flash.omni_range = 2.2
 	root.add_child(flash)
 
-	var material := _fx_material(tint, 3.0)
-	var core := MeshInstance3D.new()
-	core.name = "ImpactCore"
-	var core_mesh := SphereMesh.new()
-	core_mesh.radius = 0.10
-	core_mesh.height = 0.20
-	core.mesh = core_mesh
-	core.material_override = material
-	root.add_child(core)
+	var spark_material := _fx_material(tint.lightened(0.3), 3.0)
+	var dust_material := StandardMaterial3D.new()
+	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust_material.albedo_color = Color(0.72, 0.68, 0.6, 0.45)
+	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	var ring := MeshInstance3D.new()
-	ring.name = "ImpactPulseRing"
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.12
-	ring_mesh.outer_radius = 0.19
-	ring.mesh = ring_mesh
-	ring.rotation_degrees.x = 90.0
-	ring.material_override = material
-	root.add_child(ring)
+	var dust := MeshInstance3D.new()
+	dust.name = "ImpactDust"
+	var dust_mesh := SphereMesh.new()
+	dust_mesh.radius = 0.07 * power
+	dust_mesh.height = dust_mesh.radius * 2.0
+	dust.mesh = dust_mesh
+	dust.material_override = dust_material
+	root.add_child(dust)
 
-	# Distinct silhouettes make the 27 archetypes readable without changing hit logic.
-	var shard_count := 6
-	var shard_shape := "sphere"
-	match weapon_id:
-		"pixel_storm", "glitch_ray":
-			shard_count = 8
-			shard_shape = "pixel"
-		"bubble_burst", "slime_slinger", "jellyfish_staff":
-			shard_count = 5
-			shard_shape = "bubble"
-		"meteor_mallet", "thunder_drum", "hand_cannon":
-			shard_count = 7
-			shard_shape = "spark"
-		"moon_disc", "banana_boomerang", "vortex_orbiter":
-			shard_count = 4
-			shard_shape = "disc"
-		"duck_launcher", "rubber_chicken", "confetti_cannon":
-			shard_count = 9
-			shard_shape = "confetti"
-		"longshot":
-			shard_count = 4
-			shard_shape = "disc"
-		"rotary_arc":
-			shard_count = 8
-			shard_shape = "pixel"
-		"ranger_rifle", "heavy_sidearm":
-			shard_count = 7
-			shard_shape = "spark"
-	for index in range(shard_count):
-		var shard := MeshInstance3D.new()
-		shard.name = "ImpactShard_%02d" % index
-		var shard_mesh: Mesh
-		if shard_shape == "pixel" or shard_shape == "confetti":
-			var block := BoxMesh.new()
-			block.size = Vector3(0.055, 0.055, 0.055) if shard_shape == "pixel" else Vector3(0.045, 0.08, 0.035)
-			shard_mesh = block
-		elif shard_shape == "disc":
-			var disc := CylinderMesh.new()
-			disc.top_radius = 0.045
-			disc.bottom_radius = 0.045
-			disc.height = 0.025
-			shard_mesh = disc
-		else:
-			var bead := SphereMesh.new()
-			bead.radius = 0.045 if shard_shape == "spark" else 0.06
-			bead.height = bead.radius * 2.0
-			shard_mesh = bead
-		shard.mesh = shard_mesh
-		shard.material_override = material
-		var angle := TAU * float(index) / float(shard_count)
-		var direction := Vector3(cos(angle), 0.25 + float(index % 3) * 0.16, sin(angle)).normalized()
-		shard.position = direction * 0.12
-		root.add_child(shard)
-		var shard_tween := root.create_tween()
-		shard_tween.set_parallel(true)
-		shard_tween.tween_property(shard, "position", direction * (0.48 + float(index % 3) * 0.08), 0.22)
-		shard_tween.tween_property(shard, "scale", Vector3.ONE * 0.18, 0.22)
+	var spark_count := clampi(int(round(5.0 * power)), 3, 8)
+	for index in range(spark_count):
+		var spark := MeshInstance3D.new()
+		spark.name = "ImpactSpark_%02d" % index
+		var bead := BoxMesh.new()
+		bead.size = Vector3(0.012, 0.012, 0.05) * power
+		spark.mesh = bead
+		spark.material_override = spark_material
+		var angle := TAU * float(index) / float(spark_count) + float(index) * 0.7
+		var direction := Vector3(cos(angle), 0.35 + float(index % 3) * 0.25, sin(angle)).normalized()
+		root.add_child(spark)
+		spark.look_at_from_position(direction * 0.06, direction * 1.0, Vector3.UP)
+		var spark_tween := root.create_tween()
+		spark_tween.set_parallel(true)
+		spark_tween.tween_property(spark, "position", direction * (0.32 + float(index % 3) * 0.08) * power, 0.16)
+		spark_tween.tween_property(spark, "scale", Vector3.ONE * 0.1, 0.16)
 
 	var tween := root.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(core, "scale", Vector3.ONE * 2.8, 0.18)
-	tween.tween_property(ring, "scale", Vector3.ONE * 3.0, 0.24)
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.24)
-	tween.tween_property(flash, "light_energy", 0.0, 0.16)
-	tween.chain().tween_interval(0.08)
+	tween.tween_property(dust, "scale", Vector3.ONE * 3.2, 0.30)
+	tween.tween_property(dust_material, "albedo_color:a", 0.0, 0.30)
+	tween.tween_property(flash, "light_energy", 0.0, 0.10)
+	tween.chain().tween_interval(0.05)
 	tween.tween_callback(root.queue_free)
 
 

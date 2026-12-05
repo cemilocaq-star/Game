@@ -242,6 +242,36 @@ Deno.serve(async (request: Request) => {
     return json(200, { ok: true });
   }
 
+  if (action === "report_player") {
+    // A player reported another player in a match. Guests have no account, so their ids may be empty.
+    const uuid = /^[0-9a-f-]{36}$/i;
+    const reporterId = String(body.reporter_user_id ?? "");
+    const targetId = String(body.target_user_id ?? "");
+    const reason = String(body.reason ?? "");
+    const roomCode = String(body.room_code ?? "");
+    const mode = String(body.mode ?? "");
+    const distinct = body.distinct_reporters;
+    if ((reporterId !== "" && !uuid.test(reporterId)) || (targetId !== "" && !uuid.test(targetId)) ||
+        !["cheating", "team_killing", "griefing", "afk", "offensive_name"].includes(reason) ||
+        !/^[A-Z0-9]{4,12}$/.test(roomCode) || !/^[a-z_]{2,24}$/.test(mode) ||
+        typeof distinct !== "number" || !Number.isInteger(distinct) || distinct < 1 || distinct > 64) {
+      return json(400, { error: "invalid_report_payload" });
+    }
+    const { error: reportError } = await admin.from("oxenwar_player_reports").insert({
+      reporter_user_id: reporterId || null,
+      target_user_id: targetId || null,
+      reporter_name: String(body.reporter_name ?? "").slice(0, 24),
+      target_name: String(body.target_name ?? "").slice(0, 24),
+      reason,
+      room_code: roomCode,
+      mode,
+      distinct_reporters: distinct,
+      needs_review: body.needs_review === true,
+    });
+    if (reportError) return json(500, { error: "report_store_failed" });
+    return json(200, { ok: true });
+  }
+
   const session = await loadSession(admin, String(body.session_token ?? ""), serverSecret);
   if (!session) return json(401, { error: "invalid_server_session" });
 

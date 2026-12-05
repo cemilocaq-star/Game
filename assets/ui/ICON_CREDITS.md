@@ -5,6 +5,7 @@ They are licensed under [Creative Commons Attribution 3.0](https://creativecommo
 (CC0 where marked). Icons made by Lorc, Delapouite and other contributors listed below.
 Changes: the black background square of each file was removed so the glyph is white on transparent and can be tinted.
 Regenerate with `python3 tools/build_ui_icons.py <clone of game-icons/icons>`.
+The weapon icons (w_*.png) are not from game-icons.net: they are silhouettes rendered from the CC0 weapon models by `tools/build_weapon_icons.gd`.
 
 | In-game name | game-icons.net name | Author |
 |---|---|---|
@@ -81,33 +82,6 @@ Regenerate with `python3 tools/build_ui_icons.py <clone of game-icons/icons>`.
 | timer | stopwatch | Lorc |
 | trophy | trophy-cup | Delapouite |
 | view | video-camera | Delapouite |
-| w_aether | ray-gun | Lorc |
-| w_banana_boomerang | banana | Delapouite |
-| w_bubble_burst | bubbles | Lorc |
-| w_comet_bow | bow-arrow | Delapouite |
-| w_confetti_cannon | party-popper | Delapouite |
-| w_duck_launcher | plastic-duck | Delapouite |
-| w_frost_wand | snowflake-1 | Lorc |
-| w_glitch_ray | blaster | Sbed |
-| w_hand_cannon | revolver | Delapouite |
-| w_heavy_sidearm | pistol-gun | John Colburn |
-| w_jellyfish_staff | jellyfish | Lorc |
-| w_longshot | arrow-scope | Lorc |
-| w_meteor_mallet | toy-mallet | Delapouite |
-| w_minicore | uzi | Delapouite |
-| w_moon_disc | moon | Lorc |
-| w_pixel_storm | lightning-storm | Lorc |
-| w_portal_popper | portal | Lorc |
-| w_prism_scepter | crystal-wand | Lorc |
-| w_pulse_carbine | m3-grease-gun | Skoll |
-| w_ranger_rifle | winchester-rifle | Skoll |
-| w_rotary_arc | minigun | Lorc |
-| w_rubber_chicken | chicken | Delapouite |
-| w_slime_slinger | slime | Delapouite |
-| w_solar_lance | sun-spear | Delapouite |
-| w_star_piercer | north-star-shuriken | DarkZaitzev |
-| w_thunder_drum | drum | Delapouite |
-| w_vortex_orbiter | orbit | Skoll |
 | weapon_next | next-button | Delapouite |
 | weapon_prev | previous-button | Delapouite |
 | xp | star-formation | Delapouite |

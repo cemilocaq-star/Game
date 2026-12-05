@@ -2,7 +2,7 @@ extends SceneTree
 ## Actual remote avatars, staged locally. This is a visual fixture, not an online match.
 const REMOTE := preload("res://scripts/oxenwar_remote_player.gd")
 const IDS := ["outfit_default","outfit_runner","outfit_ghost_ops","outfit_neon","outfit_iron_vanguard","outfit_web_sentinel","outfit_ghost_ops","outfit_runner"]
-const WEAPONS := ["aether","ranger_rifle","longshot","heavy_sidearm","rotary_arc","comet_bow","pulse_carbine","hand_cannon"]
+const WEAPONS := ["assault_rifle", "pistol", "smg", "carbine", "pump_shotgun", "double_barrel", "revolver", "sniper"]
 var world: Node3D
 var camera: Camera3D
 var actors: Array[Node3D] = []

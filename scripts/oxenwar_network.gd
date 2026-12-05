@@ -11,9 +11,13 @@ signal local_state_received(state: Dictionary)
 signal room_state_changed(state: Dictionary)
 signal invite_received(owner_name: String, room_code: String)
 signal blaster_fx_received(shooter_peer_id: int, origin: Vector3, endpoint: Vector3, weapon_id: String)
+signal pellet_fx_received(shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String)
 signal grenade_spawn_received(grenade_id: int, origin: Vector3, velocity: Vector3)
 signal grenade_exploded_received(grenade_id: int, position: Vector3)
 signal kill_feed_received(killer_name: String, victim_name: String, weapon_name: String)
+signal report_result_received(ok: bool, message: String)
+## The server answered a skin selection with the part it accepted (weapon id -> skin id).
+signal skins_confirmed(accepted: Dictionary)
 signal killstreak_received(player_name: String, streak: int, bonus: int)
 
 const PORT := 2456
@@ -46,41 +50,36 @@ const GUEST_TICKET_PREFIX := "GUEST-"
 const GUEST_USER_PREFIX := "guest-"
 ## An open server started from the game ("host a room on this PC") closes itself after this long without players.
 const OPEN_IDLE_QUIT_SECONDS := 600.0
+const NET_GUARD := preload("res://scripts/net_guard.gd")
+const WEAPON_SKINS := preload("res://scripts/weapon_skins.gd")
+const MAP_VOTE := preload("res://scripts/map_vote.gd")
+const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
+const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
+## A connection that has not signed in after this long is dropped, so idle sockets cannot fill the 32 slots.
+const AUTH_TIMEOUT_SECONDS := 20.0
+## Creating or entering a room builds a physics world; one such action per peer per this many ms.
+const ROOM_ACTION_MIN_MS := 400
+const INVITE_MIN_MS := 1500
+## Rooms one server will run at once (each owns a physics world). Joining an existing room is always allowed.
+const MAX_ROOMS := 64
+const MAX_ROOM_CODE_LENGTH := 12
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
 const SPAWN_SELECTOR := preload("res://scripts/spawn_selector.gd")
 const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
-const ARCADE_WEAPONS := {
-	"aether": {"name":"AETHER", "damage":34.0, "cooldown_ms":240, "range":65.0},
-	"minicore": {"name":"MINICORE", "damage":10.0, "cooldown_ms":90, "range":46.0},
-	"hand_cannon": {"name":"NOVA HAND CANNON", "damage":48.0, "cooldown_ms":680, "range":58.0},
-	"pulse_carbine": {"name":"PULSE CARBINE", "damage":20.0, "cooldown_ms":180, "range":62.0},
-	"star_piercer": {"name":"STAR PIERCER", "damage":70.0, "cooldown_ms":1050, "range":92.0},
-	"duck_launcher": {"name":"DUCK LAUNCHER", "damage":24.0, "cooldown_ms":620, "range":42.0},
-	"banana_boomerang": {"name":"BANANA BOOMERANG", "damage":16.0, "cooldown_ms":420, "range":38.0},
-	"confetti_cannon": {"name":"CONFETTI CANNON", "damage":8.0, "cooldown_ms":110, "range":34.0},
-	"prism_scepter": {"name":"PRISM SCEPTER", "damage":28.0, "cooldown_ms":320, "range":72.0},
-	"vortex_orbiter": {"name":"VORTEX ORBITER", "damage":17.0, "cooldown_ms":150, "range":52.0},
-	"comet_bow": {"name":"COMET BOW", "damage":56.0, "cooldown_ms":900, "range":88.0},
-	"bubble_burst": {"name":"BUBBLE BURST", "damage":12.0, "cooldown_ms":250, "range":36.0},
-	"glitch_ray": {"name":"GLITCH RAY", "damage":22.0, "cooldown_ms":130, "range":60.0},
-	"meteor_mallet": {"name":"METEOR MALLET", "damage":42.0, "cooldown_ms":700, "range":30.0},
-	"frost_wand": {"name":"FROST WAND", "damage":19.0, "cooldown_ms":280, "range":58.0},
-	"solar_lance": {"name":"SOLAR LANCE", "damage":62.0, "cooldown_ms":980, "range":86.0},
-	"slime_slinger": {"name":"SLIME SLINGER", "damage":15.0, "cooldown_ms":360, "range":44.0},
-	"pixel_storm": {"name":"PIXEL STORM", "damage":9.0, "cooldown_ms":80, "range":40.0},
-	"thunder_drum": {"name":"THUNDER DRUM", "damage":24.0, "cooldown_ms":400, "range":55.0},
-	"moon_disc": {"name":"MOON DISC", "damage":30.0, "cooldown_ms":520, "range":68.0},
-	"jellyfish_staff": {"name":"JELLYFISH STAFF", "damage":20.0, "cooldown_ms":300, "range":50.0},
-	"portal_popper": {"name":"PORTAL POPPER", "damage":38.0, "cooldown_ms":640, "range":62.0},
-	"rubber_chicken": {"name":"RUBBER CHICKEN", "damage":14.0, "cooldown_ms":480, "range":32.0},
-	"ranger_rifle": {"name":"RANGER RIFLE", "damage":24.0, "cooldown_ms":160, "range":68.0},
-	"heavy_sidearm": {"name":"HEAVY SIDEARM", "damage":44.0, "cooldown_ms":600, "range":52.0},
-	"longshot": {"name":"LONGSHOT", "damage":78.0, "cooldown_ms":1250, "range":100.0},
-	"rotary_arc": {"name":"ROTARY ARC", "damage":11.0, "cooldown_ms":75, "range":48.0}
-}
+## Server-side weapon numbers (damage, cooldown, range, pellets): the catalog is the single source of truth.
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
+const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 var is_dedicated_server := false
+## Tunable so tests can use short limits; production uses the constants above.
+## How long the vote between two rounds lasts. Tests shorten it.
+var vote_seconds := MAP_VOTE.VOTE_SECONDS
+var auth_timeout_seconds := AUTH_TIMEOUT_SECONDS
+var max_rooms := MAX_ROOMS
+var _guard_auth = NET_GUARD.AuthTracker.new()
+var _guard_rate = NET_GUARD.RateLimiter.new()
+var _auth_check_accumulator := 0.0
 ## Open server: no Supabase account, secret or ticket is needed; guests join with a name and a room code.
 var open_mode := false
 var _lan_responder: RefCounted
@@ -104,6 +103,7 @@ var _input_seq := 0
 var _seq_times: Dictionary = {} # client: input sequence -> send time (ms)
 var _local_history = NET_SYNC.PositionHistory.new() # client: where the predicted player was, per frame
 var _rtt_ms := 0.0
+var _peer_ping: Dictionary = {} # peer id -> round trip the player reported (ms), scoreboard only
 var _ping_left := 0.0
 var _client_state_cache: Dictionary = {} # client: peer id -> last merged state (partial snapshots)
 var _client_cache_room := ""
@@ -344,6 +344,62 @@ func _sanitize_mode(mode: String) -> String:
 		return mode
 	return "ffa"
 
+## Report another player of the room (a peer id from the scoreboard) for one of PLAYER_REPORTS.REASONS.
+func request_report_player(target_peer: int, reason: String) -> void:
+	if is_authenticated and not is_dedicated_server and target_peer > 0 and PLAYER_REPORTS.is_valid_reason(reason):
+		rpc_id(1, "_server_report_player", target_peer, reason)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_report_player(target_peer: int, reason: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id):
+		return
+	var user_id := str(_peer_users[peer_id])
+	var room_code := str(_user_rooms.get(user_id, ""))
+	if room_code.is_empty() or not _rooms.has(room_code):
+		rpc_id(peer_id, "_client_report_result", false, "Join a match to report a player")
+		return
+	var room: Dictionary = _rooms[room_code]
+	var target_in_room := false
+	var target_user := ""
+	for member_uid in room.members.keys():
+		if int(room.members[member_uid]) == target_peer and target_peer > 0:
+			target_in_room = true
+			target_user = str(member_uid)
+	if not room.has("reports"):
+		room["reports"] = PLAYER_REPORTS.Ledger.new()
+	var verdict: Dictionary = room.reports.submit(peer_id, target_peer, reason, Time.get_ticks_msec(), target_in_room)
+	if not bool(verdict.ok):
+		rpc_id(peer_id, "_client_report_result", false, str(verdict.error))
+		return
+	var record: Dictionary = PLAYER_REPORTS.record(
+		"" if _is_guest_user(user_id) else user_id, "" if _is_guest_user(target_user) else target_user,
+		str(_profiles.get(user_id, {}).get("display_name", "Player")), str(_profiles.get(target_user, {}).get("display_name", "Player")),
+		reason, room_code, str(room.get("mode", "ffa")), int(Time.get_unix_time_from_system()))
+	print("OXENWAR_REPORT ", JSON.stringify(record), " distinct=", int(verdict.distinct), " review=", bool(verdict.review))
+	rpc_id(peer_id, "_client_report_result", true, "Report sent. Thank you.")
+	_store_report(record, int(verdict.distinct), bool(verdict.review))
+
+## Keeps the report for review. Without the secret (open or local servers) the log line above is the record.
+func _store_report(record: Dictionary, distinct: int, needs_review: bool) -> void:
+	if _server_secret.is_empty():
+		return
+	var payload := record.duplicate()
+	payload["action"] = "report_player"
+	payload["distinct_reporters"] = clampi(distinct, 1, 64)
+	payload["needs_review"] = needs_review
+	var headers := PackedStringArray(["apikey: " + SUPABASE_KEY, "Content-Type: application/json", "x-oxenwar-server-secret: " + _server_secret])
+	var result := await _http_json(HTTPClient.METHOD_POST, SUPABASE_URL + "/functions/v1/oxenwar-server-sync", headers, payload)
+	if not result.get("ok", false):
+		push_warning("OxenWar report was logged but not stored (HTTP %d)" % int(result.get("status", 0)))
+
+@rpc("authority", "call_remote", "reliable")
+func _client_report_result(ok: bool, message: String) -> void:
+	if not multiplayer.is_server():
+		report_result_received.emit(ok, message)
+
 func request_emote(emote_id: String) -> void:
 	if is_authenticated and not is_dedicated_server and (emote_id.is_empty() or EMOTE_CATALOG.is_valid(emote_id)):
 		rpc_id(1, "_server_set_emote", emote_id)
@@ -498,18 +554,41 @@ func request_invite_friend(friend_user_id: String) -> void:
 	if is_authenticated and not is_dedicated_server and not friend_user_id.is_empty():
 		rpc_id(1, "_server_invite_friend", friend_user_id)
 
+## Tells the server which skin goes on which weapon; other players see them on your weapon.
+func request_set_skins(skins: Dictionary) -> void:
+	if is_authenticated and not is_dedicated_server:
+		rpc_id(1, "_server_set_skins", skins)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_set_skins(skins: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id) or not _server_players.has(peer_id) or not _allow_action(peer_id, "skins", 300):
+		return
+	var player = _server_players[peer_id]
+	var accepted: Dictionary = WEAPON_SKINS.clean_selection(skins, WEAPON_CATALOG.ORDER, int(player.xp))
+	player.skins = accepted
+	rpc_id(peer_id, "_client_skins_confirmed", accepted)
+
+@rpc("authority", "call_remote", "reliable")
+func _client_skins_confirmed(accepted: Dictionary) -> void:
+	if not multiplayer.is_server():
+		skins_confirmed.emit(accepted)
+
 func request_select_weapon(weapon_id: String) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id):
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
 		rpc_id(1, "_server_select_weapon", weapon_id)
 
 ## `aim_direction` is where the crosshair points. The server adds the spread itself.
 func request_blaster_fire(weapon_id: String, aim_direction: Vector3, aiming: bool = false) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id) and aim_direction.length() > 0.9:
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id) and aim_direction.length() > 0.9:
 		rpc_id(1, "_server_blaster_fire", weapon_id, aim_direction.normalized(), view_delay_ms(), aiming)
 
 func _process(delta: float) -> void:
 	if is_dedicated_server:
 		_server_process_rooms(delta)
+		_server_drop_unauthenticated(delta)
 		_server_process_directory(delta)
 		_poll_lan_responder()
 		_check_idle_quit(delta)
@@ -527,7 +606,7 @@ func _process(delta: float) -> void:
 	_ping_left -= delta
 	if _ping_left <= 0.0:
 		_ping_left = 1.0
-		rpc_id(1, "_server_ping", now)
+		rpc_id(1, "_server_ping", now, int(_rtt_ms))
 	if now - _last_send_ms < INPUT_SEND_MS:
 		return
 	_last_send_ms = now
@@ -549,10 +628,13 @@ func round_trip_ms() -> float:
 	return _rtt_ms
 
 @rpc("any_peer", "call_remote", "unreliable")
-func _server_ping(client_ms: int) -> void:
+func _server_ping(client_ms: int, reported_rtt_ms: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
-	rpc_id(multiplayer.get_remote_sender_id(), "_client_pong", client_ms)
+	var sender := multiplayer.get_remote_sender_id()
+	# The round trip the player measured, for the scoreboard only (never used for hit decisions).
+	_peer_ping[sender] = clampi(reported_rtt_ms, 0, 999)
+	rpc_id(sender, "_client_pong", client_ms)
 
 @rpc("authority", "call_remote", "unreliable")
 func _client_pong(client_ms: int) -> void:
@@ -642,9 +724,36 @@ func _on_peer_connected(peer_id: int) -> void:
 		push_warning("OxenWar connection limit reached; rejecting peer %d." % peer_id)
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	_guard_auth.connected(peer_id, Time.get_ticks_msec())
 	print("OxenWar incoming peer: ", peer_id)
 
+## Once a second: disconnect peers that connected but never signed in.
+func _server_drop_unauthenticated(delta: float) -> void:
+	_auth_check_accumulator += delta
+	if _auth_check_accumulator < 1.0:
+		return
+	_auth_check_accumulator = 0.0
+	for peer_id in _guard_auth.overdue(Time.get_ticks_msec(), int(auth_timeout_seconds * 1000.0)):
+		print("OxenWar dropping peer %d: not signed in after %d s" % [peer_id, int(auth_timeout_seconds)])
+		_guard_auth.forget(peer_id)
+		_peer_ping.erase(peer_id)
+		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+
+func _peer_is_connected(peer_id: int) -> bool:
+	return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id)
+
+## Rate limit for actions that cost the server real work. Tells the player when it says no.
+func _allow_action(peer_id: int, action: String, min_ms: int) -> bool:
+	if _guard_rate.allow(peer_id, action, Time.get_ticks_msec(), min_ms):
+		return true
+	rpc_id(peer_id, "_client_room_error", "Too many requests, wait a moment")
+	return false
+
 func _on_peer_disconnected(peer_id: int) -> void:
+	_guard_auth.forget(peer_id)
+	_peer_ping.erase(peer_id)
+	_guard_rate.forget(peer_id)
 	var user_id := str(_peer_users.get(peer_id, ""))
 	if user_id.is_empty():
 		return
@@ -678,7 +787,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			"respawn_left": float(_server_players[peer_id].respawn_left) if _server_players.has(peer_id) else 0.0,
 			"kills": int(_server_players[peer_id].kills) if _server_players.has(peer_id) else 0,
 			"deaths": int(_server_players[peer_id].deaths) if _server_players.has(peer_id) else 0,
-			"equipped_weapon_id": str(_server_players[peer_id].equipped_weapon_id) if _server_players.has(peer_id) else "aether",
+			"equipped_weapon_id": str(_server_players[peer_id].equipped_weapon_id) if _server_players.has(peer_id) else WEAPON_CATALOG.DEFAULT_ID,
 			"team_id": str(_server_players[peer_id].team_id) if _server_players.has(peer_id) else "",
 			"kill_streak": int(_server_players[peer_id].kill_streak) if _server_players.has(peer_id) else 0,
 			"best_kill_streak": int(_server_players[peer_id].best_kill_streak) if _server_players.has(peer_id) else 0,
@@ -724,25 +833,46 @@ func _server_authenticate(ticket: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
+	if _peer_users.has(peer_id):
+		rpc_id(peer_id, "_client_auth_result", false, "Already signed in on this connection")
+		return
+	var attempt: String = _guard_auth.begin(peer_id, Time.get_ticks_msec())
+	if attempt == NET_GUARD.AuthTracker.TOO_MANY:
+		print("OxenWar dropping peer %d: too many sign-in attempts" % peer_id)
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	if attempt != NET_GUARD.AuthTracker.OK:
+		rpc_id(peer_id, "_client_auth_result", false, "Sign-in already in progress")
+		return
 	var identity: Dictionary
 	if ticket.begins_with(GUEST_TICKET_PREFIX):
 		if not open_mode:
+			_guard_auth.failed(peer_id)
 			rpc_id(peer_id, "_client_auth_result", false, "This server needs an account. Sign in, or pick an open server.")
 			return
 		identity = _guest_identity(ticket.trim_prefix(GUEST_TICKET_PREFIX))
 	elif ticket.length() < 40 or ticket.length() > 8192:
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Invalid game ticket")
 		return
 	else:
 		identity = await _redeem_game_ticket(ticket)
+	# The ticket check can take seconds. If the player left meanwhile, creating them now would leave a
+	# player body and an "already connected" lock behind that nothing ever cleans up.
+	if not _peer_is_connected(peer_id):
+		_guard_auth.forget(peer_id)
+		return
 	if not identity.get("ok", false):
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Game ticket invalid, expired or already used")
 		return
 	var user_id := str(identity.get("user_id", ""))
 	if user_id.is_empty():
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "Ticket has no player identity")
 		return
 	if _user_peers.has(user_id) and int(_user_peers[user_id]) != peer_id:
+		_guard_auth.failed(peer_id)
 		rpc_id(peer_id, "_client_auth_result", false, "This account is already connected")
 		return
 	var profile: Dictionary = identity.get("profile", {})
@@ -768,7 +898,7 @@ func _server_authenticate(ticket: String) -> void:
 		player.deaths = int(restored.get("deaths", 0))
 		player.blaster_mastery_xp = int(restored.get("blaster_mastery_xp", 0))
 		player.grenade_mastery_xp = int(restored.get("grenade_mastery_xp", 0))
-		player.equipped_weapon_id = str(restored.get("equipped_weapon_id", "aether"))
+		player.equipped_weapon_id = str(restored.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID))
 		var restored_team := str(restored.get("team_id", ""))
 		player.team_id = restored_team if restored_team in ["red", "blue"] else ""
 		player.kill_streak = maxi(0, int(restored.get("kill_streak", 0)))
@@ -794,8 +924,11 @@ func _server_authenticate(ticket: String) -> void:
 		_broadcast_room_state(restored_room)
 	elif not restored.is_empty():
 		await _persist_session_result(user_id, restored)
+		if not _peer_is_connected(peer_id):
+			return # the disconnect handler already cleaned this player up
 		_server_remove_from_room(user_id)
 	_sessions.erase(user_id)
+	_guard_auth.succeeded(peer_id)
 	# The client sends its selected lobby action after receiving this result.
 	# Do not auto-create a quick-match room here: that would race CREATE/JOIN
 	# and persist a false "abandoned" match before the player has entered one.
@@ -909,13 +1042,13 @@ func _server_submit_input(move: Vector2, yaw: float, jump: bool, sprint: bool, s
 	player.dash_requested = player.dash_requested or dash
 
 func request_reload(weapon_id: String) -> void:
-	if is_authenticated and not is_dedicated_server and ARCADE_WEAPONS.has(weapon_id):
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
 		rpc_id(1, "_server_reload_weapon", weapon_id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_reload_weapon(weapon_id: String) -> void:
-	if not multiplayer.is_server() or not ARCADE_WEAPONS.has(weapon_id):
+	if not multiplayer.is_server() or not WEAPON_STATS.has(weapon_id):
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer) or not _server_players.has(peer):
@@ -927,13 +1060,13 @@ func _server_reload_weapon(weapon_id: String) -> void:
 	var now := Time.get_ticks_msec()
 	if body.is_dead or body.equipped_weapon_id != weapon_id or now < body.reload_until_ms:
 		return
-	var duration := preload("res://scripts/weapon_viewmodel_anim.gd").reload_duration(float(ARCADE_WEAPONS[weapon_id].cooldown_ms) / 1000.0)
+	var duration: float = WEAPON_CATALOG.reload_seconds(weapon_id)
 	body.reload_until_ms = now + int(duration * 1000.0)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_select_weapon(weapon_id: String) -> void:
-	if not multiplayer.is_server() or not ARCADE_WEAPONS.has(weapon_id):
+	if not multiplayer.is_server() or not WEAPON_STATS.has(weapon_id):
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
@@ -973,7 +1106,7 @@ static func view_forward(yaw: float) -> Vector3:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: int = 0, aiming: bool = false) -> void:
-	if not ARCADE_WEAPONS.has(weapon_id):
+	if not WEAPON_STATS.has(weapon_id):
 		return
 	if not multiplayer.is_server() or not is_finite(direction.x) or not is_finite(direction.y) or not is_finite(direction.z) or direction.length() < 0.9 or direction.length() > 1.1:
 		return
@@ -981,7 +1114,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
 		return
 	var now := Time.get_ticks_msec()
-	var weapon: Dictionary = ARCADE_WEAPONS[weapon_id]
+	var weapon: Dictionary = WEAPON_STATS[weapon_id]
 	if now - int(_last_blaster_ms.get(peer_id, 0)) < int(weapon.cooldown_ms):
 		return
 	var user_id := str(_peer_users[peer_id])
@@ -1012,8 +1145,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	_last_blaster_ms[peer_id] = now
 	shooter.spawn_protect_left = 0.0
 	shooter.shots_fired += 1
-	if weapon_id == "aether":
-		_award_weapon_mastery(shooter, "blaster", 1)
+	_award_weapon_mastery(shooter, "blaster", 1)
 	var eye_height := 0.90 if shooter.sliding_active else 1.45
 	var origin: Vector3 = shooter.global_position + Vector3.UP * eye_height
 	var endpoint := origin + safe_direction * float(weapon.range)
@@ -1025,65 +1157,88 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 		if member_id > 0 and _server_players.has(member_id):
 			room_peers.append(member_id)
 			exclude.append(_server_players[member_id].get_rid())
+	# One ray for most weapons; shotguns fire several pellets spread in a cone (the first goes straight).
+	var pellet_count := clampi(int(weapon.get("pellets", 1)), 1, 16)
+	var pellet_spread := float(weapon.get("pellet_spread_deg", 0.0))
+	var pellet_ends := PackedVector3Array()
+	var hits: Dictionary = {} # target peer -> {"damage", "head", "end"}
+	var rewind := NET_SYNC.clamp_rewind(view_delay_ms)
+	for pellet in range(pellet_count):
+		var pellet_direction: Vector3 = safe_direction if pellet == 0 else WEAPON_FEEL.apply_spread(safe_direction, pellet_spread)
+		var traced := _trace_pellet(shooter, origin, pellet_direction, float(weapon.range), exclude, room_peers, peer_id, rewind)
+		pellet_ends.append(traced.endpoint)
+		var traced_target := int(traced.target_peer)
+		if traced_target != -1:
+			var pellet_damage := NET_SYNC.hit_damage(float(weapon.damage), traced.endpoint, traced.base, float(traced.height))
+			var entry: Dictionary = hits.get(traced_target, {"damage": 0.0, "head": false, "end": traced.endpoint})
+			entry["damage"] = float(entry.damage) + pellet_damage
+			entry["head"] = bool(entry.head) or NET_SYNC.is_headshot(traced.endpoint, traced.base, float(traced.height))
+			hits[traced_target] = entry
+	endpoint = pellet_ends[0]
+	for target_peer in hits.keys():
+		var target = _server_players[target_peer]
+		var same_team: bool = str(shooter.team_id) != "" and str(shooter.team_id) == str(target.get("team_id"))
+		if same_team or not target.has_method("apply_damage") or target.spawn_protect_left > 0.0:
+			continue
+		var weapon_damage := float(hits[target_peer].damage)
+		var was_killed: bool = target.apply_damage(weapon_damage)
+		shooter.shots_hit += 1
+		if bool(hits[target_peer].head):
+			shooter.headshots += 1
+		_award_weapon_mastery(shooter, "blaster", 8)
+		shooter.damage_dealt += weapon_damage
+		target.damage_received += weapon_damage
+		if was_killed:
+			shooter.kills += 1
+			_award_weapon_mastery(shooter, "blaster", 35)
+			shooter.kill_streak += 1
+			shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
+			_award_kill_xp(room_code, shooter)
+			target.deaths += 1
+			target.kill_streak = 0
+			target.killer_peer = peer_id
+			target.killer_weapon = str(weapon.name)
+			_award_killstreak(room_code, peer_id)
+			_broadcast_kill_feed(room_code, peer_id, target_peer, str(weapon.name))
+		shooter.score += 10 + (50 if was_killed else 0)
+	var room: Dictionary = _rooms[room_code]
+	for member_user in room.members.keys():
+		var member_peer := int(room.members[member_user])
+		if member_peer > 0:
+			rpc_id(member_peer, "_client_blaster_fx", peer_id, origin, endpoint, weapon_id)
+			if pellet_ends.size() > 1:
+				rpc_id(member_peer, "_client_pellet_fx", peer_id, origin, pellet_ends, weapon_id)
+
+## One ray of a shot: the world first, then every other player's capsule where they were on the shooter's
+## screen (lag compensation). Returns {"endpoint", "target_peer" (-1 = none), "base", "height"}.
+func _trace_pellet(shooter: Node3D, origin: Vector3, direction: Vector3, weapon_range: float, exclude: Array[RID], room_peers: Array[int], shooter_peer: int, rewind: int) -> Dictionary:
+	var endpoint := origin + direction * weapon_range
 	var query := PhysicsRayQueryParameters3D.create(origin, endpoint)
 	query.exclude = exclude
 	query.collide_with_areas = false
 	var hit: Dictionary = shooter.get_world_3d().direct_space_state.intersect_ray(query)
-	var best_distance := float(weapon.range)
+	var best_distance := weapon_range
 	if not hit.is_empty():
 		endpoint = hit.position
 		best_distance = origin.distance_to(endpoint)
-	# Lag compensation: test the ray against where each enemy was on the shooter's screen.
-	var rewind := NET_SYNC.clamp_rewind(view_delay_ms)
-	var target_peer := -1
-	var target_base := Vector3.ZERO
-	var target_height := NET_SYNC.PLAYER_HEIGHT
+	var result := {"endpoint": endpoint, "target_peer": -1, "base": Vector3.ZERO, "height": NET_SYNC.PLAYER_HEIGHT}
 	for candidate in room_peers:
-		if candidate == peer_id:
+		if candidate == shooter_peer:
 			continue
 		var candidate_player = _server_players[candidate]
 		if bool(candidate_player.get("is_dead")):
 			continue
 		var candidate_base: Vector3 = _lag_position(candidate, rewind, candidate_player.global_position)
 		var candidate_height: float = _lag_height(candidate, rewind, NET_SYNC.PLAYER_HEIGHT_SLIDING if bool(candidate_player.get("sliding_active")) else NET_SYNC.PLAYER_HEIGHT)
-		var candidate_distance := NET_SYNC.ray_capsule_distance(origin, safe_direction, best_distance, candidate_base, NET_SYNC.PLAYER_RADIUS, candidate_height)
+		var candidate_distance := NET_SYNC.ray_capsule_distance(origin, direction, best_distance, candidate_base, NET_SYNC.PLAYER_RADIUS, candidate_height)
 		if candidate_distance >= 0.0 and candidate_distance <= best_distance:
 			best_distance = candidate_distance
-			target_peer = candidate
-			target_base = candidate_base
-			target_height = candidate_height
-	if target_peer != -1:
-		endpoint = origin + safe_direction * best_distance
-		var target = _server_players[target_peer]
-		var same_team: bool = str(shooter.team_id) != "" and str(shooter.team_id) == str(target.get("team_id"))
-		if not same_team and target.has_method("apply_damage") and target.spawn_protect_left <= 0.0:
-			var head_hit := NET_SYNC.is_headshot(endpoint, target_base, target_height)
-			var weapon_damage := NET_SYNC.hit_damage(float(weapon.damage), endpoint, target_base, target_height)
-			var was_killed: bool = target.apply_damage(weapon_damage)
-			shooter.shots_hit += 1
-			if head_hit:
-				shooter.headshots += 1
-			if weapon_id == "aether":
-				_award_weapon_mastery(shooter, "blaster", 8)
-			shooter.damage_dealt += weapon_damage
-			target.damage_received += weapon_damage
-			if was_killed:
-				shooter.kills += 1
-				if weapon_id == "aether":
-					_award_weapon_mastery(shooter, "blaster", 35)
-				shooter.kill_streak += 1
-				shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
-				_award_kill_xp(room_code, shooter)
-				target.deaths += 1
-				target.kill_streak = 0
-				_award_killstreak(room_code, peer_id)
-				_broadcast_kill_feed(room_code, peer_id, target_peer, str(weapon.name))
-			shooter.score += 10 + (50 if was_killed else 0)
-	var room: Dictionary = _rooms[room_code]
-	for member_user in room.members.keys():
-		var member_peer := int(room.members[member_user])
-		if member_peer > 0:
-			rpc_id(member_peer, "_client_blaster_fx", peer_id, origin, endpoint, weapon_id)
+			result["target_peer"] = candidate
+			result["base"] = candidate_base
+			result["height"] = candidate_height
+	if int(result.target_peer) != -1:
+		result["endpoint"] = origin + direction * best_distance
+	return result
 
 @rpc("any_peer", "call_remote", "reliable")
 func _server_throw_grenade(direction: Vector3) -> void:
@@ -1179,6 +1334,9 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 			if killed:
 				target.deaths += 1
 				target.kill_streak = 0
+				if target_peer != owner_peer:
+					target.killer_peer = owner_peer
+					target.killer_weapon = "GRENADE"
 			if _server_players.has(owner_peer) and target_peer != owner_peer:
 				if killed:
 					_server_players[owner_peer].kills += 1
@@ -1275,6 +1433,12 @@ func _client_grenade_explode(grenade_id: int, position_value: Vector3) -> void:
 	if not multiplayer.is_server():
 		grenade_exploded_received.emit(grenade_id, position_value)
 
+## The pellets of a shotgun blast other than the first (which travels with _client_blaster_fx).
+@rpc("authority", "call_remote", "unreliable")
+func _client_pellet_fx(shooter_peer_id: int, origin: Vector3, endpoints: PackedVector3Array, weapon_id: String) -> void:
+	if not multiplayer.is_server():
+		pellet_fx_received.emit(shooter_peer_id, origin, endpoints, weapon_id)
+
 @rpc("authority", "call_remote", "unreliable")
 func _client_blaster_fx(shooter_peer_id: int, origin: Vector3, endpoint: Vector3, weapon_id: String) -> void:
 	if not multiplayer.is_server():
@@ -1287,7 +1451,12 @@ func _server_create_room(private_room: bool = true, mode: String = "ffa", map_in
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	var user_id := str(_peer_users[peer_id])
+	if not _room_slot_available(user_id):
+		rpc_id(peer_id, "_client_room_error", "Server is full, try again in a moment")
+		return
 	_server_remove_from_room(user_id)
 	var code := _generate_room_code()
 	_rooms[code] = _new_room(code, user_id, not private_room, _sanitize_mode(mode), map_index)
@@ -1301,8 +1470,10 @@ func _server_join_room(code: String) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	code = code.strip_edges().to_upper()
-	if not _rooms.has(code):
+	if code.length() > MAX_ROOM_CODE_LENGTH or not _rooms.has(code):
 		rpc_id(peer_id, "_client_room_error", "Room not found")
 		return
 	var room: Dictionary = _rooms[code]
@@ -1343,6 +1514,8 @@ func _server_quick_match(mode: String = "ffa", map_index: int = 4) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not _peer_users.has(peer_id):
 		return
+	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
 	_server_quick_match_for_peer(peer_id, _sanitize_mode(mode), map_index)
 
 func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index: int = 4) -> void:
@@ -1357,6 +1530,10 @@ func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index:
 			target = str(code)
 			break
 	if target.is_empty():
+		if _rooms.size() >= max_rooms:
+			rpc_id(peer_id, "_client_room_error", "Server is full, try again in a moment")
+			rpc_id(peer_id, "_client_room_state", {})
+			return
 		target = _generate_room_code()
 		_rooms[target] = _new_room(target, user_id, true, _sanitize_mode(mode), map_index)
 	_assign_user_to_room(user_id, peer_id, target)
@@ -1368,6 +1545,8 @@ func _server_leave_room() -> void:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	var user_id := str(_peer_users.get(peer_id, ""))
+	if user_id.is_empty():
+		return
 	_server_remove_from_room(user_id)
 	rpc_id(peer_id, "_client_room_state", {})
 	
@@ -1377,12 +1556,23 @@ func _server_invite_friend(friend_user_id: String) -> void:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	var user_id := str(_peer_users.get(peer_id, ""))
+	if user_id.is_empty():
+		return
+	if not _allow_action(peer_id, "invite", INVITE_MIN_MS):
+		return
 	var room_code := str(_user_rooms.get(user_id, ""))
-	if user_id.is_empty() or room_code.is_empty() or not _user_peers.has(friend_user_id):
+	if room_code.is_empty() or not _user_peers.has(friend_user_id):
 		rpc_id(peer_id, "_client_room_error", "Friend is offline or no room is active")
 		return
-	if not await _server_are_friends(user_id, friend_user_id, str(_session_tokens.get(user_id, ""))):
+	var friends := await _server_are_friends(user_id, friend_user_id, str(_session_tokens.get(user_id, "")))
+	# Either player can leave while the friendship request is in flight.
+	if not _peer_is_connected(peer_id) or str(_peer_users.get(peer_id, "")) != user_id:
+		return
+	if not friends:
 		rpc_id(peer_id, "_client_room_error", "You can invite friends only")
+		return
+	if not _user_peers.has(friend_user_id) or not _profiles.has(user_id):
+		rpc_id(peer_id, "_client_room_error", "Friend is offline or no room is active")
 		return
 	var friend_peer := int(_user_peers[friend_user_id])
 	rpc_id(friend_peer, "_client_room_invite", str(_profiles[user_id].get("display_name", "Friend")), room_code)
@@ -1401,6 +1591,14 @@ func _server_are_friends(user_id: String, other_id: String, session_token: Strin
 	var data: Dictionary = result.get("data", {})
 	return bool(data.get("is_friend", false))
 
+## True when this player can open a new room: below the cap, or already alone in a room that closes
+## when they leave it.
+func _room_slot_available(user_id: String) -> bool:
+	if _rooms.size() < max_rooms:
+		return true
+	var own_code := str(_user_rooms.get(user_id, ""))
+	return _rooms.has(own_code) and _rooms[own_code].members.size() <= 1
+
 func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
 	map_index = ARENA_LAYOUT.sanitize_map(map_index)
 	return {
@@ -1411,6 +1609,8 @@ func _new_room(code: String, owner_uid: String, public_room: bool, mode: String 
 		"round_id": str(Time.get_unix_time_from_system()) + "-" + code,
 		"started_at_ms": Time.get_ticks_msec(),
 		"round_finished": false,
+		"time_of_day": TIME_OF_DAY.ids()[_rng.randi_range(0, TIME_OF_DAY.ids().size() - 1)], "round_no": 1,
+		"phase": "playing", "vote_left": 0.0, "vote_options": [], "votes": {},
 		"objective_winner_team": "", "bomb_planted": false, "bomb_site": "", "bomb_fuse": 0.0,
 		"objective_interactor": 0, "objective_action": "", "objective_progress": 0.0,
 		"hill_control": 0.0,
@@ -1517,27 +1717,34 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		_pos_history.erase(peer_id)
 		_shot_trackers.erase(peer_id)
 		_last_blaster_ms.erase(peer_id)
-		var assigned_map := int(room.get("map_index", 0))
-		_server_players[peer_id].respawn_at(_pick_spawn(str(code), _server_players[peer_id], peer_id))
-		_server_players[peer_id].emote_id = ""
-		_server_players[peer_id].score = 0
-		_server_players[peer_id].kills = 0
-		_server_players[peer_id].kill_streak = 0
-		_server_players[peer_id].best_kill_streak = 0
-		_server_players[peer_id].blaster_mastery_xp = 0
-		_server_players[peer_id].grenade_mastery_xp = 0
-		_server_players[peer_id].match_xp = 0
-		_server_players[peer_id].deaths = 0
-		_server_players[peer_id].shots_fired = 0
-		_server_players[peer_id].shots_hit = 0
-		_server_players[peer_id].headshots = 0
-		_server_players[peer_id].damage_dealt = 0.0
-		_server_players[peer_id].damage_received = 0.0
-		_server_players[peer_id].match_outcome = "abandoned"
-		_player_joined_at_ms[user_id] = Time.get_ticks_msec()
-		_server_players[peer_id].collection_counts.clear()
-		_server_players[peer_id].secret_404_found = false
-		_server_players[peer_id].apply_event(str(room.event_id))
+		_reset_player_for_round(user_id, peer_id, str(code), room)
+
+## A fresh start for one player: back at a spawn with full health and every match counter at zero. Used
+## when somebody enters a room and when a room starts its next round.
+func _reset_player_for_round(user_id: String, peer_id: int, code: String, room: Dictionary) -> void:
+	if not _server_players.has(peer_id):
+		return
+	var assigned_map := int(room.get("map_index", 0))
+	_server_players[peer_id].respawn_at(_pick_spawn(code, _server_players[peer_id], peer_id))
+	_server_players[peer_id].emote_id = ""
+	_server_players[peer_id].score = 0
+	_server_players[peer_id].kills = 0
+	_server_players[peer_id].kill_streak = 0
+	_server_players[peer_id].best_kill_streak = 0
+	_server_players[peer_id].blaster_mastery_xp = 0
+	_server_players[peer_id].grenade_mastery_xp = 0
+	_server_players[peer_id].match_xp = 0
+	_server_players[peer_id].deaths = 0
+	_server_players[peer_id].shots_fired = 0
+	_server_players[peer_id].shots_hit = 0
+	_server_players[peer_id].headshots = 0
+	_server_players[peer_id].damage_dealt = 0.0
+	_server_players[peer_id].damage_received = 0.0
+	_server_players[peer_id].match_outcome = "abandoned"
+	_player_joined_at_ms[user_id] = Time.get_ticks_msec()
+	_server_players[peer_id].collection_counts.clear()
+	_server_players[peer_id].secret_404_found = false
+	_server_players[peer_id].apply_event(str(room.event_id))
 
 func _server_remove_from_room(user_id: String) -> void:
 	var old_code := str(_user_rooms.get(user_id, ""))
@@ -1691,6 +1898,10 @@ func _server_process_rooms(delta: float) -> void:
 	for code in _rooms.keys():
 		var room: Dictionary = _rooms[code]
 		if bool(room.round_finished):
+			if str(room.get("phase", "")) == "voting":
+				room.vote_left = maxf(0.0, float(room.vote_left) - delta)
+				if float(room.vote_left) <= 0.0:
+					room = _start_next_round(str(code), room)
 			_rooms[code] = room
 			continue
 		room = _server_step_grenades(str(code), room, delta)
@@ -1787,6 +1998,12 @@ func _server_process_rooms(delta: float) -> void:
 					var round_xp := XP_ROUND_PARTICIPATION + (XP_ROUND_WIN if str(finished_player.match_outcome) == "win" else 0)
 					_award_xp(str(code), finished_player, round_xp)
 					_persist_room_member_result(str(code), str(uid), finished_player)
+			room.phase = "voting"
+			room.vote_left = vote_seconds
+			room.votes = {}
+			room.vote_options = MAP_VOTE.build_options(int(room.get("map_index", 0)), str(room.get("time_of_day", "day")), _rng)
+			_rooms[code] = room
+			_broadcast_room_state(str(code))
 		_rooms[code] = room
 	if _snapshot_accumulator >= SNAPSHOT_INTERVAL:
 		_snapshot_accumulator = 0.0
@@ -1969,11 +2186,16 @@ func _broadcast_snapshot(code: String) -> void:
 			"team_id": str(player.team_id), "emote_id": str(player.emote_id), "is_swimming": bool(player.is_swimming),
 			"score": player.score, "kills": player.kills, "deaths": player.deaths, "kill_streak": player.kill_streak,
 			"reload_left": maxf(0.0, float(player.reload_until_ms - now_ms) / 1000.0),
-			"equipped_weapon_id": player.equipped_weapon_id, "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
+			"equipped_weapon_id": player.equipped_weapon_id, "skin_id": str(player.skins.get(player.equipped_weapon_id, "")), "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
+			"ping": int(_peer_ping.get(peer_id, 0)),
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))
 		}
+		# Who to show on the kill cam (0 = nobody: a fall, an arena event or a self kill). Always sent, so a
+		# client that merges partial snapshots never keeps the killer of an earlier death.
+		state["killer_peer"] = int(player.killer_peer) if player.is_dead else 0
+		state["killer_weapon"] = str(player.killer_weapon) if player.is_dead else ""
 		if full_state:
 			state["display_name"] = str(profile.get("display_name", "Player"))
 			state["color"] = _color_for_profile(profile)
@@ -2009,10 +2231,107 @@ func _broadcast_room_state(code: String) -> void:
 			"team_id": str(_server_players[peer_id].team_id) if peer_id > 0 and _server_players.has(peer_id) else ""
 		})
 	var state := {"code": code, "is_public": bool(room.is_public), "mode": str(room.get("mode", "ffa")), "map_index": int(room.get("map_index", 0)), "members": roster, "max_players": int(room.max_players)}
+	state.merge(_vote_state(room))
 	for user_id in room.members.keys():
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:
 			rpc_id(peer_id, "_client_room_state", state)
+
+## What every client needs to know about the round and the vote between rounds.
+func _vote_state(room: Dictionary) -> Dictionary:
+	var members_peers: Dictionary = {}
+	for uid in room.members.keys():
+		members_peers[int(room.members[uid])] = true
+	var live_votes: Dictionary = {}
+	for voter in (room.get("votes", {}) as Dictionary).keys():
+		if members_peers.has(int(voter)):
+			live_votes[voter] = room.votes[voter]
+	var options: Array = room.get("vote_options", [])
+	return {
+		"time_of_day": TIME_OF_DAY.sanitize(str(room.get("time_of_day", "day"))), "round_no": int(room.get("round_no", 1)),
+		"phase": str(room.get("phase", "playing")), "vote_left": float(room.get("vote_left", 0.0)),
+		"vote_options": options, "vote_counts": MAP_VOTE.counts(options.size(), live_votes),
+	}
+
+## The room's vote is over: apply the winning option, reset the round and put everybody back in.
+func _start_next_round(code: String, room: Dictionary) -> Dictionary:
+	var options: Array = room.get("vote_options", [])
+	var live_votes: Dictionary = {}
+	var online_members := 0
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0:
+			online_members += 1
+			if (room.get("votes", {}) as Dictionary).has(peer):
+				live_votes[peer] = room.votes[peer]
+	var chosen := MAP_VOTE.winner(options.size(), live_votes, _rng)
+	if chosen >= 0:
+		var option: Dictionary = options[chosen]
+		room.time_of_day = TIME_OF_DAY.sanitize(str(option.get("time_of_day", room.get("time_of_day", "day"))))
+		# More maps join here: a winning option with another map_index rebuilds the room world.
+	room.round_no = int(room.get("round_no", 1)) + 1
+	room.phase = "playing"
+	room.vote_left = 0.0
+	room.vote_options = []
+	room.votes = {}
+	var mode := str(room.get("mode", "ffa"))
+	room.round_left = 180.0 if mode == "demolition" else ROUND_SECONDS
+	room.round_id = str(Time.get_unix_time_from_system()) + "-" + code + "-" + str(room.round_no)
+	room.started_at_ms = Time.get_ticks_msec()
+	room.round_finished = false
+	room.objective_winner_team = ""
+	room.objective_result = "PLANT THE ENERGY CORE"
+	room.bomb_planted = false
+	room.bomb_site = ""
+	room.bomb_fuse = 0.0
+	room.objective_interactor = 0
+	room.objective_action = ""
+	room.objective_progress = 0.0
+	room.hill_control = 0.0
+	room.hill_points_red = 0.0
+	room.hill_points_blue = 0.0
+	room.grenades = []
+	room.persisted = {}
+	room.persisting = {}
+	room.erase("reports")
+	room["snap_counter"] = 0
+	MEME_EVENTS.cancel(room, _rng)
+	room.event_clock = MEME_EVENTS.next_gap(_rng, false, true)
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0 and _server_players.has(peer):
+			_server_players[peer].set_physics_process(true)
+			_reset_player_for_round(str(uid), peer, code, room)
+		if _sessions.has(uid):
+			_sessions[uid]["already_persisted"] = false
+	_rooms[code] = room
+	_broadcast_room_state(code)
+	print("OXENWAR_ROUND_START room=", code, " round=", int(room.round_no), " time=", str(room.time_of_day), " voters=", live_votes.size(), "/", online_members)
+	return room
+
+## Vote for one of the options of the vote between two rounds.
+func request_cast_vote(option_index: int) -> void:
+	if is_authenticated and not is_dedicated_server and option_index >= 0:
+		rpc_id(1, "_server_cast_vote", option_index)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_cast_vote(option_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id) or not _allow_action(peer_id, "vote", 150):
+		return
+	var room_code := str(_user_rooms.get(str(_peer_users[peer_id]), ""))
+	if room_code.is_empty() or not _rooms.has(room_code):
+		return
+	var room: Dictionary = _rooms[room_code]
+	if str(room.get("phase", "")) != "voting" or not MAP_VOTE.is_valid_vote((room.get("vote_options", []) as Array).size(), option_index):
+		return
+	var votes: Dictionary = room.get("votes", {})
+	votes[peer_id] = option_index
+	room.votes = votes
+	_rooms[room_code] = room
+	_broadcast_room_state(room_code)
 
 func _color_for_profile(profile: Dictionary) -> String:
 	var colors := {"color_cyan": "#27D7E7", "color_violet": "#9B70FF", "color_orange": "#FF9B42", "color_lime": "#A7E34B"}
@@ -2023,6 +2342,9 @@ var session_restored_on_auth := false
 @rpc("authority", "call_remote", "reliable")
 func _client_auth_result(ok: bool, message: String, user_id: String = "", display_name: String = "", color_id: String = "", session_restored: bool = false) -> void:
 	if multiplayer.is_server():
+		return
+	if not ok and is_authenticated:
+		# A late "no" (a repeated sign-in the server refused) must not sign out a session that works.
 		return
 	is_authenticated = ok
 	session_restored_on_auth = ok and session_restored

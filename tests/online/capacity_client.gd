@@ -48,7 +48,7 @@ func run() -> void:
 	if net.is_authenticated: net.request_quick_match("ffa", 4)
 	# Keep all clients connected for the same window, collect stable membership.
 	await create_timer(5.0).timeout
-	net.request_reload("aether")
+	net.request_reload("assault_rifle")
 	Input.action_press("move_right")
 	await create_timer(0.8).timeout
 	Input.action_release("move_right")

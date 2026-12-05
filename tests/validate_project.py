@@ -5,8 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 errors = []
 
 required = [
-    "project.godot", "main.tscn", "scripts/main.gd", "scripts/player.gd", "scripts/arcade_weapon_visuals.gd", "scripts/character_visuals.gd", "scripts/character_motion_rig.gd", "scripts/map_world_builder.gd", "scripts/maps/map_citadel.gd", "scripts/combat_fx.gd",
-    "scripts/oxenwar_supabase.gd", "scripts/oxenwar_menu.gd", "scripts/oxenwar_i18n.gd", "supabase/migrations/20261115120000_oxenwar_server_directory.sql", "scripts/fps_ui.gd", "tests/test_menu_ui.gd", "scripts/net_sync.gd", "scripts/weapon_feel.gd", "tests/test_net_sync.gd", "tests/test_event_scheduling.gd", "tests/test_third_person_view.gd", "scripts/sfx_bank.gd", "scripts/sfx_director.gd", "tests/test_sfx_bank.gd", "scripts/weapon_audio.gd", "scripts/sound_occlusion.gd", "tests/test_weapon_audio.gd", "tests/test_weapon_feel.gd", "tests/test_server_spread.gd", "tests/test_ghost_rig_animation.gd", "scripts/sound_paths.gd", "scripts/world_audio.gd", "scripts/footstep_audio.gd", "scripts/audio_buses.gd", "scripts/room_acoustics.gd", "scripts/room_acoustics_driver.gd", "tests/test_sound_paths.gd", "tests/test_footsteps.gd", "tests/test_room_acoustics.gd", "scripts/ui/ui_theme.gd", "scripts/ui/ui_icons.gd", "scripts/ui/ui_platform.gd", "scripts/ui/scaled_root.gd", "scripts/ui/icon_button.gd", "scripts/ui/hud_plate.gd", "scripts/ui/stat_bar.gd", "scripts/ui/game_hud.gd", "scripts/ui/lobby_panel.gd", "scripts/ui/scoreboard_panel.gd", "scripts/ui/kill_feed_entry.gd", "tests/test_ui_foundation.gd", "tests/test_ui_hud.gd", "tests/test_pause_menu_layout.gd", "tests/test_menu_phone_layout.gd", "assets/ui/ICON_CREDITS.md", "assets/ui/fonts/Rajdhani-Bold.ttf", "assets/ui/icons/jump.svg", "assets/ui/icons/w_aether.svg", "scripts/look_control.gd", "tests/test_look_control.gd", "tests/run_online_test.sh", "tests/online/online_server.gd", "tests/online/online_client.gd", "tests/online/network_under_test.gd", "tests/online/stub_player.gd", "scripts/weapon_viewmodel_anim.gd", "tests/test_weapon_viewmodel_anim.gd", "tests/test_weapon_view_integration.gd", "scripts/weapon_hold.gd", "tests/test_weapon_hold.gd", "scripts/map_flow_analysis.gd", "tests/test_map_flow_analysis.gd", "tests/test_map_flow.gd",
+    "project.godot", "main.tscn", "scripts/main.gd", "scripts/player.gd", "scripts/weapon_model.gd", "scripts/weapon_catalog.gd", "tools/build_weapon_icons.gd", "assets/weapons/models/CREDITS.md", "scripts/character_visuals.gd", "scripts/character_motion_rig.gd", "scripts/map_world_builder.gd", "scripts/maps/map_citadel.gd", "scripts/combat_fx.gd",
+    "scripts/oxenwar_supabase.gd", "scripts/oxenwar_menu.gd", "scripts/oxenwar_i18n.gd", "supabase/migrations/20261115120000_oxenwar_server_directory.sql", "scripts/fps_ui.gd", "tests/test_menu_ui.gd", "scripts/net_sync.gd", "scripts/weapon_feel.gd", "tests/test_net_sync.gd", "tests/test_event_scheduling.gd", "tests/test_third_person_view.gd", "scripts/sfx_bank.gd", "scripts/sfx_director.gd", "tests/test_sfx_bank.gd", "scripts/weapon_audio.gd", "scripts/sound_occlusion.gd", "tests/test_weapon_audio.gd", "tests/test_weapon_feel.gd", "tests/test_server_spread.gd", "tests/test_ghost_rig_animation.gd", "scripts/sound_paths.gd", "scripts/world_audio.gd", "scripts/footstep_audio.gd", "scripts/audio_buses.gd", "scripts/room_acoustics.gd", "scripts/room_acoustics_driver.gd", "tests/test_sound_paths.gd", "tests/test_footsteps.gd", "tests/test_room_acoustics.gd", "scripts/ui/ui_theme.gd", "scripts/ui/ui_icons.gd", "scripts/ui/ui_platform.gd", "scripts/ui/scaled_root.gd", "scripts/ui/icon_button.gd", "scripts/ui/hud_plate.gd", "scripts/ui/stat_bar.gd", "scripts/ui/game_hud.gd", "scripts/ui/lobby_panel.gd", "scripts/ui/scoreboard_panel.gd", "scripts/ui/kill_feed_entry.gd", "tests/test_ui_foundation.gd", "tests/test_ui_hud.gd", "tests/test_pause_menu_layout.gd", "tests/test_menu_phone_layout.gd", "assets/ui/ICON_CREDITS.md", "assets/ui/fonts/Rajdhani-Bold.ttf", "assets/ui/icons/jump.svg", "assets/ui/icons/w_assault_rifle.png", "scripts/look_control.gd", "tests/test_look_control.gd", "tests/run_online_test.sh", "scripts/net_guard.gd", "tests/test_net_guard.gd", "scripts/player_reports.gd", "scripts/spectator.gd", "scripts/spectate_view.gd", "tests/test_player_reports.gd", "tests/test_spectator.gd", "tests/test_spectate_view.gd", "tests/test_scoreboard_panel.gd", "tests/test_killcam_integration.gd", "scripts/map_vote.gd", "scripts/time_of_day.gd", "scripts/ui/vote_panel.gd", "tests/test_map_vote.gd", "tests/test_vote_panel.gd", "scripts/weapon_skins.gd", "shaders/weapon_skin.gdshader", "tests/test_weapon_skins.gd", "tests/test_skins_ui.gd", "scripts/maps/citadel_callouts.gd", "tests/test_map_competitive.gd", "tools/qa/capture_sites.gd", "tools/qa/capture_skins.gd", "tools/qa/capture_time_of_day.gd", "supabase/migrations/20261203120000_oxenwar_player_reports.sql", "tests/run_abuse_test.sh", "tests/online/abuse_server.gd", "tests/online/abuse_client.gd", "tests/online/online_server.gd", "tests/online/online_client.gd", "tests/online/network_under_test.gd", "tests/online/stub_player.gd", "scripts/weapon_viewmodel_anim.gd", "tests/test_weapon_viewmodel_anim.gd", "tests/test_weapon_view_integration.gd", "scripts/weapon_hold.gd", "tests/test_weapon_hold.gd", "scripts/map_flow_analysis.gd", "tests/test_map_flow_analysis.gd", "tests/test_map_flow.gd",
     "scripts/oxenwar_network.gd", "scripts/oxenwar_remote_player.gd", "scripts/oxenwar_server_player.gd", "server/README.md", "Dockerfile", "fly.toml", "render.yaml",
     "export_presets.cfg", "README.md", "docs/MIGRATION_AUDIT_AZ.md",
     "supabase/migrations/20261109114619_oxenwar_social_foundation.sql",
@@ -21,7 +21,6 @@ required = [
     "supabase/migrations/20261109114858_oxenwar_free_accessories.sql",
     "supabase/migrations/20261109143000_oxenwar_hero_inspired_outfits.sql",
     "supabase/migrations/20261109170000_oxenwar_career_statistics.sql",
-    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
     "assets/audio/event-start.ogg", "assets/audio/event-freeze.ogg",
     "assets/audio/event-reward.ogg", "assets/audio/event-bonk.ogg",
@@ -31,14 +30,13 @@ required = [
     "tools/set_android_version.py", "tests/test_android_version.py",
     "tests/test_live_websocket_proxy.py", "tests/test_character_motion_rig.gd",
     "scripts/lan_discovery.gd", "scripts/server_list.gd", "scripts/skeletal_avatar.gd", "tests/test_skeletal_avatar.gd", "assets/characters/kaykit/Rogue.glb", "assets/characters/kaykit/Knight.glb", "assets/characters/kaykit/Mage.glb", "assets/characters/kaykit/Barbarian.glb", "assets/characters/kaykit/RogueHooded.glb", "assets/characters/kaykit/CREDITS.md", "tests/test_server_list.gd", "servers.json", "scripts/lan_host.gd", "tests/test_lan_discovery.gd", "tests/test_open_host.gd",
-    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "assets/weapons/kenney/blaster.glb", "assets/weapons/kenney/blaster-repeater.glb", "assets/weapons/kenney/Textures/colormap.png", "assets/weapons/kenney/CREDITS.md", "tests/run_open_server_test.sh", "tests/online/open_client.gd",
+    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd",
 ]
 for rel in required:
     if not (ROOT / rel).is_file():
         errors.append(f"missing: {rel}")
 
 for rel in [
-    "assets/LostFoodCourt_Arena_Blockout.glb",
     "assets/DuckBeacon_Mascot.glb", "assets/CosmicHalo_Cosmetic.glb",
 ]:
     path = ROOT / rel
@@ -203,12 +201,9 @@ checks = [
     ("_award_weapon_mastery", read("scripts/oxenwar_network.gd"), "mastery XP awarded only from validated combat events"),
     ("weapon_mastery_label.text", read("scripts/main.gd"), "live weapon mastery HUD"),
     ("_weapon_mastery_rank", read("scripts/main.gd"), "mastery rank thresholds"),
-    ("ARCADE_WEAPONS", read("scripts/oxenwar_network.gd"), "server-side arcade weapon registry"),
+    ("WEAPON_STATS", read("scripts/oxenwar_network.gd"), "server-side arcade weapon registry"),
     ("_server_select_weapon", read("scripts/oxenwar_network.gd"), "server-validated weapon selection"),
-    ("star_piercer", read("scripts/oxenwar_network.gd"), "precision arcade weapon archetype"),
-    ("duck_launcher", read("scripts/oxenwar_network.gd"), "comedic duck weapon archetype"),
-    ("banana_boomerang", read("scripts/oxenwar_network.gd"), "comedic boomerang weapon archetype"),
-    ("confetti_cannon", read("scripts/oxenwar_network.gd"), "comedic confetti weapon archetype"),
+    ("pellets", read("scripts/oxenwar_network.gd"), "server-side shotgun pellets"),
     ("request_select_weapon", read("scripts/main.gd"), "weapon selection UI integration"),
     ("weapon_next", read("scripts/main.gd"), "mobile and keyboard weapon cycling"),
     ("oxenwar_apply_weapon_mastery", read("supabase/migrations/20261109193000_oxenwar_weapon_mastery.sql"), "service-role-only persistent weapon mastery RPC"),
@@ -246,10 +241,9 @@ checks = [
     ('"en"', i18n, "English localization"),
     ('"tr"', i18n, "Turkish localization"),
     ('"ru"', i18n, "Russian localization"),
-    ("_setup_blaster", player, "procedural Aether Blaster model"),
-    ("AetherEmitter", read("scripts/arcade_weapon_visuals.gd"), "multi-part Aether Blaster barrel casing"),
-    ("UpperPowerRail", read("scripts/arcade_weapon_visuals.gd"), "Aether Blaster top equipment rail"),
-    ("MuzzleRing", read("scripts/arcade_weapon_visuals.gd"), "Aether Blaster muzzle detail"),
+    ("_setup_blaster", player, "first-person weapon model setup"),
+    ("Marker3D.new()", read("scripts/weapon_model.gd"), "weapon models carry grip, support hand, muzzle and sight markers"),
+    ("ADS_SIGHT_DROP", read("scripts/weapon_viewmodel_anim.gd"), "ADS aligned to each weapon's own sight line"),
     ("_view_anim.fire", player, "short visual blaster recoil animation"),
     ("request_reload", player, "reload animation"),
     ("WeaponPivot", player, "first-person weapon pivot layer"),
@@ -266,7 +260,7 @@ checks = [
     ("health_bar", main, "health HUD bar"),
     ("K.O.", main, "local death and respawn notice"),
     ('WORLD_AUDIO.play_at(self, WEAPON_AUDIO.stream', main, "remote positional blaster audio starts a spatial stream"),
-    ("RemoteAetherPulseAudio", main, "3D remote blaster sound source"),
+    ("RemoteWeaponAudio", main, "3D remote blaster sound source"),
     ("OxenWar.exe", presets, "OxenWar Windows export name"),
     ("OxenWar.apk", presets, "OxenWar Android export name"),
     ("OxenWar-Windows-x86_64", workflow, "OxenWar Windows artifact"),
@@ -395,7 +389,7 @@ checks.extend([
     ("PlantedEnergyCore_", read("scripts/main.gd"), "visible animated planted energy core"),
     ("CORE DETONATED", read("scripts/main.gd"), "objective-specific detonation VFX trigger"),
     ("ExpandingShockRing", read("scripts/combat_fx.gd"), "grenade shockwave ring"),
-    ("ImpactCore", read("scripts/combat_fx.gd"), "weapon-aware arcade impact core visual"),
+    ("ImpactSpark_", read("scripts/combat_fx.gd"), "bullet impact sparks"),
     ("COMBAT_FX_SCRIPT.grenade_explosion", main, "grenade explosion FX integration"),
     ("COMBAT_FX_SCRIPT.hit_impact", main, "remote blaster impact FX integration"),
     ("ProceduralMotionRig", read("scripts/character_motion_rig.gd"), "procedural animated limb rig"),
@@ -422,8 +416,8 @@ checks.extend([
     ("damage_dealt", read("scripts/oxenwar_network.gd"), "server-authoritative damage statistics"),
     ("shots_fired", read("scripts/oxenwar_network.gd"), "authoritative combat statistics snapshots"),
     ("MATCH RESULTS", main, "expanded end-of-match results screen"),
-    ("WEAPON ACCURACY", main, "personal accuracy calculation across the expanded weapon roster"),
-    ("MVP  •", main, "match MVP announcement"),
+    ("\"ACCURACY\"", read("scripts/ui/results_screen.gd"), "personal accuracy calculation across the expanded weapon roster"),
+    ("MVP  •", read("scripts/ui/results_screen.gd"), "match MVP announcement"),
     ("RED TEAM WINS", main, "team deathmatch team result"),
     ("CharacterMotionRig.animate", read("scripts/oxenwar_remote_player.gd"), "remote procedural movement animation"),
     ("TONE_MAPPER_FILMIC", read("scripts/graphics_manager.gd"), "filmic graphics tonemapping"),
@@ -440,34 +434,29 @@ checks.extend([
 checks.extend([
     ("func inspect_weapon() -> void:", player, "weapon inspect animation action"),
     ("make_weapon_stream(weapon_id: String)", player, "weapon-specific synthetic audio generator"),
-    ('"aether": [260.0, 105.0, 520.0, 0.22]', read("scripts/weapon_audio.gd"), "Aether Blaster synthesized pulse audio profile"),
-    ('"rubber_chicken": [390.0, 720.0, 1170.0, 0.42]', read("scripts/weapon_audio.gd"), "Rubber Chicken distinct audio profile"),
-    ('"star_piercer": [780.0, 620.0, 1560.0, 0.08]', read("scripts/weapon_audio.gd"), "Star Piercer distinct audio profile"),
+    ('"sniper": [105.0, 30.0, 210.0, 0.12]', read("scripts/weapon_audio.gd"), "sniper rifle audio profile"),
+    ('"double_barrel": [88.0, 24.0, 176.0, 0.18]', read("scripts/weapon_audio.gd"), "double barrel audio profile"),
     ("KEY_H", main, "keyboard weapon inspect shortcut"),
     ("RotatePreview", main, "arsenal weapon inspect control"),
     ("_inspect_current_weapon", main, "inspect UI action routing"),
-    ("func _animate_weapon_fire() -> void:", player, "weapon-family firing animation"),
-    ("func _animate_weapon_details() -> void:", player, "idle weapon energy-detail animation"),
     ('"SecondaryEnergyHalo"', read("scripts/combat_fx.gd"), "second-stage arcade explosion halo"),
     ('"SoftShoulderPad_%s"', read("scripts/character_visuals.gd"), "rounded layered troll shoulder costume"),
     ('"BeltPouch_%s"', read("scripts/character_visuals.gd"), "rounded character costume pouches"),
-    ('"comet_bow", "star_piercer", "solar_lance"', player, "precision archetype firing animation"),
-    ('"prism_scepter", "frost_wand", "jellyfish_staff"', player, "staff archetype firing animation"),
-    ("ArcadeWeaponImpactFX_", read("scripts/combat_fx.gd"), "weapon-specific impact effects"),
-    ('shard_shape = "pixel"', read("scripts/combat_fx.gd"), "pixel/glitch impact variant"),
-    ('shard_shape = "bubble"', read("scripts/combat_fx.gd"), "bubble/slime impact variant"),
+    ("BulletImpactFX_", read("scripts/combat_fx.gd"), "bullet impact effects"),
     ("weapon_id, beam_color", main, "impact receives authoritative weapon identity and palette"),
 ])
-new_weapon_ids = ["prism_scepter", "vortex_orbiter", "comet_bow", "bubble_burst", "glitch_ray", "meteor_mallet", "frost_wand", "solar_lance", "slime_slinger", "pixel_storm", "thunder_drum", "moon_disc", "jellyfish_staff", "portal_popper", "rubber_chicken"]
-if len(new_weapon_ids) != 15:
-    errors.append("expected exactly 15 new arcade weapon archetypes")
-for weapon_id in new_weapon_ids:
-    checks.append((f'"{weapon_id}"', read("scripts/oxenwar_network.gd"), f"server weapon registry: {weapon_id}"))
-    checks.append((f'"{weapon_id}"', player, f"local weapon profile: {weapon_id}"))
-    checks.append((f'"{weapon_id}"', read("scripts/arcade_weapon_visuals.gd"), f"procedural weapon silhouette: {weapon_id}"))
+catalog = read("scripts/weapon_catalog.gd")
+weapon_ids = ["pistol", "revolver", "smg", "carbine", "assault_rifle", "pump_shotgun", "combat_shotgun", "double_barrel", "marksman", "sniper"]
+for weapon_id in weapon_ids:
+    checks.append((f'"{weapon_id}"', catalog, f"weapon catalog entry: {weapon_id}"))
+    checks.append((f'"{weapon_id}"', read("scripts/weapon_audio.gd"), f"weapon sound profile: {weapon_id}"))
+    if not (ROOT / f"assets/weapons/models/{weapon_id}.glb").exists():
+        errors.append(f"missing weapon model: {weapon_id}")
+    if not (ROOT / f"assets/ui/icons/w_{weapon_id}.png").exists():
+        errors.append(f"missing weapon icon: {weapon_id}")
 if 'WEAPONS" % WEAPON_ORDER.size()' not in main or "_build_arsenal_panel" not in main:
     errors.append("arcade arsenal selection screen (weapon-count button) is missing")
-if "set_selected_weapon" not in player or "ARCADE_WEAPON_VISUALS.build_weapon" not in player:
+if "set_selected_weapon" not in player or "WEAPON_MODEL.build" not in player:
     errors.append("weapon equip flow does not rebuild the selected first-person model")
 
 for label, source, function_name in [
@@ -536,19 +525,11 @@ if "ADMIN_CODE_SHA256" in main or "ADMIN_PLAYER_NAME" in main:
     errors.append("obsolete client-side admin password/name authorization remains")
 
 
-weapon_visuals = read("scripts/arcade_weapon_visuals.gd")
-new_weapon_ids = ("ranger_rifle", "heavy_sidearm", "longshot", "rotary_arc")
-for weapon_id in new_weapon_ids:
-    for rel, source in (
-        ("scripts/arcade_weapon_visuals.gd", weapon_visuals),
-        ("scripts/player.gd", player),
-        ("scripts/oxenwar_network.gd", network),
-        ("scripts/main.gd", main),
-    ):
-        if f'"{weapon_id}"' not in source:
-            errors.append(f"missing weapon registration/model reference: {weapon_id} in {rel}")
-if any(name not in main for name in ("RANGER RIFLE", "HEAVY SIDEARM", "LONGSHOT", "ROTARY ARC")):
-    errors.append("new weapon display names are incomplete")
+if (ROOT / "scripts/arcade_weapon_visuals.gd").exists():
+    errors.append("the old procedural arcade weapon builder is still present")
+for leftover in ("aether", "minicore", "star_piercer", "rubber_chicken"):
+    if f'"{leftover}"' in network or f'"{leftover}"' in player:
+        errors.append(f"old arcade weapon id still referenced: {leftover}")
 
 if errors:
     print("VALIDATION FAILED")

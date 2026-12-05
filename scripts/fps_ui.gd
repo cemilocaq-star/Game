@@ -4,6 +4,7 @@ extends RefCounted
 ## shooter lobby layout (top navigation bar, mode list on the left, character in the middle,
 ## map picker and one large START button on the right) without copying any game's assets.
 
+const UI_ICONS := preload("res://scripts/ui/ui_icons.gd")
 const BG := Color("#060A11")
 const BG_TOP := Color("#0C1828")
 const PANEL := Color("#0D1722")
@@ -168,9 +169,18 @@ static func button(text: String, kind: String = "secondary", height: float = 48.
 
 
 ## Top-bar navigation tab: plain text with an accent underline while active.
-static func nav_button(text: String, active: bool) -> Button:
+static func nav_button(text: String, active: bool, icon_name: String = "") -> Button:
 	var b := Button.new()
 	b.text = text
+	if not icon_name.is_empty():
+		b.icon = UI_ICONS.texture(icon_name)
+		b.expand_icon = false
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("icon_max_width", 22)
+		b.add_theme_constant_override("h_separation", 10)
+		for icon_state in ["icon_normal_color", "icon_pressed_color", "icon_focus_color"]:
+			b.add_theme_color_override(icon_state, ACCENT if active else MUTED)
+		b.add_theme_color_override("icon_hover_color", Color.WHITE)
 	b.custom_minimum_size = Vector2(0, 54)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

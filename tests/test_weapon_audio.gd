@@ -59,7 +59,7 @@ func _early_crack_energy(samples: PackedFloat32Array) -> float:
 
 func _run() -> void:
 	var ids: Array = WEAPON_AUDIO.weapon_ids()
-	_check(ids.size() == 27, "all 27 weapons have a sound profile (%d)" % ids.size())
+	_check(ids.size() == 10, "all 10 weapons have a sound profile (%d)" % ids.size())
 	for id in ids:
 		var own: AudioStreamWAV = WEAPON_AUDIO.stream(str(id), "own", 0)
 		var samples := _floats(own)
@@ -70,25 +70,25 @@ func _run() -> void:
 		var far := _floats(WEAPON_AUDIO.stream(str(id), "far", 0))
 		_check(far.size() > samples.size(), "%s far shot has a longer tail" % id)
 		_check(_peak(far) < peak, "%s far shot is quieter" % id)
-	_check(WEAPON_AUDIO.stream("not_a_weapon", "own", 0) == WEAPON_AUDIO.stream("aether", "own", 0), "an unknown weapon falls back to the default sound")
+	_check(WEAPON_AUDIO.stream("not_a_weapon", "own", 0) == WEAPON_AUDIO.stream("assault_rifle", "own", 0), "an unknown weapon falls back to the default sound")
 
 	# Variants: different bytes, same bytes when asked again, wrapping index.
-	var v0: AudioStreamWAV = WEAPON_AUDIO.stream("minicore", "own", 0)
-	var v1: AudioStreamWAV = WEAPON_AUDIO.stream("minicore", "own", 1)
-	var v2: AudioStreamWAV = WEAPON_AUDIO.stream("minicore", "own", 2)
+	var v0: AudioStreamWAV = WEAPON_AUDIO.stream("smg", "own", 0)
+	var v1: AudioStreamWAV = WEAPON_AUDIO.stream("smg", "own", 1)
+	var v2: AudioStreamWAV = WEAPON_AUDIO.stream("smg", "own", 2)
 	_check(v0.data != v1.data and v1.data != v2.data and v0.data != v2.data, "each weapon has three different variants")
-	_check(WEAPON_AUDIO.stream("minicore", "own", 0) == v0, "variants are cached")
-	_check(WEAPON_AUDIO.stream("minicore", "own", 3) == v0, "the variant index wraps")
+	_check(WEAPON_AUDIO.stream("smg", "own", 0) == v0, "variants are cached")
+	_check(WEAPON_AUDIO.stream("smg", "own", 3) == v0, "the variant index wraps")
 	WEAPON_AUDIO._cache.clear()
-	_check(WEAPON_AUDIO.stream("minicore", "own", 1).data == v1.data, "rendering is deterministic")
+	_check(WEAPON_AUDIO.stream("smg", "own", 1).data == v1.data, "rendering is deterministic")
 
 	# Layer roles: heavy weapons carry more low end, own fire has more crack than distant fire.
-	var heavy := _floats(WEAPON_AUDIO.stream("thunder_drum", "own", 0))
-	var light := _floats(WEAPON_AUDIO.stream("pixel_storm", "own", 0))
-	_check(WEAPON_AUDIO.weight("thunder_drum") > WEAPON_AUDIO.weight("pixel_storm"), "weight ranks the deep weapon above the high one")
+	var heavy := _floats(WEAPON_AUDIO.stream("double_barrel", "own", 0))
+	var light := _floats(WEAPON_AUDIO.stream("pistol", "own", 0))
+	_check(WEAPON_AUDIO.weight("double_barrel") > WEAPON_AUDIO.weight("pistol"), "weight ranks the deep weapon above the high one")
 	_check(_low_ratio(heavy, 150.0) > _low_ratio(light, 150.0), "a heavy weapon has more sub energy than a light one")
-	var own_mid := _floats(WEAPON_AUDIO.stream("aether", "own", 0))
-	var far_mid := _floats(WEAPON_AUDIO.stream("aether", "far", 0))
+	var own_mid := _floats(WEAPON_AUDIO.stream("assault_rifle", "own", 0))
+	var far_mid := _floats(WEAPON_AUDIO.stream("assault_rifle", "far", 0))
 	_check(_early_crack_energy(own_mid) > _early_crack_energy(far_mid) * 3.0, "own fire has a crack transient that distant fire lacks")
 
 	# Occlusion profile: more walls, darker and quieter.

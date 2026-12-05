@@ -9,7 +9,7 @@ const NET := preload("res://tests/online/network_under_test.gd")
 const STUB := preload("res://tests/online/stub_player.gd")
 const ARENA := preload("res://scripts/arena_layout.gd")
 const MAP := 4
-const AETHER_DAMAGE := 34.0
+const RIFLE_DAMAGE := 22.0
 
 var role := "A"
 var net
@@ -23,6 +23,8 @@ var _other_peer := -1
 var _other_track: Array = [] # positions of the other player over time
 var _health_trace: Array = [] # my own health as the server reports it
 var _saw_dead := false
+var _killer_seen := -1
+var _killer_weapon_seen := ""
 var _saw_respawn := false
 var _fx: Array = [] # shooter peer id of every shot effect I received
 var _kill_feed: Array = []
@@ -153,6 +155,8 @@ func _on_local_state(state: Dictionary) -> void:
 		_health_trace.append(health)
 	if bool(state.get("dead", false)):
 		_saw_dead = true
+		_killer_seen = int(state.get("killer_peer", -1))
+		_killer_weapon_seen = str(state.get("killer_weapon", ""))
 	elif _saw_dead:
 		_saw_respawn = true
 
@@ -201,22 +205,22 @@ func _run_shooter() -> void:
 	var aim := await _face_other()
 	var before := _fx.size()
 	for shot in range(10):
-		net.request_blaster_fire("aether", aim, false)
+		net.request_blaster_fire("assault_rifle", aim, false)
 	await _wait(0.7)
 	var accepted := _fx.size() - before
 	_check(accepted >= 1 and accepted <= 2, "ten shots in one frame became %d (server cooldown, 1 to 2 expected)" % accepted)
 
 	# 3. The server refuses shots it cannot believe.
 	before = _fx.size()
-	net.request_blaster_fire("aether", -aim, false)
+	net.request_blaster_fire("assault_rifle", -aim, false)
 	await _wait(0.5)
 	_check(_fx.size() == before, "a shot aimed behind the player's own facing is ignored")
 	before = _fx.size()
-	net.request_blaster_fire("minicore", aim, false)
+	net.request_blaster_fire("smg", aim, false)
 	await _wait(0.5)
 	_check(_fx.size() == before, "a shot with a weapon that is not equipped is ignored")
 	before = _fx.size()
-	net.request_blaster_fire("aether", Vector3(aim.x * 0.1, 1.0, aim.z * 0.1).normalized(), false)
+	net.request_blaster_fire("assault_rifle", Vector3(aim.x * 0.1, 1.0, aim.z * 0.1).normalized(), false)
 	await _wait(0.5)
 	_check(_fx.size() == before, "a shot straight up is ignored")
 
@@ -224,7 +228,7 @@ func _run_shooter() -> void:
 	var shots := 0
 	while shots < 16 and _kill_feed.is_empty():
 		aim = await _face_other()
-		net.request_blaster_fire("aether", aim, false)
+		net.request_blaster_fire("assault_rifle", aim, false)
 		shots += 1
 		await _wait(0.34)
 	_check(not _kill_feed.is_empty(), "the other player was killed within 16 shots (%d fired)" % shots)
@@ -234,10 +238,12 @@ func _run_shooter() -> void:
 	_check(int(_local.get("kills", 0)) == 1, "the server counts exactly one kill for me (%d)" % int(_local.get("kills", 0)))
 	_check(bool(_others[_other_peer].get("dead", false)), "the other player is dead on the server")
 	_check(int(_others[_other_peer].get("deaths", 0)) == 1, "and has exactly one death")
+	_check(int(_others[_other_peer].get("killer_peer", -1)) == get_multiplayer().get_unique_id(), "the dead player's state names me as the killer (kill cam)")
+	_check(str(_others[_other_peer].get("killer_weapon", "")) != "", "...and the weapon that killed them (%s)" % str(_others[_other_peer].get("killer_weapon", "")))
 
 	# 5. Shooting a dead player does not kill them again.
 	for extra in range(2):
-		net.request_blaster_fire("aether", aim, false)
+		net.request_blaster_fire("assault_rifle", aim, false)
 		await _wait(0.34)
 	await _wait(0.3)
 	_check(int(_local.get("kills", 0)) == 1, "shots at a dead player do not add kills")
@@ -265,11 +271,14 @@ func _run_target() -> void:
 	var damage_steps_ok := true
 	for index in range(1, _health_trace.size()):
 		var drop := float(_health_trace[index - 1]) - float(_health_trace[index])
-		if drop > 0.0 and not (is_equal_approx(drop, AETHER_DAMAGE) or float(_health_trace[index]) <= 0.0):
+		if drop > 0.0 and not (is_equal_approx(drop, RIFLE_DAMAGE) or float(_health_trace[index]) <= 0.0):
 			damage_steps_ok = false
-	_check(damage_steps_ok, "every damage step was exactly one Aether hit (%s)" % str(_health_trace))
+	_check(damage_steps_ok, "every damage step was exactly one rifle hit (%s)" % str(_health_trace))
 	_check(_saw_dead, "the server reported me dead")
 	_check(_saw_respawn, "and later alive again")
+	_check(_killer_seen == _other_peer, "my own dead state named the shooter as my killer (%d vs %d)" % [_killer_seen, _other_peer])
+	_check(_killer_weapon_seen != "", "...and the weapon (%s)" % _killer_weapon_seen)
+	_check(int(_local.get("killer_peer", -1)) == 0, "after respawning nobody is named as a killer any more")
 	_check(_fx.size() >= 3, "I received the shot effects of the fight (%d)" % _fx.size())
 	_check(not _kill_feed.is_empty() and str(_kill_feed[0][1]) == "TestB", "I received the kill feed with me as the victim")
 	_check(_disconnected.has(_other_peer), "peer cleanup reached me")

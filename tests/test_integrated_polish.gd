@@ -2,7 +2,8 @@ extends SceneTree
 const NET := preload("res://scripts/oxenwar_network.gd")
 const BODY := preload("res://scripts/oxenwar_server_player.gd")
 const REMOTE := preload("res://scripts/oxenwar_remote_player.gd")
-const WEAPONS := preload("res://scripts/arcade_weapon_visuals.gd")
+const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
+const CATALOG := preload("res://scripts/weapon_catalog.gd")
 const VIEW := preload("res://scripts/weapon_viewmodel_anim.gd")
 const SETTINGS := preload("res://scripts/user_settings.gd")
 const BUSES := preload("res://scripts/audio_buses.gd")
@@ -22,12 +23,12 @@ func run() -> void:
 	net._peer_users[0] = "fixture"
 	net._user_rooms["fixture"] = "TEST"
 	net._rooms["TEST"] = net._new_room("TEST", "fixture", true, "ffa")
-	for weapon: String in NET.ARCADE_WEAPONS:
+	for weapon: String in NET.WEAPON_STATS:
 		body.equipped_weapon_id = weapon
 		body.reload_until_ms = 0
 		var now := Time.get_ticks_msec()
 		net._server_reload_weapon(weapon)
-		var expected := VIEW.reload_duration(float(NET.ARCADE_WEAPONS[weapon].cooldown_ms) / 1000.0)
+		var expected := CATALOG.reload_seconds(weapon)
 		check(absf(float(body.reload_until_ms - now) / 1000.0 - expected) < 0.1, weapon + " server duration matches local animation")
 		var until: int = body.reload_until_ms
 		net._server_reload_weapon(weapon)
@@ -39,22 +40,15 @@ func run() -> void:
 	check(body.reload_until_ms == 0, "respawn clears server reload")
 	var remote := REMOTE.new()
 	root.add_child(remote)
-	remote.sync_weapon("ranger_rifle", true)
+	remote.sync_weapon("carbine", true)
 	remote.sync_reload(1.0)
 	remote._process(0.1)
 	check(remote._reload_left > 0.0, "remote reload progresses")
 	remote.apply_network_state(Vector3.ZERO, 0.0, false, 0.0, true)
 	check(remote._reload_left == 0.0, "death resets remote reload")
-	for id: String in ["ranger_rifle", "heavy_sidearm", "longshot", "hand_cannon", "pulse_carbine", "aether"]:
-		var model := WEAPONS.build_weapon(id, Color.CYAN)
-		check(model.get_node_or_null("AuthoredBody") != null, id + " uses imported authored body")
-		var meshes := model.find_children("*", "MeshInstance3D", true, false)
-		var uv_meshes := 0
-		for mesh: MeshInstance3D in meshes:
-			if mesh.mesh is ArrayMesh:
-				var arrays := mesh.mesh.surface_get_arrays(0)
-				if arrays[Mesh.ARRAY_TEX_UV] != null and arrays[Mesh.ARRAY_TEX_UV].size() > 0: uv_meshes += 1
-		check(uv_meshes > 0, id + " imported geometry has UV coordinates")
+	for id: String in CATALOG.ORDER:
+		var model := WEAPON_MODEL.build(id, Color.CYAN)
+		check(model.get_node_or_null("Body") != null and not model.find_children("*", "MeshInstance3D", true, false).is_empty(), id + " uses its imported model")
 		model.free()
 	BUSES.ensure()
 	for bus: String in [BUSES.WEAPONS, BUSES.FOOTSTEPS]:
@@ -75,5 +69,5 @@ func run() -> void:
 	menu.free();ui.free();remote.free()
 	net._server_players.clear();net.free();body.free()
 	for failure in failures: push_error(failure)
-	if failures.is_empty(): print("PASS: 27 server reloads, remote death reset, imported UV geometry, audio mixing and notched layout")
+	if failures.is_empty(): print("PASS: server reloads per weapon, remote death reset, imported weapon models, audio mixing and notched layout")
 	quit(0 if failures.is_empty() else 1)

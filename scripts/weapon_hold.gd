@@ -18,6 +18,7 @@ const TORSO_RADIUS := CHARACTER_VISUALS.TROLL_BODY_RADIUS
 const ARM_X_LIMITS := Vector2(-1.2, 2.7)
 const ARM_Z_LIMITS := Vector2(-1.1, 1.1)
 const ELBOW_LIMITS := Vector2(0.0, 2.4)
+const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const TWO_HAND_LENGTH := 0.42 ## scaled weapon length (m) from which the off hand supports it
 const REACH_MARGIN := 0.97
 const HOLD_X := 0.06 ## how far right of the body centre the grip hand sits
@@ -125,13 +126,20 @@ static func measure(weapon: Node3D, weapon_id: String = "") -> Dictionary:
 	# further than the arms can comfortably reach).
 	var forward_span := minf(maxf(0.0, grip_point.z - muzzle_z) * 0.34, 0.16 / WEAPON_SCALE)
 	var foregrip := Vector3(0.0, minf(grip_point.y + 0.05, bounds.position.y + bounds.size.y * 0.3), grip_point.z - forward_span)
+	var two_handed := bounds.size.z * WEAPON_SCALE >= TWO_HAND_LENGTH
+	# Catalog weapons carry their own support-hand marker and handling class (weapon_model.gd).
+	var support := weapon.get_node_or_null("ForeGrip") as Node3D
+	if support != null and weapon.has_meta("weapon_id"):
+		var reach := minf(maxf(0.0, grip_point.z - support.position.z), 0.16 / WEAPON_SCALE)
+		foregrip = Vector3(0.0, support.position.y, grip_point.z - reach)
+		two_handed = not str(WEAPON_CATALOG.data(str(weapon.get_meta("weapon_id")))["class"]) in ["pistol", "revolver"]
 	var info := {
 		"aabb": bounds,
 		"grip": grip_point,
 		"foregrip": foregrip,
 		"length": bounds.size.z * WEAPON_SCALE,
 		"rear": maxf(0.0, bounds.end.z - grip_point.z) * WEAPON_SCALE,
-		"two_handed": bounds.size.z * WEAPON_SCALE >= TWO_HAND_LENGTH
+		"two_handed": two_handed
 	}
 	if not weapon_id.is_empty():
 		_info_cache[weapon_id] = info
