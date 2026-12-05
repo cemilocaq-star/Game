@@ -96,12 +96,16 @@ func _check_model(model_name: String) -> void:
 	_check(boot != null, "%s has boots" % model_name)
 	if boot != null:
 		avatar.play_base("Running_A", 1.0, true)
-		avatar.lower.seek(0.0, true)
-		await process_frame
-		var first := boot.global_position
-		avatar.lower.seek(0.3, true)
-		await process_frame
-		_check(first.distance_to(boot.global_position) > 0.05, "%s boot follows the run clip (%.2f m)" % [model_name, first.distance_to(boot.global_position)])
+		var reach := 0.0
+		var samples: Array[Vector3] = []
+		for t in [0.0, 0.15, 0.3, 0.45, 0.6, 0.75]:
+			avatar.lower.seek(t, true)
+			await process_frame
+			samples.append(boot.global_position)
+		for first_pos in samples:
+			for second_pos in samples:
+				reach = maxf(reach, first_pos.distance_to(second_pos))
+		_check(reach > 0.15, "%s boot follows the run clip (%.2f m stride)" % [model_name, reach])
 	_check(avatar.lower.get_animation("Idle").loop_mode == Animation.LOOP_LINEAR, "%s Idle loops" % model_name)
 	var upper_clip := avatar.upper.get_animation("2H_Ranged_Aiming")
 	var full_clip := avatar.lower.get_animation("2H_Ranged_Aiming")
