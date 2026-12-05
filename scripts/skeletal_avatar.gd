@@ -1,6 +1,6 @@
 extends Node3D
-## A real skinned character (KayKit Adventurers, CC0) with skeletal animation clips, used for every
-## player model seen in third person. Lower body and full-body states (idle, walk, run, strafe, jump,
+## A real skinned skeleton (KayKit Adventurers rig and clips, CC0) wearing the modern soldier bodies built by
+## soldier_builder.gd, used for every player model seen in third person. Lower body and full-body states (idle, walk, run, strafe, jump,
 ## death, emotes) come from one AnimationPlayer; while a weapon is held, a second AnimationPlayer plays
 ## an upper-body-only aiming / reload / shoot layer on top, so legs keep running while arms aim.
 ##
@@ -9,14 +9,13 @@ extends Node3D
 
 const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
 const WEAPON_HOLD := preload("res://scripts/weapon_hold.gd")
+const SOLDIER := preload("res://scripts/soldier_builder.gd")
 
-const MODEL_DIR := "res://assets/characters/kaykit/"
-const ANIMATION_SOURCE := "Rogue" ## only this file carries the clips; the others share its skeleton
-const MODELS := ["Rogue", "RogueHooded", "Knight", "Barbarian", "Mage"]
-const OUTFIT_MODELS := {
-	"outfit_default": "Rogue", "outfit_runner": "Barbarian", "outfit_neon": "Mage",
-	"outfit_ghost_ops": "RogueHooded", "outfit_iron_vanguard": "Knight", "outfit_web_sentinel": "Rogue",
-}
+## The skeleton and all 76 clips come from this one file; its fantasy meshes are replaced by the soldier body.
+const RIG_FILE := "res://assets/characters/kaykit/Rogue.glb"
+## "Models" are the soldier looks (operator, scout, neon, ghost, vanguard, sentinel).
+const MODELS := SOLDIER.LOOKS
+const OUTFIT_MODELS := SOLDIER.OUTFIT_LOOKS
 const HEIGHT := 1.78
 const WEAPON_SCALE := 0.85
 ## Handslot bone frame -> weapon frame (weapon barrel is -Z; the bone's X axis points along the forearm line
@@ -63,15 +62,13 @@ var _animation_scale := 1.0
 
 
 static func model_for_outfit(outfit_id: String) -> String:
-	if OUTFIT_MODELS.has(outfit_id):
-		return OUTFIT_MODELS[outfit_id]
-	return MODELS[absi(outfit_id.hash()) % MODELS.size()]
+	return SOLDIER.look_for_outfit(outfit_id)
 
 
 ## Builds the figure. Returns false when the model could not be loaded (callers keep their old visuals).
 func build(outfit_id: String, team_color: Color = Color.WHITE) -> bool:
 	model_name = model_for_outfit(outfit_id)
-	var scene := load(MODEL_DIR + model_name + ".glb") as PackedScene
+	var scene := load(RIG_FILE) as PackedScene
 	if scene == null:
 		return false
 	_spin_root = Node3D.new()
@@ -85,6 +82,7 @@ func build(outfit_id: String, team_color: Color = Color.WHITE) -> bool:
 	if skeleton == null:
 		return false
 	_hide_props(_model_root)
+	SOLDIER.build(skeleton, outfit_id, team_color)
 	_fit_height()
 	if not _setup_animation():
 		return false
@@ -115,34 +113,8 @@ func _fit_height() -> void:
 
 
 func _setup_animation() -> bool:
-	# Clips come from the Rogue file; every other model has the same bones and borrows them.
-	var source_player: AnimationPlayer
-	if model_name == ANIMATION_SOURCE:
-		source_player = _first_player(_model_root)
-	else:
-		var source_scene := load(MODEL_DIR + ANIMATION_SOURCE + ".glb") as PackedScene
-		if source_scene == null:
-			return false
-		var source_root := source_scene.instantiate()
-		source_player = _first_player(source_root)
-		if source_player == null:
-			source_root.free()
-			return false
-		# Keep the clip library alive after the helper scene is freed.
-		var library := AnimationLibrary.new()
-		for clip_name in source_player.get_animation_list():
-			library.add_animation(clip_name, source_player.get_animation(clip_name).duplicate())
-		source_root.free()
-		var existing := _first_player(_model_root)
-		lower = existing if existing != null else AnimationPlayer.new()
-		if existing == null:
-			lower.name = "AnimationPlayer"
-			_model_root.add_child(lower)
-		lower.root_node = _root_node_for(lower)
-		for old_library in lower.get_animation_library_list():
-			lower.remove_animation_library(old_library)
-		lower.add_animation_library("", library)
-		return _finish_players()
+	# The rig file carries the clips; its AnimationPlayer drives the soldier parts through the bone attachments.
+	var source_player := _first_player(_model_root)
 	if source_player == null:
 		return false
 	lower = source_player
@@ -208,6 +180,7 @@ func _add_team_ring(team_color: Color) -> void:
 
 
 func set_team_color(color: Color) -> void:
+	SOLDIER.set_team_color(skeleton, color)
 	if _ring != null and _ring.material_override is StandardMaterial3D:
 		var material := _ring.material_override as StandardMaterial3D
 		material.albedo_color = color
@@ -261,11 +234,61 @@ func set_weapon(weapon_id: String, color: Color, skin_id: String = "") -> void:
 	body.scale = Vector3.ONE * local_scale
 	body.position = -(info.grip as Vector3) * local_scale
 	weapon_mount.add_child(body)
+	_muzzle_point = body.position + Vector3(0.0, 0.0, (info.aabb as AABB).position.z * local_scale)
 	weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION)
 	_weapon_attachment.add_child(weapon_mount)
 
 
+## Third-person firing feedback: the weapon kicks back along its barrel, the shoulders rock, a muzzle flash shows.
+const KICK_DECAY := 9.0
+const FLINCH_DECAY := 5.0
+const SPRINT_SPEED := 7.0 ## above this an armed body carries the weapon low instead of aiming
+var _kick := 0.0
+var _flinch := 0.0
+var _flinch_side := 1.0
+var _carry := 0.0
+var _flash: MeshInstance3D = null
+var _flash_left := 0.0
+var _muzzle_point := Vector3.ZERO ## barrel end in the weapon mount's frame
+
+
+## A bullet landed: the upper body snaps back and to the side for a moment. `from_local` is the direction the
+## shot came from in the body frame (x right, z back); a zero vector flinches straight back.
+func flinch(from_local: Vector3 = Vector3.ZERO, strength: float = 1.0) -> void:
+	if _dead:
+		return
+	_flinch = clampf(strength, 0.2, 1.5)
+	_flinch_side = signf(from_local.x) if absf(from_local.x) > 0.05 else (1.0 if randf() > 0.5 else -1.0)
+
+
+func _muzzle_flash() -> void:
+	if not is_instance_valid(weapon_mount):
+		return
+	if not is_instance_valid(_flash) or _flash.get_parent() != weapon_mount:
+		_flash = MeshInstance3D.new()
+		_flash.name = "MuzzleFlash"
+		var quad := SphereMesh.new()
+		quad.radius = 0.12
+		quad.height = 0.24
+		_flash.mesh = quad
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.82, 0.38)
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.7, 0.25)
+		material.emission_energy_multiplier = 3.0
+		_flash.material_override = material
+		_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flash.scale = Vector3(1.0, 1.0, 1.8)
+		weapon_mount.add_child(_flash)
+		_flash.position = _muzzle_point
+	_flash.visible = true
+	_flash_left = 0.06
+
+
 func fire() -> void:
+	_kick = 1.0
+	_muzzle_flash()
 	if _upper_clip == "2H_Ranged_Aiming" and upper.has_animation("2H_Ranged_Shoot"):
 		upper.play("2H_Ranged_Shoot")
 		upper.queue("2H_Ranged_Aiming")
@@ -334,18 +357,43 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 	if not _emote.is_empty():
 		_emote = ""
 		_clip = ""
-	_spin_root.rotation = Vector3.ZERO
-	_spin_root.position = Vector3.ZERO
 	var plan_move := movement_clip(speed, velocity_local, grounded, sliding)
 	play_base(str(plan_move.clip), float(plan_move.speed))
+	# Sprinting with a weapon: no aim layer, the run clip carries the arms and the weapon is held low.
+	var sprinting := armed and grounded and not sliding and speed > SPRINT_SPEED and velocity_local.z < -0.5 * speed and not reloading
+	_carry = move_toward(_carry, 1.0 if sprinting else 0.0, delta * 6.0)
 	if armed and is_instance_valid(weapon_mount):
-		_play_upper("2H_Ranged_Reload" if reloading else "2H_Ranged_Aiming")
+		if reloading:
+			_play_upper("2H_Ranged_Reload")
+		elif sprinting and _kick < 0.05:
+			_play_upper("")
+		else:
+			_play_upper("2H_Ranged_Aiming")
 		if not reloading and _upper_clip == "2H_Ranged_Reload":
 			_upper_clip = ""
 	else:
 		_play_upper("")
+	_kick = move_toward(_kick, 0.0, delta * KICK_DECAY)
+	_flinch = move_toward(_flinch, 0.0, delta * FLINCH_DECAY)
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0 and is_instance_valid(_flash):
+			_flash.visible = false
+	# Body language on top of the clips: forward lean while running, rock back on every shot, flinch on a hit.
+	var run_amount := clampf((speed - 2.5) / 5.0, 0.0, 1.0) if grounded and not sliding else 0.0
+	_spin_root.position = Vector3.ZERO
+	_spin_root.rotation = Vector3(
+		-0.10 * run_amount * (1.0 if velocity_local.z < 0.0 else -0.5) + 0.05 * _kick + 0.22 * _flinch,
+		0.0,
+		0.18 * _flinch * _flinch_side)
 	if is_instance_valid(weapon_mount):
 		weapon_mount.visible = armed
+		# Kick along the barrel (weapon frame -Z points forward) and a little muzzle climb; the carry pose
+		# tips the barrel down and across the body.
+		var barrel := weapon_mount.basis * Vector3(0, 0, -1)
+		weapon_mount.position = -barrel.normalized() * _kick * 0.045 / maxf(_animation_scale, 0.001)
+		var carry_tilt := Basis.from_euler(Vector3(0.0, 0.0, 0.0))
+		weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION) * Basis(Vector3.RIGHT, -0.12 * _kick + 0.55 * _carry) * carry_tilt
 
 
 func _snap_yaw(amount: float, phase: float) -> float:

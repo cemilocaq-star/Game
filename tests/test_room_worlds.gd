@@ -86,7 +86,7 @@ func _test_spawn_and_landing(p1, p2) -> void:
 		_assert_near("%s lands on the courtyard floor (y %.2f)" % [player.name, pos.y], pos.y, 0.0, 0.08)
 		_assert_true("%s is on the floor" % player.name, player.is_on_floor())
 		_assert_true("%s is not swimming" % player.name, not bool(player.get("is_swimming")))
-		_assert_true("%s is inside the walled town" % player.name, absf(pos.x) < 59.0 and absf(pos.z) < 47.0)
+		_assert_true("%s is inside the walled town" % player.name, absf(pos.x) < 79.0 and absf(pos.z) < 47.0)
 
 
 func _room_space(code: String) -> PhysicsDirectSpaceState3D:
@@ -124,9 +124,9 @@ func _test_spawn_points_free() -> void:
 
 func _test_hitscan_blocked_by_walls() -> void:
 	var space := _room_space("CITA")
-	# The blue gatehouse wall (x -37.5..-34.5) stops a shot along the courtyard where it has no door.
-	var gate := _ray(space, Vector3(-44.0, 1.0, -6.0), Vector3(-30.0, 1.0, -6.0))
-	_assert_true("a shot stops at the gatehouse wall", not gate.is_empty() and gate.position.x < -37.0)
+	# The blue gatehouse wall (x -57.5..-54.5) stops a shot along the courtyard where it has no door.
+	var gate := _ray(space, Vector3(-64.0, 1.0, -6.0), Vector3(-50.0, 1.0, -6.0))
+	_assert_true("a shot stops at the gatehouse wall", not gate.is_empty() and gate.position.x < -57.0)
 	# A shot from the plaza at the town hall stops on its south wall.
 	var hall := _ray(space, Vector3(0.0, 1.0, 0.0), Vector3(0.0, 1.0, -40.0))
 	_assert_true("a shot stops at the town hall", not hall.is_empty() and hall.position.z > -17.0)
@@ -147,16 +147,16 @@ func _test_hitscan_blocked_by_walls() -> void:
 func _test_grenade_bounces_on_walls() -> void:
 	var space := _room_space("CITA")
 	# Dropped in the open courtyard it bounces and comes to rest on the ground.
-	var state := {"position": Vector3(-47.0, 3.0, 0.0), "velocity": Vector3.ZERO}
+	var state := {"position": Vector3(-67.0, 3.0, 0.0), "velocity": Vector3.ZERO}
 	for i in range(240):
 		state = GRENADE_PHYSICS.step(state.position, state.velocity, 1.0 / 60.0, space, [])
 	_assert_true("a grenade rests on the courtyard (y %.2f)" % state.position.y, state.position.y > -0.01 and state.position.y < 0.4)
 	_assert_true("it stays at rest", state.velocity.length() < 0.5)
 	# Thrown hard at the gatehouse wall it bounces back instead of passing through.
-	var thrown := {"position": Vector3(-44.0, 1.5, -6.0), "velocity": Vector3(20.0, 2.0, 0.0)}
+	var thrown := {"position": Vector3(-64.0, 1.5, -6.0), "velocity": Vector3(20.0, 2.0, 0.0)}
 	for i in range(30):
 		thrown = GRENADE_PHYSICS.step(thrown.position, thrown.velocity, 1.0 / 60.0, space, [])
-	_assert_true("a grenade bounces off the gatehouse wall (x %.2f)" % thrown.position.x, thrown.position.x < -37.0)
+	_assert_true("a grenade bounces off the gatehouse wall (x %.2f)" % thrown.position.x, thrown.position.x < -57.0)
 	await physics_frame
 
 

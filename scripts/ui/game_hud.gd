@@ -158,7 +158,14 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 		system_keys.append(["AdminButton", "admin", "Admin", "F8", THEME.WARM])
 	var box := Vector2(side + 14.0, side + 8.0)
 	var gap := 6.0
-	var total := system_keys.size() * box.x + (system_keys.size() - 1) * gap
+	# On a phone only Scores and Menu stay on screen (the Arsenal and Lobby shortcuts live in the pause
+	# menu); the two hidden buttons still exist so the rest of the game talks to the same objects.
+	var phone_hidden := ["ArsenalButton", "LobbyButton"]
+	var shown := 0
+	for spec in system_keys:
+		if not (touch and phone_hidden.has(str(spec[0]))):
+			shown += 1
+	var total := shown * box.x + (shown - 1) * gap
 	var system_bar := Control.new()
 	system_bar.name = "SystemBar"
 	system_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,8 +174,11 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	var index := 0
 	for spec in system_keys:
 		var system_button := button(system_bar, str(spec[0]), str(spec[1]), str(spec[2]), "" if touch else str(spec[3]), spec[4] as Color, box)
-		system_button.position = Vector2(index * (box.x + gap), 0.0)
 		w[str(spec[0])] = system_button
+		if touch and phone_hidden.has(str(spec[0])):
+			system_button.visible = false
+			continue
+		system_button.position = Vector2(index * (box.x + gap), 0.0)
 		index += 1
 	w.lobby_button = w.LobbyButton
 	w.lobby_button.badge = THEME.WARM

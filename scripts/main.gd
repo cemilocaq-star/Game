@@ -64,6 +64,8 @@ var _connection_error_toast_shown := false
 var player_profile: Dictionary = {}
 var backend: Node
 const ROUND_SECONDS := 300.0
+const SPRINT_STICK_EDGE := 0.9
+const DASH_DOUBLE_TAP_MS := 280
 
 class MobileJoystick extends Control:
 	signal vector_changed(value: Vector2)
@@ -252,6 +254,7 @@ var lobby_button: Button
 var lobby_panel: Control
 var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
+var _last_touch_jump_ms := 0
 var _grenade_used_ms := -100000
 const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_ORDER: Array[String] = WEAPON_CATALOG.ORDER
@@ -1664,6 +1667,11 @@ func _build_hud() -> void:
 	pause_menu.sensitivity_changed.connect(_on_sensitivity_changed)
 	pause_menu.input_settings_changed.connect(_on_input_settings_changed)
 	hud_layer.add_child(pause_menu)
+	if touch:
+		pause_menu.add_shortcut("ArsenalShortcut", "ARSENAL", "arsenal", _toggle_arsenal)
+		pause_menu.add_shortcut("LobbyShortcut", "LOBBY", "lobby", _toggle_lobby)
+		# The third-person switch left the screen too (it is rarely needed in a fight): "toggle_view".
+		pause_menu.add_shortcut("ViewShortcut", "CAMERA VIEW", "view", func(): if is_instance_valid(player): player.toggle_third_person())
 	_apply_hud_opacity()
 	_refresh_aim_assist_setting()
 	if touch:
@@ -2183,33 +2191,38 @@ func _build_touch_controls(root: Control) -> void:
 	joystick.vector_changed.connect(_set_mobile_move_input)
 	root.add_child(joystick)
 
+	# Six buttons instead of eleven (like Standoff / CS:GO mobile): Fire, Aim, Jump, Reload, Slide and
+	# Swap weapon. Sprint comes from pushing the stick to its edge, Dash from a double tap on Jump.
 	var center_offset := (fire_size - primary) * 0.5
 	var second_column := edge + fire_size + gap
-	var third_column := second_column + primary + gap
-	_add_touch_button(root, "jump", "jump", "Jump", Vector2(edge, edge + fire_size + gap), Vector2(primary, primary), false, UI_THEME.ACCENT)
-	_add_touch_button(root, "fire", "hit", "Fire", Vector2(edge, edge), Vector2(fire_size, fire_size), true, UI_THEME.DANGER)
-	_add_touch_aim_button(root, Vector2(second_column, edge + center_offset), Vector2(primary, primary))
-	_add_touch_button(root, "reload", "reload", "Reload", Vector2(second_column, edge + center_offset + primary + gap), Vector2(primary, primary), false, UI_THEME.ACCENT)
-	_add_touch_button(root, "slide", "slide", "Slide", Vector2(third_column, edge), Vector2(m, m), true, UI_THEME.ACCENT)
-	_add_touch_button(root, "sprint", "sprint", "Sprint", Vector2(third_column, edge + m + gap), Vector2(m, m), true, UI_THEME.ACCENT)
-	_add_touch_button(root, "dash", "dash", "Dash", Vector2(third_column, edge + (m + gap) * 2.0), Vector2(m, m), false, UI_THEME.ACCENT)
+	_add_touch_button(root, "fire", "hit", "Fire", Vector2(edge, edge + primary * 0.5), Vector2(fire_size, fire_size), true, UI_THEME.DANGER)
+	_add_touch_button(root, "jump", "jump", "Jump", Vector2(edge + fire_size * 0.5 - primary * 0.5, edge + primary * 0.5 + fire_size + gap), Vector2(primary, primary), false, UI_THEME.ACCENT)
+	_add_touch_aim_button(root, Vector2(second_column, edge + primary * 0.5 + center_offset + primary + gap), Vector2(primary, primary))
+	_add_touch_button(root, "reload", "reload", "Reload", Vector2(second_column, edge + primary * 0.5 + center_offset), Vector2(primary, primary), false, UI_THEME.ACCENT)
+	_add_touch_button(root, "slide", "slide", "Slide", Vector2(second_column + primary + gap, edge + primary * 0.5 + center_offset + (primary + gap) * 0.5), Vector2(m, m), true, UI_THEME.ACCENT)
 	# Plant/defuse only matters in objective modes, so it sits above the weapon card and is shown on demand.
 	_add_touch_button(root, "objective_interact", "interact", "Use", Vector2(0.0, 0.0), Vector2(m * 1.4, m), false, UI_THEME.WARM)
 	var use_button: Button = root.find_child("Touch_objective_interact", false, false)
 	GAME_HUD.place(use_button, 0.5, 1.0, -m * 0.7, -(96.0 + gap + m), m * 1.4, m)
 	use_button.visible = false
 	_touch_use_button = use_button
-	# A row of smaller switches under the system icons.
+	# Two small switches in the top-right corner, under the system icons.
 	var row_top := m + 26.0
 	var row_x := 12.0
-	var secondary := [["weapon_next", "weapon_next", "Next"], ["weapon_prev", "weapon_prev", "Prev"], ["toggle_view", "view", "View"]]
-	for entry in secondary:
-		_add_touch_button(root, str(entry[0]), str(entry[1]), str(entry[2]), Vector2(row_x, row_top), Vector2(m, m), false, UI_THEME.ACCENT, true)
-		row_x += m + gap
+	_add_touch_button(root, "weapon_next", "weapon_next", "Swap", Vector2(row_x, row_top), Vector2(m, m), false, UI_THEME.ACCENT, true)
+	row_x += m + gap
 	_build_emote_wheel(root, Vector2(row_x, row_top), m)
 	if is_instance_valid(kill_feed_container):
 		GAME_HUD.place(kill_feed_container, 1.0, 0.0, -352.0, row_top + m + 8.0, 340.0, 4.0 * 24.0)
 		kill_feed_container.clip_contents = true
+	_enable_multitouch(root)
+
+## Every HUD button reads its own finger, so a thumb on the stick never blocks the other buttons.
+func _enable_multitouch(node: Node) -> void:
+	for child in node.get_children():
+		if child is Button and child.get("multitouch") != null:
+			child.set("multitouch", true)
+		_enable_multitouch(child)
 
 ## The AIM button is a toggle: touch has no right mouse button, and holding ADS would take a thumb
 ## away from look or fire.
@@ -2223,6 +2236,16 @@ func _add_touch_aim_button(root: Control, offset: Vector2, button_size: Vector2)
 			player.set_touch_aim(on))
 	_touch_aim_button = button
 
+## Two quick taps on Jump are a dash (the Dash button is gone from the phone layout).
+func _on_touch_jump_down() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_touch_jump_ms <= DASH_DOUBLE_TAP_MS:
+		_last_touch_jump_ms = 0
+		Input.action_press("dash")
+		get_tree().create_timer(0.08).timeout.connect(func(): Input.action_release("dash"))
+	else:
+		_last_touch_jump_ms = now
+
 func _release_all_touch_actions() -> void:
 	if is_instance_valid(_touch_aim_button) and _touch_aim_button.button_pressed:
 		_touch_aim_button.button_pressed = false
@@ -2233,6 +2256,12 @@ func _release_all_touch_actions() -> void:
 func _set_mobile_move_input(value: Vector2) -> void:
 	var x := clampf(value.x, -1.0, 1.0)
 	var y := clampf(value.y, -1.0, 1.0)
+	# Pushing the stick to its edge while going forward sprints (no separate Sprint button, as in
+	# Standoff / PUBG Mobile).
+	if value.length() >= SPRINT_STICK_EDGE and y < -0.35:
+		Input.action_press("sprint")
+	else:
+		Input.action_release("sprint")
 	# Always release the opposite direction before pressing the new one.
 	# Otherwise a direct left-to-right (or forward-to-back) drag can leave
 	# both actions held and cancel movement in Input.get_vector().
@@ -2313,15 +2342,18 @@ func _add_touch_button(root: Control, action: String, icon: String, caption: Str
 		GAME_HUD.place(button, 1.0, 1.0, -(offset.x + button_size.x), -(offset.y + button_size.y), button_size.x, button_size.y)
 	if action == "weapon_next":
 		button.pressed.connect(_cycle_weapon.bind(1))
-	elif action == "weapon_prev":
-		button.pressed.connect(_cycle_weapon.bind(-1))
-	elif action == "toggle_view":
-		button.pressed.connect(func(): if is_instance_valid(player): player.toggle_third_person())
 	else:
 		# Held actions (fire, sprint, slide) and taps (jump, dash, reload) both follow the finger.
 		button.button_down.connect(func(): Input.action_press(action))
 		button.button_up.connect(func(): Input.action_release(action))
 		button.tree_exiting.connect(func(): Input.action_release(action))
+		if action == "jump":
+			button.button_down.connect(_on_touch_jump_down)
+		if action == "fire":
+			# Slide the fire thumb to keep turning the view while shooting.
+			button.touch_dragged.connect(func(relative: Vector2, speed: float):
+				if is_instance_valid(player):
+					player.apply_touch_drag(relative, speed))
 
 ## One path for the keyboard (G), the HUD chip and touch. The server decides whether the throw
 ## happens (5 s cooldown per player); the client only mirrors that cooldown on the chip.

@@ -137,7 +137,21 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build
-          godot --headless --editor --path . --quit 2>&1 | tee build/godot-import.log
+          # `--import` waits for the import to finish; a plain `--editor --quit` sometimes quit before the GLB
+          # models were imported (preload "has no resource loaders"). Retry, then require every model imported.
+          for attempt in 1 2 3; do
+            godot --headless --import --path . 2>&1 | tee build/godot-import.log || true
+            missing=0
+            for model in $(find . -path ./.godot -prune -o -name '*.glb' -print); do
+              ls .godot/imported/$(basename "$model")-* > /dev/null 2>&1 || missing=1
+            done
+            if [ "$missing" = 0 ] && [ -f .godot/global_script_class_cache.cfg ]; then break; fi
+            echo "Import attempt $attempt left models unimported; retrying"
+          done
+          if [ "$missing" != 0 ]; then
+            echo "Some GLB models are still not imported after 3 attempts."
+            exit 1
+          fi
           if grep -E "SCRIPT ERROR: (Parse Error|Compile Error)|ERROR: Failed to load script" build/godot-import.log; then
             echo "Godot reported a GDScript parse/compile error during project import."
             exit 1
@@ -148,6 +162,9 @@ jobs:
 
       - name: Test mobile joystick input transitions
         run: timeout 45s godot --headless --path . --script tests/test_mobile_joystick.gd
+
+      - name: Test phone multitouch buttons, auto sprint and double-tap dash
+        run: timeout 45s godot --headless --path . --script tests/test_touch_multitouch.gd
 
       - name: Test character visuals, run cycle and emotes
         run: timeout 45s godot --headless --path . --script tests/test_character_motion_rig.gd

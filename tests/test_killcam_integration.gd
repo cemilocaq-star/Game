@@ -97,7 +97,7 @@ func _run_tests() -> void:
 	game._callout_next_ms = 0
 	game._update_hud()
 	_check(game.status_label.text == "B SITE", "the HUD names B site (%s)" % game.status_label.text)
-	game.player.global_position = Vector3(-46.0, 0.1, 0.0)
+	game.player.global_position = Vector3(-66.0, 0.1, 0.0)
 	game._callout_next_ms = 0
 	game._update_hud()
 	_check(game.status_label.text == "BLUE SPAWN", "the HUD names the blue spawn (%s)" % game.status_label.text)

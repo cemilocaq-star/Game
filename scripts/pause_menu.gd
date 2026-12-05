@@ -13,6 +13,9 @@ signal leave_requested
 signal sensitivity_changed(value: float)
 signal input_settings_changed
 
+var _frame: VBoxContainer
+var _shortcut_count := 0
+
 const AUDIO_BUSES := preload("res://scripts/audio_buses.gd")
 const USER_SETTINGS := preload("res://scripts/user_settings.gd")
 const LOOK := preload("res://scripts/look_control.gd")
@@ -95,6 +98,7 @@ func _build() -> void:
 	_header = _build_header()
 	frame.add_child(_header)
 
+	_frame = frame
 	var resume := _action_button("RESUME", "play", THEME.ACCENT)
 	resume.name = "ResumeButton"
 	resume.pressed.connect(func(): resume_requested.emit())
@@ -188,6 +192,20 @@ func _build_header() -> Control:
 	title.add_theme_color_override("font_color", THEME.INK)
 	row.add_child(title)
 	return row
+
+
+## A shortcut row under RESUME (the phone HUD keeps only Scores and Menu on screen; Arsenal and Lobby are
+## reached from here). The callback runs after the menu has closed.
+func add_shortcut(node_name: String, label_text: String, icon: String, callback: Callable) -> Button:
+	var button := _action_button(label_text, icon, THEME.ACCENT)
+	button.name = node_name
+	button.pressed.connect(func():
+		resume_requested.emit()
+		callback.call())
+	_frame.add_child(button)
+	_frame.move_child(button, 2 + _shortcut_count)
+	_shortcut_count += 1
+	return button
 
 
 ## A full-width plate button: icon on the left, label next to it. The label is also the Button text.
