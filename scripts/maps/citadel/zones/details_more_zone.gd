@@ -72,15 +72,15 @@ static func build_center() -> void:
 	K._b("InnSignArm", Vector3(0.1, 0.1, 0.9), Vector3(0.0, 3.4, 36.2), K.C_IRON, false)
 	# Canal: stone courses on both linings, bridge lanterns, sewer grates.
 	for cy: float in [-1.0, -1.6]:
-		K._b("CanalCourseN%d" % int(cy * 10.0), Vector3(118.0, 0.12, 0.06), Vector3(0.0, cy, -41.96), K.C_STONE_D, false)
-		K._b("CanalCourseS%d" % int(cy * 10.0), Vector3(118.0, 0.12, 0.06), Vector3(0.0, cy, -37.04), K.C_STONE_D, false)
+		K._b("CanalCourseN%d" % int(cy * 10.0), Vector3(K.SIZE.x - 2.0, 0.12, 0.06), Vector3(0.0, cy, -41.96), K.C_STONE_D, false)
+		K._b("CanalCourseS%d" % int(cy * 10.0), Vector3(K.SIZE.x - 2.0, 0.12, 0.06), Vector3(0.0, cy, -37.04), K.C_STONE_D, false)
 	for lx: float in [-2.0, 2.0]:
 		for lz: float in [-37.5, -41.5]:
 			LAMP_MODEL.build("SpanCL%d%d" % [int(lx), int(lz)], lx, lz)
 	# Stone bands on the hall shaft hint at floors.
 	K._b("ClockBandLow", Vector3(4.4, 0.3, 4.4), Vector3(0.0, 6.0, -19.5), K.C_STONE_D, false)
 	# Torches along the north and south walls (between the buttresses).
-	for tx: float in [-46.0, -28.0, -8.0, 8.0, 28.0, 46.0]:
+	for tx: float in [-65.5, -48.5, -31.5, -8.0, 8.0, 31.5, 48.5, 65.5]:
 		TORCH_MODEL.build("TorchN%d" % int(tx), Vector3(tx, 6.3, -47.8), true)
 		TORCH_MODEL.build("TorchS%d" % int(tx), Vector3(tx, 6.3, 47.8), true)
 	# Arcade lanterns.
@@ -91,6 +91,7 @@ static func build_center() -> void:
 static func build_side() -> void:
 	if not K._full:
 		return
+	K._by_x()
 	# Avenue checker paving (blue half of the avenue, x -53..-17).
 	for ix in range(0, 19):
 		for iz in range(-3, 3):

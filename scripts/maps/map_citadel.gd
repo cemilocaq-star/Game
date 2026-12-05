@@ -1,5 +1,5 @@
 extends RefCounted
-## CITADEL DISTRICT - a large walled industrial-medieval town (120 x 96 m).
+## CITADEL DISTRICT - a large walled industrial-medieval town (160 x 96 m).
 ## Blue keep at -X, red keep at +X. Everything is authored for the blue (-X) half and mirrored in X
 ## (x -> -x), so both teams get identical ground. Centre pieces are symmetric and built once.
 ## Lanes: main avenue (z 0), north canal street + sunken canal bed (sewer route, z -40),
@@ -20,6 +20,7 @@ const DETAILS_MORE_ZONE := preload("res://scripts/maps/citadel/zones/details_mor
 const DETAILS_PROPS_ZONE := preload("res://scripts/maps/citadel/zones/details_props_zone.gd")
 const DETAILS_ZONE := preload("res://scripts/maps/citadel/zones/details_zone.gd")
 const INN_MODEL := preload("res://scripts/maps/citadel/models/inn_model.gd")
+const MARKET_ZONE := preload("res://scripts/maps/citadel/zones/market_zone.gd")
 const MID_BLOCKS_ZONE := preload("res://scripts/maps/citadel/zones/mid_blocks_zone.gd")
 const NORTH_LANE_ZONE := preload("res://scripts/maps/citadel/zones/north_lane_zone.gd")
 const PERIMETER_ZONE := preload("res://scripts/maps/citadel/zones/perimeter_zone.gd")
@@ -71,6 +72,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 		MID_BLOCKS_ZONE.build()
 		SOUTH_DISTRICT_ZONE.build()
 		PROPS_ZONE.build()
+		MARKET_ZONE.build()
 		DETAILS_ZONE.build_side()
 		DETAILS_MORE_ZONE.build_side()
 		DETAILS_PROPS_ZONE.build_side()
@@ -86,7 +88,7 @@ static func spawn_position(team_id: String, slot: int) -> Vector3:
 	var index := clampi(slot, 0, 7)
 	var col := index % 4
 	var row := floori(float(index) / 4.0)
-	return Vector3(side * (44.5 + 3.0 * float(row)), 1.5, (float(col) - 1.5) * 3.0)
+	return Vector3(side * (64.5 + 3.0 * float(row)), 1.5, (float(col) - 1.5) * 3.0)
 
 
 static func objective_site(site_id: String) -> Vector3:

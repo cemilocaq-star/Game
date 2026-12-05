@@ -9,6 +9,7 @@ const HOARDING_MODEL := preload("res://scripts/maps/citadel/models/hoarding_mode
 const LAMP_MODEL := preload("res://scripts/maps/citadel/models/lamp_model.gd")
 
 static func build() -> void:
+	K._plain()
 	# Landing + ramp that feed the bell-tower stairs (they start at y 3.2).
 	K._b("BellLand", Vector3(3.0, 3.2, 2.0), Vector3(-32.5, 1.6, 12.5), K.C_STONE)
 	K._ramp("BellRp", Vector3(-32.5, 0.0, 19.4), Vector3(-32.5, 3.2, 13.5), 2.0, 0.5, K.C_STONE_D)

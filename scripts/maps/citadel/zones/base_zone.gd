@@ -10,6 +10,7 @@ const LAMP_MODEL := preload("res://scripts/maps/citadel/models/lamp_model.gd")
 const TREE_MODEL := preload("res://scripts/maps/citadel/models/tree_model.gd")
 
 static func build() -> void:
+	K._outer()
 	var team := K._team_stone()
 	var acc := K._accent()
 	K._b("SpawnPad", Vector3(9.0, 0.05, 13.0), Vector3(-46.0, 0.025, 0.0), acc, false)

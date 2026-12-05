@@ -9,9 +9,10 @@ static func build_center() -> void:
 	if not K._full:
 		return
 	K._side(1.0, "C")
+	var merlons := int((K.SIZE.x - 16.0) / 3.0) + 1
 	for zn: float in [-48.25, 48.25]:
-		for i in range(35):
-			K._b("MerlonNS%d_%d" % [int(zn), i], Vector3(1.0, 1.1, 0.5), Vector3(-51.0 + 3.0 * float(i), 11.45, zn), K.C_STONE, false)
+		for i in range(merlons):
+			K._b("MerlonNS%d_%d" % [int(zn), i], Vector3(1.0, 1.1, 0.5), Vector3(-(K.SIZE.x - 16.0) * 0.5 + 3.0 * float(i), 11.45, zn), K.C_STONE, false)
 	for i in range(3):
 		var wx := -8.0 + 8.0 * float(i)
 		WINDOW_MODEL.build("HallWinS%d" % i, Vector3(wx, 1.5, -15.67), true, i != 1)
@@ -30,6 +31,7 @@ static func build_center() -> void:
 static func build_side() -> void:
 	if not K._full:
 		return
+	K._by_x()
 	for by: float in [3.2, 8.0]:
 		K._b("BandW%d" % int(by), Vector3(0.3, 0.4, K.SIZE.y), Vector3(-59.85, by, 0.0), K.C_STONE, false)
 	for i in range(27):
@@ -42,4 +44,5 @@ static func build_side() -> void:
 	K._b("CyPave", Vector3(20.0, 0.06, 33.0), Vector3(-47.5, 0.03, 0.0), K.C_PAVE.darkened(0.08), false)
 	K._b("AlleyPave", Vector3(28.0, 0.06, 3.4), Vector3(-45.0, 0.03, 36.0), K.C_STONE_D.lightened(0.1), false)
 	K._b("NBankPave", Vector3(58.0, 0.06, 2.6), Vector3(-30.0, 0.03, -44.8), K.C_STONE.lightened(0.1), false)
+	K._b("NBankPaveW", Vector3(20.0, 0.06, 2.6), Vector3(-49.0, 0.03, -44.8), K.C_STONE.lightened(0.1), false)
 	K._b("AvePaveStripe", Vector3(22.0, 0.06, 0.5), Vector3(-26.0, 0.03, 0.0), K.C_SAND, false)

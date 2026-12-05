@@ -11,6 +11,8 @@ static func build() -> void:
 	K._b("Weir", Vector3(1.4, 0.6, 5.0), Vector3(0.0, -1.7, -39.5), K.C_STONE, false)
 	for sx: float in [1.0, -1.0]:
 		K._side(sx, "CB" if sx > 0.0 else "CR")
+		K._outer()
 		K._b("Grate", Vector3(0.2, 2.2, 4.6), Vector3(-59.5, -0.9, -39.5), K.C_IRON, false)
+		K._plain()
 		K._b("WeirPost", Vector3(0.5, 1.6, 0.5), Vector3(-1.2, -1.2, -37.4), K.C_STONE_D, false)
 	K._side(1.0, "C")

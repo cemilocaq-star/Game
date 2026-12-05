@@ -9,6 +9,7 @@ const LAMP_MODEL := preload("res://scripts/maps/citadel/models/lamp_model.gd")
 const TREE_MODEL := preload("res://scripts/maps/citadel/models/tree_model.gd")
 
 static func build() -> void:
+	K._by_x()
 	LAMP_MODEL.build("AveLamp0", -30.0, 5.2)
 	LAMP_MODEL.build("AveLamp1", -22.0, 5.2)
 	LAMP_MODEL.build("AveLamp2", -16.5, -5.2)

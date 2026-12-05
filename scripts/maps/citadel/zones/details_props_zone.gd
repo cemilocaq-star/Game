@@ -13,14 +13,14 @@ static func build_center() -> void:
 	# Textured skins over the plain floor and inner wall faces (the base boxes only carry a flat colour).
 	var floor_color := Color("#8E8573")
 	var wall_color := Color("#8A8478")
-	K._b("SkinFloorS", Vector3(119.9, 0.04, 85.0), Vector3(0.0, 0.02, 5.5), floor_color, false)
-	K._b("SkinFloorN", Vector3(119.9, 0.04, 6.0), Vector3(0.0, 0.02, -45.0), floor_color, false)
-	K._b("SkinBed", Vector3(119.9, 0.04, 5.0), Vector3(0.0, -1.98, -39.5), K.C_STONE_D, false)
-	K._b("SkinWallN", Vector3(119.9, 10.0, 0.06), Vector3(0.0, 5.0, -47.97), wall_color, false)
-	K._b("SkinWallS", Vector3(119.9, 10.0, 0.06), Vector3(0.0, 5.0, 47.97), wall_color, false)
+	K._b("SkinFloorS", Vector3(K.SIZE.x - 0.1, 0.04, 85.0), Vector3(0.0, 0.02, 5.5), floor_color, false)
+	K._b("SkinFloorN", Vector3(K.SIZE.x - 0.1, 0.04, 6.0), Vector3(0.0, 0.02, -45.0), floor_color, false)
+	K._b("SkinBed", Vector3(K.SIZE.x - 0.1, 0.04, 5.0), Vector3(0.0, -1.98, -39.5), K.C_STONE_D, false)
+	K._b("SkinWallN", Vector3(K.SIZE.x - 0.1, 10.0, 0.06), Vector3(0.0, 5.0, -47.97), wall_color, false)
+	K._b("SkinWallS", Vector3(K.SIZE.x - 0.1, 10.0, 0.06), Vector3(0.0, 5.0, 47.97), wall_color, false)
 	for sx: float in [-1.0, 1.0]:
-		K._b("SkinWallEW%d" % int(sx), Vector3(0.06, 10.0, 5.0), Vector3(sx * 59.97, 5.0, -45.5), wall_color, false)
-		K._b("SkinWallEE%d" % int(sx), Vector3(0.06, 10.0, 84.0), Vector3(sx * 59.97, 5.0, 6.0), wall_color, false)
+		K._b("SkinWallEW%d" % int(sx), Vector3(0.06, 10.0, 5.0), Vector3(sx * (K.SIZE.x * 0.5 - 0.03), 5.0, -45.5), wall_color, false)
+		K._b("SkinWallEE%d" % int(sx), Vector3(0.06, 10.0, 84.0), Vector3(sx * (K.SIZE.x * 0.5 - 0.03), 5.0, 6.0), wall_color, false)
 	var k := 0
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -28,11 +28,11 @@ static func build_center() -> void:
 			CRATE_MODEL.goods("StallGoods%d" % k, sx * 8.0, sz * 12.6, 0.3 * sx * sz)
 			k += 1
 	# North and south walls: stone buttresses between the torches.
-	for x: float in [-38.0, -18.0, 18.0, 38.0]:
+	for x: float in [-70.0, -52.0, -34.0, -14.0, 14.0, 34.0, 52.0, 70.0]:
 		for z: float in [-47.4, 47.4]:
 			K._b("NSPil%d_%d" % [int(x), int(z)], Vector3(1.6, 10.0, 1.2), Vector3(x, 5.0, z), K.C_STONE_D, false)
 	# Moss patches on the north and south walls.
-	for x: float in [-52.0, -30.0, 4.0, 26.0, 50.0]:
+	for x: float in [-72.0, -50.0, -30.0, 4.0, 26.0, 50.0, 70.0]:
 		K._b("MossN%d" % int(x), Vector3(1.8, 1.3, 0.06), Vector3(x, 0.7, -47.96), K.C_MOSS, false)
 		K._b("MossS%d" % int(x), Vector3(1.8, 1.3, 0.06), Vector3(x + 3.0, 0.7, 47.96), K.C_MOSS, false)
 	# Wooden benches beside the town hall.
@@ -40,6 +40,7 @@ static func build_center() -> void:
 	K._b("HallBenchR", Vector3(2.6, 0.5, 0.7), Vector3(6.0, 0.25, -14.9), K.C_WOOD, false)
 
 static func build_side() -> void:
+	K._by_x()
 	# Courtyard well: the stone ring is solid (also on the server); the rest is decoration.
 	K._cyl("WellRing", 1.0, 0.9, Vector3(-47.0, 0.45, 13.0), K.C_STONE, true)
 	if not K._full:

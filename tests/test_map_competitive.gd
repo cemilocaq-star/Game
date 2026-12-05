@@ -50,12 +50,12 @@ func _swap_side(label: String) -> String:
 func _test_callout_names() -> void:
 	var known := {
 		Vector3(0, 0.1, -29): "A SITE", Vector3(0, 0.1, 28): "B SITE", Vector3(0, 0.1, 0): "FOUNTAIN PLAZA",
-		Vector3(-46, 0.1, 0): "BLUE SPAWN", Vector3(46, 0.1, 0): "RED SPAWN", Vector3(-53, 0.1, 0): "BLUE KEEP",
+		Vector3(-66, 0.1, 0): "BLUE SPAWN", Vector3(66, 0.1, 0): "RED SPAWN", Vector3(-73, 0.1, 0): "BLUE KEEP",
 		Vector3(0, -2.0, -39.5): "SEWER MID", Vector3(-20, -2.0, -39.5): "BLUE SEWER", Vector3(0, 1.2, -39.5): "CENTER BRIDGE",
 		Vector3(0, 3.2, 40): "INN ROOF", Vector3(0, 3.2, -19.5): "HALL ROOF", Vector3(0, 0.1, -19.5): "TOWN HALL",
 		Vector3(-14.5, 0.1, 21.5): "BLUE UNDERPASS", Vector3(-14.5, 4.5, 21.5): "BLUE UNDERPASS ROOF",
 		Vector3(-23.7, 4.9, 12.5): "BLUE BELL TOWER", Vector3(24.0, 0.1, 0.0): "RED AVENUE",
-		Vector3(-36.0, 0.1, 0.0): "BLUE GATE", Vector3(40.0, 0.1, 36.0): "RED SOUTH ALLEY",
+		Vector3(-56.0, 0.1, 0.0): "BLUE GATE", Vector3(40.0, 0.1, 36.0): "RED SOUTH ALLEY",
 	}
 	for point: Vector3 in known:
 		_check(_name(point) == known[point], "callout at %s should be %s, is %s" % [str(point), known[point], _name(point)])
@@ -64,7 +64,7 @@ func _test_callout_names() -> void:
 	# The two halves are mirror images: the name on the red side is the blue name with the team swapped,
 	# and every name given is a listed one.
 	var checked := 0
-	for x in range(-60, 0, 3):
+	for x in range(-80, 0, 3):
 		for z in range(-48, 49, 3):
 			for y in [-2.0, 0.1, 3.2, 5.2]:
 				var blue := _name(Vector3(x + 0.5, y, z + 0.5))

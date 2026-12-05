@@ -2,7 +2,13 @@ extends RefCounted
 ## Shared toolkit of the CITADEL DISTRICT builder: palette, the per-side mirroring state, materials and the
 ## primitive shapes (boxes, cylinders, ramps, walls, rooms). The model and zone files build on this.
 
-const SIZE := Vector2(120.0, 96.0)
+const SIZE := Vector2(160.0, 96.0)
+## The map was widened from 120 m: everything that belongs to a team's outer half (keep, gate, wall-walk,
+## the west houses) is authored for the old 120 m layout and pushed OUT metres towards its own wall. The new
+## gap between the two halves is filled by zones/market_zone.gd.
+const OUT := 20.0
+## Auto mode (props and details): a piece authored at x <= CUT belongs to the outer half and is pushed out.
+const CUT := -34.0
 const WALL_H := 10.0
 const WALK_Y := 5.0
 const C_PAVE := Color("#A59B88")
@@ -29,6 +35,8 @@ const HOUSE_COLORS := [Color("#CF9B74"), Color("#D9B26B"), Color("#C47E66"), Col
 static var _root: Node3D
 static var _full: bool = true
 static var _s: float = 1.0
+static var _shift: float = 0.0
+static var _auto: bool = false
 static var _tag: String = "C"
 static var _mats: Dictionary = {}
 static var _meshes: Dictionary = {}
@@ -39,10 +47,35 @@ static var _glow: StandardMaterial3D
 static func _side(sign_value: float, tag_value: String) -> void:
 	_s = sign_value
 	_tag = tag_value
+	_plain()
+
+
+## No outward push (the default for every zone, centre pieces and the market).
+static func _plain() -> void:
+	_shift = 0.0
+	_auto = false
+
+
+## Push everything built next out by OUT metres.
+static func _outer() -> void:
+	_shift = OUT
+	_auto = false
+
+
+## Push only the pieces authored at x <= CUT.
+static func _by_x() -> void:
+	_shift = 0.0
+	_auto = true
+
+
+static func _shift_at(x: float) -> float:
+	if _auto:
+		return OUT if x <= CUT else 0.0
+	return _shift
 
 
 static func _p(v: Vector3) -> Vector3:
-	return Vector3(v.x * _s, v.y, v.z)
+	return Vector3((v.x - _shift_at(v.x)) * _s, v.y, v.z)
 
 
 static func _accent() -> Color:
@@ -168,8 +201,9 @@ static func _blob(nm: String, scale_value: Vector3, pos: Vector3, color: Color) 
 
 ## Straight ramp from `bottom` up to `top`; a thick slab makes a solid wedge.
 static func _ramp(nm: String, bottom: Vector3, top: Vector3, width: float, thick: float, color: Color) -> void:
-	var b := _p(bottom)
-	var t := _p(top)
+	var push := _shift_at((bottom.x + top.x) * 0.5)
+	var b := Vector3((bottom.x - push) * _s, bottom.y, bottom.z)
+	var t := Vector3((top.x - push) * _s, top.y, top.z)
 	var direction := t - b
 	var x_axis := direction.normalized()
 	var z_axis := x_axis.cross(Vector3.UP).normalized()
