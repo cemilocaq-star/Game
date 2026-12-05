@@ -56,7 +56,52 @@ func _check_model(model_name: String) -> void:
 		avatar.queue_free()
 		return
 	_check(avatar.model_name == model_name, "%s chosen for %s, got %s" % [model_name, outfit, avatar.model_name])
+	# Firing, hits, sprinting and team colour.
+	avatar.set_weapon("assault_rifle", Color.WHITE, "")
+	avatar.update_pose(0.1, 0.0, Vector3.ZERO, true, false, "", true, false)
+	avatar.fire()
+	_check(is_instance_valid(avatar._flash) and avatar._flash.visible and avatar._kick > 0.9, "%s shows a muzzle flash and kicks on fire" % model_name)
+	var rest_pos: Vector3 = avatar.weapon_mount.position
+	avatar.update_pose(0.016, 0.0, Vector3.ZERO, true, false, "", true, false)
+	_check(avatar.weapon_mount.position.distance_to(Vector3.ZERO) > 0.001 and avatar._spin_root.rotation.x > 0.01, "%s weapon kicks back and the body rocks" % model_name)
+	avatar.update_pose(0.2, 0.0, Vector3.ZERO, true, false, "", true, false)
+	_check(not avatar._flash.visible, "%s muzzle flash is brief" % model_name)
+	avatar.flinch(Vector3(1.0, 0, 0.5), 1.0)
+	avatar.update_pose(0.016, 0.0, Vector3.ZERO, true, false, "", true, false)
+	_check(avatar._spin_root.rotation.x > 0.15 and absf(avatar._spin_root.rotation.z) > 0.05, "%s flinches when hit" % model_name)
+	for i in 40:
+		avatar.update_pose(0.05, 0.0, Vector3.ZERO, true, false, "", true, false)
+	_check(avatar._spin_root.rotation.length() < 0.02, "%s flinch settles" % model_name)
+	for i in 8:
+		avatar.update_pose(0.05, 8.5, Vector3(0, 0, -8.5), true, false, "", true, false)
+	_check(avatar._upper_clip == "" and avatar._carry > 0.9 and avatar._spin_root.rotation.x < -0.05, "%s sprints with the weapon carried low and leaning forward" % model_name)
+	avatar.update_pose(0.05, 3.0, Vector3(0, 0, -3.0), true, false, "", true, false)
+	avatar.set_team_color(Color("#12AB34"))
+	var mats: Array = avatar.skeleton.get_meta("team_materials")
+	_check(not mats.is_empty() and (mats[0] as StandardMaterial3D).albedo_color.is_equal_approx(Color("#12AB34")), "%s team colour recolours the soldier parts" % model_name)
 	_check(avatar.lower != null and avatar.lower.has_animation("Running_A") and avatar.lower.has_animation("Death_A"), "%s has the shared clips" % model_name)
+	# The soldier body: parts pinned to the bones, the old fantasy meshes gone, and the parts really follow the animation.
+	await process_frame
+	var attachments := avatar.skeleton.find_children("Soldier_*", "BoneAttachment3D", false, false)
+	var parts := 0
+	for attachment in attachments:
+		parts += (attachment as Node).find_children("*", "MeshInstance3D", false, false).size()
+	_check(attachments.size() >= 14 and parts >= 28, "%s soldier body has %d parts on %d bones" % [model_name, parts, attachments.size()])
+	var stray := 0
+	for child in avatar.skeleton.get_children():
+		if child is MeshInstance3D:
+			stray += 1
+	_check(stray == 0, "%s keeps no leftover fantasy mesh (%d)" % [model_name, stray])
+	var boot := avatar.skeleton.find_child("Boot_r", true, false) as Node3D
+	_check(boot != null, "%s has boots" % model_name)
+	if boot != null:
+		avatar.play_base("Running_A", 1.0, true)
+		avatar.lower.seek(0.0, true)
+		await process_frame
+		var first := boot.global_position
+		avatar.lower.seek(0.3, true)
+		await process_frame
+		_check(first.distance_to(boot.global_position) > 0.05, "%s boot follows the run clip (%.2f m)" % [model_name, first.distance_to(boot.global_position)])
 	_check(avatar.lower.get_animation("Idle").loop_mode == Animation.LOOP_LINEAR, "%s Idle loops" % model_name)
 	var upper_clip := avatar.upper.get_animation("2H_Ranged_Aiming")
 	var full_clip := avatar.lower.get_animation("2H_Ranged_Aiming")
@@ -99,7 +144,7 @@ func _check_remote_player() -> void:
 	var avatar: Node3D = remote.get("_avatar")
 	_check(is_instance_valid(avatar), "remote players get a skeletal avatar")
 	if is_instance_valid(avatar):
-		_check(avatar.model_name == "Knight", "remote player outfit picks its character, got %s" % avatar.model_name)
+		_check(avatar.model_name == "vanguard", "remote player outfit picks its character, got %s" % avatar.model_name)
 		var visual: MeshInstance3D = remote.get("_visual")
 		_check(visual.layers == 0, "the procedural body is no longer rendered")
 		remote.sync_weapon("carbine", true)

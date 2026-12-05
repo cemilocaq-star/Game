@@ -31,6 +31,7 @@ var _weapon_id := ""
 var _weapon_skin := ""
 var _weapon_mount: Node3D
 var _weapon_kick := 0.0
+var _last_health := 100.0
 var _reload_left := 0.0
 var _reload_duration := 1.0
 var _weapon_info: Dictionary = {}
@@ -269,6 +270,9 @@ func apply_network_state(position_value: Vector3, yaw_value: float, sliding: boo
 	if emote_id != _emote_id:
 		_emote_id = EMOTE_CATALOG.sanitize(emote_id)
 		_emote_clock = 0.0
+	if health < _last_health - 0.5 and not dead and is_instance_valid(_avatar):
+		_avatar.flinch(Vector3.ZERO, clampf((_last_health - health) / 40.0, 0.4, 1.3))
+	_last_health = health
 	if is_instance_valid(_name_tag):
 		_name_tag.text = "%s  •  K.O." % display_name if dead else "%s  •  HP %d" % [display_name, int(ceil(health))]
 	if is_instance_valid(_visual):

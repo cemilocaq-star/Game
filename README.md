@@ -53,7 +53,7 @@ Database schema source is in `supabase/migrations/`. Apply all new migrations, i
 
 ## Characters, models and animation
 
-- Players are skinned KayKit Adventurers (CC0): Rogue, RogueHooded, Knight, Barbarian, Mage (`assets/characters/kaykit/`). One shared skeleton, 76 clips from `Rogue.glb`; `scripts/skeletal_avatar.gd` picks idle/walk/run/strafe/jump/death/emote clips and plays an upper-body aim/reload/shoot layer while a weapon is held. Outfit ids choose the character.
+- Players wear six modern soldier looks (operator, scout, neon ranger, ghost ops, iron vanguard, web sentinel) built in code by `scripts/soldier_builder.gd` from primitive meshes pinned to the KayKit Adventurers skeleton (CC0, `assets/characters/kaykit/Rogue.glb`: skeleton + 76 clips). `scripts/skeletal_avatar.gd` picks idle/walk/run/strafe/jump/death/emote clips, plays an upper-body aim/reload/shoot layer, and adds muzzle flash, weapon kick, hit flinch and a low-carried weapon while sprinting. Outfit ids choose the look.
 - The older procedural body is still in the scene tree (tests and weapon hold maths use it) but is not rendered while the skinned character loads.
 - Ten weapon bodies from CC0 Quaternius packs (`assets/weapons/models/`, see its CREDITS.md); weapon icons are silhouettes rendered from those models.
 
