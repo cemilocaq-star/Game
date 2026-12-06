@@ -14,6 +14,11 @@ const ICE_FRICTION := 3.5
 ## Releasing the keys in mid-air keeps most of the momentum instead of stopping dead.
 const AIR_FRICTION := 4.0
 
+## Counter-strafing: pressing the opposite direction while running brakes much harder than plain
+## acceleration, so a player can stop dead in about a tenth of a second and shoot accurately (the movement
+## trick of the big round-based shooters). Ground only; slides, ice and the air keep their own rules.
+const COUNTER_STRAFE_BRAKE := 70.0
+
 ## Falling is a little snappier than rising, which makes jumps feel less floaty.
 const FALL_GRAVITY_MULTIPLIER := 1.3
 ## Caps the fall speed so a long drop cannot tunnel through thin floors.
@@ -32,6 +37,8 @@ static func apply_gravity(vertical_velocity: float, gravity: float, gravity_scal
 ## ground plane; a zero direction means no input.
 static func step_horizontal(current: Vector2, direction: Vector2, target_speed: float, on_floor: bool, sliding: bool, ice: bool, delta: float) -> Vector2:
 	if direction.length() > 0.01:
+		if on_floor and not sliding and not ice and current.dot(direction) < 0.0:
+			current = current.move_toward(Vector2.ZERO, COUNTER_STRAFE_BRAKE * delta)
 		var acceleration := GROUND_ACCELERATION if on_floor else AIR_ACCELERATION
 		if sliding:
 			acceleration = SLIDE_ACCELERATION

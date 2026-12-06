@@ -25,20 +25,52 @@ static func profile(cooldown: float, weapon_range: float = 60.0) -> Dictionary:
 	}
 
 
-## Accuracy multiplier from the movement state (1.0 = standing still, hip fire).
+## Speeds (m/s) the accuracy curve is built on: the player's walk and sprint speed, and the speed under which
+## a player counts as standing still (a counter-strafe gets there in about 0.07 s).
+const SETTLED_SPEED := 1.2
+const WALK_REF_SPEED := 6.0
+const SPRINT_REF_SPEED := 9.0
+const WALK_PENALTY := 1.35
+const SPRINT_PENALTY := 1.9
+const MAX_GROUND_PENALTY := 2.0
+
+
+## Accuracy multiplier from the movement state (1.0 = standing still, hip fire). Smooth in the speed: no
+## free accuracy right at a threshold, and none lost to a jump of the curve, so stopping (counter-strafing)
+## is rewarded in proportion to how well the player stopped.
 static func movement_multiplier(horizontal_speed: float, grounded: bool, sliding: bool, aiming: bool) -> float:
 	var multiplier := 1.0
 	if not grounded:
 		multiplier = 2.4
 	elif sliding:
 		multiplier = 1.3
-	elif horizontal_speed > 7.5:
-		multiplier = 1.9
-	elif horizontal_speed > 0.5:
-		multiplier = 1.35
+	elif horizontal_speed > SETTLED_SPEED:
+		if horizontal_speed <= WALK_REF_SPEED:
+			multiplier = lerpf(1.0, WALK_PENALTY, (horizontal_speed - SETTLED_SPEED) / (WALK_REF_SPEED - SETTLED_SPEED))
+		else:
+			multiplier = lerpf(WALK_PENALTY, SPRINT_PENALTY, minf(1.0, (horizontal_speed - WALK_REF_SPEED) / (SPRINT_REF_SPEED - WALK_REF_SPEED)))
+			multiplier = minf(MAX_GROUND_PENALTY, multiplier + maxf(0.0, horizontal_speed - SPRINT_REF_SPEED) * 0.05)
 	if aiming:
 		multiplier *= 0.55
 	return multiplier
+
+
+## Recoil climbs over the first shots of a burst and then levels out; the sideways path is a fixed, learnable
+## curve (sweeping one way, then back), not a dice roll, so a player can memorise and counter it.
+const PATTERN_PITCH := [1.0, 1.1, 1.2, 1.2, 1.15, 1.1, 1.05, 1.0]
+const PATTERN_YAW_FREQUENCY := 0.8
+const PATTERN_JITTER := 0.15
+## A pause this long starts the pattern over (the next burst begins at shot 0 again).
+const PATTERN_RESET_SECONDS := 0.35
+
+
+static func pattern_pitch_scale(shot_index: int) -> float:
+	return float(PATTERN_PITCH[clampi(shot_index, 0, PATTERN_PITCH.size() - 1)])
+
+
+## Sideways kick of the `shot_index`-th shot of a burst in -1..1: none for the first shot, then a sweep.
+static func pattern_yaw(shot_index: int) -> float:
+	return sin(float(shot_index) * PATTERN_YAW_FREQUENCY) * clampf(float(shot_index) / 3.0, 0.0, 1.0)
 
 
 ## Random direction inside a cone of `spread_deg` around `direction` (uniform over the disc).
@@ -73,11 +105,14 @@ class Tracker extends RefCounted:
 	var bloom_deg := 0.0
 	var recoverable_pitch := 0.0
 	var idle_time := 0.0
+	## Shots fired in the current burst; drives the recoil pattern and starts over after a pause.
+	var shot_index := 0
 
 	func reset() -> void:
 		bloom_deg = 0.0
 		recoverable_pitch = 0.0
 		idle_time = 0.0
+		shot_index = 0
 
 	## `accuracy_multiplier` comes from WeaponFeel.movement_multiplier (inner classes cannot call the outer statics).
 	func spread_deg(weapon_profile: Dictionary, accuracy_multiplier: float) -> float:
@@ -87,17 +122,27 @@ class Tracker extends RefCounted:
 	## Registers a shot; returns the camera kick {"pitch": rad up, "yaw": rad (random side)}.
 	func fire(weapon_profile: Dictionary, aiming: bool, recoil_scale: float = 1.0, rng: RandomNumberGenerator = null) -> Dictionary:
 		var aim_factor := 0.7 if aiming else 1.0
-		var pitch_kick := deg_to_rad(float(weapon_profile.get("kick_pitch_deg", 1.0))) * aim_factor * recoil_scale
-		var side := (rng.randf() if rng != null else randf()) * 2.0 - 1.0
-		var yaw_kick := deg_to_rad(float(weapon_profile.get("kick_yaw_deg", 0.3))) * aim_factor * recoil_scale * side
+		var pitch_kick := deg_to_rad(float(weapon_profile.get("kick_pitch_deg", 1.0))) * aim_factor * recoil_scale * pattern_pitch_scale_for(shot_index)
+		var jitter := ((rng.randf() if rng != null else randf()) * 2.0 - 1.0) * PATTERN_JITTER
+		var yaw_kick := deg_to_rad(float(weapon_profile.get("kick_yaw_deg", 0.3))) * aim_factor * recoil_scale * (pattern_yaw_for(shot_index) + jitter * clampf(float(shot_index), 0.0, 1.0))
+		shot_index += 1
 		bloom_deg = minf(MAX_BLOOM_DEG, bloom_deg + float(weapon_profile.get("bloom_per_shot_deg", 0.08)))
 		recoverable_pitch += pitch_kick
 		idle_time = 0.0
 		return {"pitch": pitch_kick, "yaw": yaw_kick}
 
+	## Inner classes cannot call the outer statics, so the two pattern lookups are repeated here.
+	func pattern_pitch_scale_for(index: int) -> float:
+		return float(PATTERN_PITCH[clampi(index, 0, PATTERN_PITCH.size() - 1)])
+
+	func pattern_yaw_for(index: int) -> float:
+		return sin(float(index) * PATTERN_YAW_FREQUENCY) * clampf(float(index) / 3.0, 0.0, 1.0)
+
 	## Call every frame. Returns how many radians the camera pitch should be pulled back down.
 	func step(delta: float) -> float:
 		idle_time += delta
+		if idle_time >= PATTERN_RESET_SECONDS:
+			shot_index = 0
 		bloom_deg = maxf(0.0, bloom_deg - BLOOM_RECOVERY_PER_SECOND * delta)
 		if idle_time < RECOIL_IDLE_BEFORE_RECOVERY or recoverable_pitch <= 0.0:
 			return 0.0
