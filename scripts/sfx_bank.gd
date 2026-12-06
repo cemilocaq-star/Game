@@ -7,7 +7,7 @@ extends RefCounted
 
 const AUDIO_BUSES := preload("res://scripts/audio_buses.gd")
 const SAMPLE_RATE := 22050
-const IDS := ["ui_hover", "ui_click", "hit", "kill", "damage", "heartbeat", "beep", "tick", "explosion"]
+const IDS := ["ui_hover", "ui_click", "hit", "kill", "damage", "heartbeat", "beep", "tick", "explosion", "round_go", "round_win", "round_lose", "buy_time", "halftime"]
 
 ## Real recordings (Kenney, CC0 1.0 - see assets/audio/licenses). Used as a layer or as the sound
 ## itself where one fits; the synthesized cue is the fallback if a file is not present.
@@ -63,6 +63,28 @@ static func _build(id: String) -> AudioStreamWAV:
 			samples = _burst(0.7, 78.0, 30.0, 0.18, 3.4, 16)
 			_mix(samples, _burst(0.1, 2000.0, 500.0, 0.92, 16.0, 17), 0.0, 0.7)
 			_mix(samples, _burst(0.85, 52.0, 26.0, 0.55, 4.2, 18), 0.03, 0.55)
+		"round_go":
+			# Whistle-like rising sweep with a low thump: "the round is live".
+			samples = _burst(0.28, 600.0, 1500.0, 0.05, 3.5, 19, 0.25)
+			_mix(samples, _burst(0.14, 120.0, 70.0, 0.25, 6.0, 20), 0.0, 0.6)
+		"round_win":
+			# Bright rising three-note arpeggio (major).
+			samples = _burst(0.2, 660.0, 660.0, 0.0, 5.0, 21, 0.3)
+			_mix(samples, _burst(0.2, 830.0, 830.0, 0.0, 5.0, 22, 0.3), 0.11, 1.0)
+			_mix(samples, _burst(0.4, 990.0, 990.0, 0.0, 4.0, 23, 0.3), 0.22, 1.0)
+		"round_lose":
+			# Two falling soft notes (minor third) with a dull thud.
+			samples = _burst(0.24, 440.0, 430.0, 0.0, 5.0, 24, 0.2)
+			_mix(samples, _burst(0.4, 370.0, 340.0, 0.0, 4.0, 25, 0.2), 0.16, 1.0)
+			_mix(samples, _burst(0.14, 90.0, 50.0, 0.3, 6.0, 26), 0.0, 0.5)
+		"buy_time":
+			# Coin-like double ping: a short, high, friendly cue that the buy menu is open.
+			samples = _burst(0.09, 1760.0, 1760.0, 0.0, 6.0, 27, 0.35)
+			_mix(samples, _burst(0.22, 2350.0, 2350.0, 0.0, 4.5, 28, 0.35), 0.07, 1.0)
+		"halftime":
+			# A low gong with a long shimmering tail.
+			samples = _burst(0.8, 196.0, 190.0, 0.05, 2.6, 29, 0.6)
+			_mix(samples, _burst(0.6, 392.0, 388.0, 0.0, 3.2, 30, 0.4), 0.0, 0.5)
 		_:
 			samples = _burst(0.05, 800.0, 800.0, 0.0, 6.0, 15)
 	_normalize(samples, 0.9)

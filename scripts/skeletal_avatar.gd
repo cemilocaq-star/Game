@@ -10,6 +10,7 @@ extends Node3D
 const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
 const WEAPON_HOLD := preload("res://scripts/weapon_hold.gd")
 const SOLDIER := preload("res://scripts/soldier_builder.gd")
+const FACE := preload("res://scripts/face_expression.gd")
 
 ## The skeleton and all 76 clips come from this one file; its fantasy meshes are replaced by the soldier body.
 const RIG_FILE := "res://assets/characters/kaykit/Rogue.glb"
@@ -59,6 +60,9 @@ var _emote_clock := 0.0
 var _dead := false
 var _ring: MeshInstance3D
 var _animation_scale := 1.0
+var face = FACE.Controller.new()
+var _hurt_left := 0.0
+var _shoot_left := 0.0
 
 
 static func model_for_outfit(outfit_id: String) -> String:
@@ -83,6 +87,7 @@ func build(outfit_id: String, team_color: Color = Color.WHITE) -> bool:
 		return false
 	_hide_props(_model_root)
 	SOLDIER.build(skeleton, outfit_id, team_color)
+	face.bind(skeleton)
 	_fit_height()
 	if not _setup_animation():
 		return false
@@ -257,6 +262,7 @@ var _muzzle_point := Vector3.ZERO ## barrel end in the weapon mount's frame
 func flinch(from_local: Vector3 = Vector3.ZERO, strength: float = 1.0) -> void:
 	if _dead:
 		return
+	_hurt_left = FACE.HURT_SECONDS
 	_flinch = clampf(strength, 0.2, 1.5)
 	_flinch_side = signf(from_local.x) if absf(from_local.x) > 0.05 else (1.0 if randf() > 0.5 else -1.0)
 
@@ -288,6 +294,7 @@ func _muzzle_flash() -> void:
 
 func fire() -> void:
 	_kick = 1.0
+	_shoot_left = 0.6
 	_muzzle_flash()
 	if _upper_clip == "2H_Ranged_Aiming" and upper.has_animation("2H_Ranged_Shoot"):
 		upper.play("2H_Ranged_Shoot")
@@ -298,6 +305,8 @@ func set_dead(dead: bool) -> void:
 	if dead == _dead:
 		return
 	_dead = dead
+	if dead:
+		_hurt_left = 0.0
 	if dead:
 		_play_upper("")
 		_emote = ""
@@ -332,6 +341,7 @@ static func movement_clip(speed: float, local_velocity: Vector3, grounded: bool,
 func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: bool, sliding: bool, emote_id: String, armed: bool, reloading: bool) -> void:
 	if skeleton == null:
 		return
+	_update_face(delta, emote_id)
 	if _dead:
 		return
 	var emote := emote_id if EMOTE_CLIPS.has(emote_id) else ""
@@ -394,6 +404,14 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 		weapon_mount.position = -barrel.normalized() * _kick * 0.045 / maxf(_animation_scale, 0.001)
 		var carry_tilt := Basis.from_euler(Vector3(0.0, 0.0, 0.0))
 		weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION) * Basis(Vector3.RIGHT, -0.12 * _kick + 0.55 * _carry) * carry_tilt
+
+
+## Picks the face for the current state (hurt, shooting, cheering or sulking in an emote, knocked out).
+func _update_face(delta: float, emote_id: String) -> void:
+	_hurt_left = maxf(0.0, _hurt_left - delta)
+	_shoot_left = maxf(0.0, _shoot_left - delta)
+	var expression: String = FACE.choose(_dead, _hurt_left, EMOTE_CLIPS.has(emote_id) and emote_id != "defeat", emote_id == "defeat", _shoot_left > 0.0)
+	face.update(delta, expression)
 
 
 func _snap_yaw(amount: float, phase: float) -> float:

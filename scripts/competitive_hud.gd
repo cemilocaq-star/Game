@@ -88,6 +88,27 @@ static func transition_toast(previous_phase: String, match_state: Dictionary) ->
 	return ""
 
 
+## The sound that goes with a phase change ("" for none). `local_team` is "red" or "blue" ("" when unknown):
+## the round result is a win or a loss cue depending on which side the local player is on.
+static func transition_cue(previous_phase: String, match_state: Dictionary, local_team: String) -> String:
+	var phase := str(match_state.get("phase", ""))
+	if phase == previous_phase or previous_phase.is_empty():
+		return ""
+	match phase:
+		PHASE_FREEZE:
+			return "buy_time"
+		PHASE_LIVE:
+			return "round_go"
+		PHASE_ROUND_END:
+			var winner := str(match_state.get("last_round_winner", ""))
+			if local_team.is_empty() or winner.is_empty():
+				return ""
+			return "round_win" if winner == local_team else "round_lose"
+		PHASE_HALFTIME:
+			return "halftime"
+	return ""
+
+
 ## The money line of the weapon card: "$ 2300".
 static func money_text(money: int) -> String:
 	return "$ %d" % money

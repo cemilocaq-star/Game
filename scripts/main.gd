@@ -708,6 +708,9 @@ func _apply_comp_state(match_state: Dictionary) -> void:
 	var toast: String = COMPETITIVE_HUD.transition_toast(previous_phase, match_state)
 	if not toast.is_empty() and not previous_phase.is_empty():
 		_show_meme_toast(toast)
+	var cue: String = COMPETITIVE_HUD.transition_cue(previous_phase, match_state, _local_team_id)
+	if not cue.is_empty() and is_instance_valid(sfx):
+		sfx.play(cue)
 	if is_instance_valid(player):
 		player.movement_locked = COMPETITIVE_HUD.movement_locked(_comp_phase)
 		player.combat_locked = COMPETITIVE_HUD.combat_locked(_comp_phase)

@@ -23,6 +23,7 @@ func _run() -> void:
 	_test_arsenal_action()
 	_test_toasts()
 	_test_locks_agree_with_server_rules()
+	_test_cues()
 	if failures.is_empty():
 		print("PASS: competitive HUD header, arsenal buy button, phase toasts and client locks agree with the server rules")
 		quit(0)
@@ -90,3 +91,17 @@ func _test_locks_agree_with_server_rules() -> void:
 		_check(HUD.movement_locked(phase) == server.movement_locked(), "movement lock agrees in %s" % phase)
 		_check(HUD.combat_locked(phase) == (not server.combat_allowed()), "combat lock agrees in %s" % phase)
 	_check(seen.size() == 6, "all six phases were compared")
+
+
+func _test_cues() -> void:
+	_check(HUD.transition_cue("live", _state("live"), "red") == "", "no cue when the phase did not change")
+	_check(HUD.transition_cue("", _state("live"), "red") == "", "no cue for the very first state after joining")
+	_check(HUD.transition_cue("round_end", _state("freeze"), "red") == "buy_time", "buy time cue")
+	_check(HUD.transition_cue("freeze", _state("live"), "blue") == "round_go", "round start cue")
+	_check(HUD.transition_cue("live", _state("round_end", {"last_round_winner": "red"}), "red") == "round_win", "winning side hears the win cue")
+	_check(HUD.transition_cue("live", _state("round_end", {"last_round_winner": "red"}), "blue") == "round_lose", "losing side hears the lose cue")
+	_check(HUD.transition_cue("live", _state("round_end", {"last_round_winner": "red"}), "") == "", "unknown team: no win/lose cue")
+	_check(HUD.transition_cue("round_end", _state("halftime"), "red") == "halftime", "half-time cue")
+	_check(HUD.transition_cue("round_end", _state("match_end"), "red") == "", "match end has its own screen, no cue")
+	for id in ["buy_time", "round_go", "round_win", "round_lose", "halftime"]:
+		_check(id in preload("res://scripts/sfx_bank.gd").IDS, "cue %s has a synthesized sound" % id)

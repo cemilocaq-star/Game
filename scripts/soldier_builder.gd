@@ -73,6 +73,7 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 	_hips(ctx)
 	_torso(ctx)
 	_head(ctx)
+	_face(ctx)
 	for side in ["l", "r"]:
 		_arm(ctx, side)
 		_leg(ctx, side)
@@ -149,6 +150,23 @@ static func _head(ctx: Dictionary) -> void:
 	if bool(s.headset):
 		for side in [-1.0, 1.0]:
 			_cyl(ctx, "head", "Ear%s" % ("L" if side > 0.0 else "R"), 0.032, 0.035, Vector3(side * 0.108, 0.115, 0.0), _m(ctx, Color("#1C1D20"))).rotation.z = PI * 0.5
+
+
+## Googly eyes, brows and a mouth on the front of the head (the parts are named FaceEye/FacePupil/FaceBrow L and R
+## and FaceMouth: face_expression.gd animates them). The eyes sit on the goggles or visor so every look has them;
+## looks that hide the lower face (mask, hood, heavy helmet) get no mouth.
+static func _face(ctx: Dictionary) -> void:
+	var s: Dictionary = ctx.style
+	var white := _m(ctx, Color("#FFFDF4"), 0.0, 0.3)
+	var pupil := _m(ctx, Color("#141820"), 0.0, 0.2)
+	var brow := _m(ctx, Color("#23191A"), 0.0, 0.8)
+	for side in [-1.0, 1.0]:
+		var suffix := "L" if side > 0.0 else "R"
+		_ball(ctx, "head", "FaceEye" + suffix, 0.032, Vector3(1.0, 1.15, 0.55), Vector3(side * 0.046, 0.128, 0.142), white)
+		_ball(ctx, "head", "FacePupil" + suffix, 0.014, Vector3(1.0, 1.0, 0.5), Vector3(side * 0.042, 0.126, 0.158), pupil)
+		_box(ctx, "head", "FaceBrow" + suffix, Vector3(0.056, 0.014, 0.014), Vector3(side * 0.046, 0.178, 0.132), brow)
+	if not str(s.helmet) in ["mask", "hood", "heavy"]:
+		_ball(ctx, "head", "FaceMouth", 0.026, Vector3(1.5, 0.45, 0.4), Vector3(0, 0.072, 0.096), _m(ctx, Color("#4A262E"), 0.0, 0.7))
 
 
 static func _arm(ctx: Dictionary, side: String) -> void:

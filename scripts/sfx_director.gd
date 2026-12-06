@@ -17,7 +17,7 @@ var _bomb_left := 0.0
 var _bomb_age := 0.0
 var _last_whole := -1
 
-const VOLUME := {"hit": -7.0, "kill": -3.0, "damage": -4.0, "heartbeat": -8.0, "beep": -9.0, "tick": -10.0}
+const VOLUME := {"hit": -7.0, "kill": -3.0, "damage": -4.0, "heartbeat": -8.0, "beep": -9.0, "tick": -10.0, "round_go": -6.0, "round_win": -5.0, "round_lose": -7.0, "buy_time": -8.0, "halftime": -6.0}
 ## Recorded CC0 impact layered under the synthesized cue: [file, volume dB].
 const RECORDED_LAYER := {"hit": ["hit-light", -11.0], "damage": ["hit-medium", -9.0], "kill": ["hit-heavy", -9.0]}
 
