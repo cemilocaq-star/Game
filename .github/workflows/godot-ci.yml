@@ -391,6 +391,10 @@ jobs:
         shell: bash
         run: timeout 180s bash tests/run_online_test.sh godot
 
+      - name: Competitive online test (round-based match: freeze lock, buying, kill, round result, round 2)
+        shell: bash
+        run: timeout 180s bash tests/run_competitive_test.sh godot
+
       - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
         shell: bash
         run: timeout 330s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"

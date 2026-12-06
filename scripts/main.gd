@@ -256,6 +256,13 @@ var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
 var _last_touch_jump_ms := 0
 var _grenade_used_ms := -100000
+## Round-based competitive match state from the server (CompetitiveMatch.to_dict), the local bank and loadout.
+var _comp: Dictionary = {}
+var _comp_phase := ""
+var _comp_phase_left := 0.0
+var _comp_money := 0
+var _comp_owned: Array[String] = []
+const COMPETITIVE_HUD := preload("res://scripts/competitive_hud.gd")
 const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_ORDER: Array[String] = WEAPON_CATALOG.ORDER
 
@@ -594,6 +601,13 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 		var blaster_xp := int(state.get("blaster_mastery_xp", 0))
 		var grenade_xp := int(state.get("grenade_mastery_xp", 0))
 		weapon_mastery_label.text = "FIREARMS %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
+	if active_room_mode == "competitive":
+		_comp_money = int(state.get("money", _comp_money))
+		_comp_owned = WEAPON_CATALOG.owned_from_mask(int(state.get("owned_mask", 0)))
+		if is_instance_valid(weapon_mastery_label):
+			weapon_mastery_label.text = COMPETITIVE_HUD.money_text(_comp_money)
+		if is_instance_valid(arsenal_panel) and arsenal_panel.visible and not _arsenal_choice.is_empty():
+			_preview_arsenal_weapon(_arsenal_choice)
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
 	player.stamina = float(state.get("stamina", player.stamina))
@@ -619,6 +633,16 @@ func _on_network_room_state(state: Dictionary) -> void:
 			if is_instance_valid(player):
 				player.swim_map_index = active_map_index
 			_show_meme_toast("MAP: %s" % _map_name())
+	if state.has("match"):
+		_apply_comp_state(state["match"])
+	elif state.has("mode") and str(state.get("mode", "")) != "competitive" and not _comp.is_empty():
+		# Moved to a room of another mode: the competitive locks end with the match.
+		_comp = {}
+		_comp_phase = ""
+		_comp_owned.clear()
+		if is_instance_valid(player):
+			player.movement_locked = false
+			player.combat_locked = false
 	_update_objective_core(state)
 	_sync_sunshine(state.get("meme", {}))
 	if state.has("phase"):
@@ -638,8 +662,8 @@ func _on_network_room_state(state: Dictionary) -> void:
 		hill_points_red = float(state.get("hill_points_red", hill_points_red))
 		hill_points_blue = float(state.get("hill_points_blue", hill_points_blue))
 		if is_instance_valid(objective_label):
-			objective_label.visible = active_room_mode in ["king_of_the_hill", "demolition"]
-			if active_room_mode == "demolition":
+			objective_label.visible = active_room_mode in ["king_of_the_hill", "demolition", "competitive"]
+			if active_room_mode == "demolition" or active_room_mode == "competitive":
 				var planted := bool(state.get("bomb_planted", false))
 				var action := str(state.get("objective_action", ""))
 				var progress := float(state.get("objective_progress", 0.0))
@@ -650,11 +674,16 @@ func _on_network_room_state(state: Dictionary) -> void:
 					var blast_site := str(state.get("bomb_site", "A"))
 					COMBAT_FX_SCRIPT.grenade_explosion(self, MAP_WORLD_SCRIPT.objective_site(active_map_index, blast_site) + Vector3.UP * 0.5)
 				_last_objective_result = result
-				objective_label.text = result + ("  •  %d SEC" % int(ceil(float(state.get("bomb_fuse", 0.0)))) if planted else ("  •  %s %d%%" % [action.to_upper(), int(progress / 3.0 * 100.0)] if not action.is_empty() else "  •  PRESS F TO INTERACT"))
+				var objective_text: String = result + ("  •  %d SEC" % int(ceil(float(state.get("bomb_fuse", 0.0)))) if planted else ("  •  %s %d%%" % [action.to_upper(), int(progress / 3.0 * 100.0)] if not action.is_empty() else "  •  PRESS F TO INTERACT"))
+				if active_room_mode == "competitive":
+					_comp_phase_left = round_left
+					objective_text = COMPETITIVE_HUD.header(_comp, _comp_phase_left, objective_text)
+				objective_label.text = objective_text
 			else:
 				var hill_owner := "RED" if hill_control >= 100.0 else ("BLUE" if hill_control <= -100.0 else ("CONTESTED" if absf(hill_control) > 0.1 else "NEUTRAL"))
 				objective_label.text = "HILL %s  •  RED %02d / BLUE %02d  •  CAPTURE %d%%" % [hill_owner, int(hill_points_red), int(hill_points_blue), int(absf(hill_control))]
-		if round_left <= 0.0 and not _round_finished and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
+		var comp_round_over: bool = active_room_mode != "competitive" or _comp_phase == COMPETITIVE_HUD.PHASE_MATCH_END
+		if round_left <= 0.0 and not _round_finished and comp_round_over and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
 			_finish_round()
 	if state.has("members"):
 		var members: Array = state.get("members", [])
@@ -668,8 +697,27 @@ func _on_network_room_state(state: Dictionary) -> void:
 			]
 	_update_hud()
 
+## Takes the match dictionary of a reliable room state: remembers it, announces phase changes and applies
+## the local locks (no walking in freeze time, no shooting outside live rounds; the server enforces both).
+func _apply_comp_state(match_state: Dictionary) -> void:
+	var previous_phase := _comp_phase
+	_comp = match_state
+	_comp_phase = str(match_state.get("phase", ""))
+	active_room_mode = "competitive"
+	_comp_phase_left = float(match_state.get("phase_left", 0.0))
+	var toast: String = COMPETITIVE_HUD.transition_toast(previous_phase, match_state)
+	if not toast.is_empty() and not previous_phase.is_empty():
+		_show_meme_toast(toast)
+	if is_instance_valid(player):
+		player.movement_locked = COMPETITIVE_HUD.movement_locked(_comp_phase)
+		player.combat_locked = COMPETITIVE_HUD.combat_locked(_comp_phase)
+	if is_instance_valid(objective_label):
+		objective_label.visible = true
+		objective_label.text = COMPETITIVE_HUD.header(match_state, _comp_phase_left, str(_last_objective_result))
+
+
 func _update_objective_core(state: Dictionary) -> void:
-	if str(state.get("mode", "")) != "demolition" or not bool(state.get("bomb_planted", false)):
+	if not str(state.get("mode", "")) in ["demolition", "competitive"] or not bool(state.get("bomb_planted", false)):
 		if is_instance_valid(_objective_core_visual):
 			_objective_core_visual.queue_free()
 		_objective_core_visual = null
@@ -1286,6 +1334,14 @@ func _cycle_weapon(direction: int) -> void:
 func _select_weapon(weapon_id: String) -> void:
 	if not WEAPON_ORDER.has(weapon_id) or not is_instance_valid(player):
 		return
+	if active_room_mode == "competitive" and not _comp_owned.has(weapon_id):
+		# Not owned yet: during buy time the key buys it (the server checks money and phase), otherwise say why not.
+		var action: Dictionary = COMPETITIVE_HUD.arsenal_action(weapon_id, false, false, _comp_money, _comp_phase in [COMPETITIVE_HUD.PHASE_FREEZE, COMPETITIVE_HUD.PHASE_WARMUP])
+		if str(action.action) == "buy" and is_instance_valid(network):
+			network.request_buy_weapon(weapon_id)
+		else:
+			_show_meme_toast("%s: %s" % [WEAPON_CATALOG.display_name(weapon_id), str(action.caption).to_upper()])
+		return
 	player.set_selected_weapon(weapon_id)
 	if is_instance_valid(network) and network.is_authenticated:
 		network.request_select_weapon(weapon_id)
@@ -1617,7 +1673,7 @@ func _build_hud() -> void:
 
 	var configured_server_host := _configured_server_host()
 	var lobby: Dictionary = LOBBY_PANEL.build(root, row_height, {
-		"modes": [["FREE FOR ALL", "ffa"], ["TEAM DEATHMATCH", "team_deathmatch"], ["KING OF THE HILL", "king_of_the_hill"]],
+		"modes": [["FREE FOR ALL", "ffa"], ["TEAM DEATHMATCH", "team_deathmatch"], ["KING OF THE HILL", "king_of_the_hill"], ["COMPETITIVE", "competitive"]],
 		"qualities": ["AUTO", "LOW", "MEDIUM", "HIGH", "ULTRA"],
 	})
 	lobby_panel = lobby.panel
@@ -1786,6 +1842,11 @@ func _preview_arsenal_weapon(weapon_id: String) -> void:
 	_arsenal_weapon_label.text = "%s\n%s\n%s" % [WEAPON_CATALOG.display_name(weapon_id), WEAPON_CATALOG.role(weapon_id), WEAPON_CATALOG.summary(weapon_id)]
 	_arsenal_equip.caption = "Equipped" if current else "Equip"
 	_arsenal_equip.disabled = current
+	if active_room_mode == "competitive":
+		var buy_action: Dictionary = COMPETITIVE_HUD.arsenal_action(weapon_id, _comp_owned.has(weapon_id), current, _comp_money, _comp_phase in [COMPETITIVE_HUD.PHASE_FREEZE, COMPETITIVE_HUD.PHASE_WARMUP])
+		_arsenal_equip.caption = str(buy_action.caption)
+		_arsenal_equip.disabled = bool(buy_action.disabled)
+		_arsenal_weapon_label.text += "\nPRICE $%d%s" % [WEAPON_CATALOG.price(weapon_id), "  •  OWNED" if _comp_owned.has(weapon_id) else ""]
 	for id in _arsenal_buttons.keys():
 		var weapon_button: Button = _arsenal_buttons[id]
 		weapon_button.selected = id == weapon_id
@@ -2492,7 +2553,9 @@ func _finish_round() -> void:
 	if active_room_mode == "king_of_the_hill":
 		team_totals.red = int(round(hill_points_red))
 		team_totals.blue = int(round(hill_points_blue))
-	if active_room_mode == "demolition":
+	if active_room_mode == "competitive":
+		team_winner = COMPETITIVE_HUD.match_banner(_comp)
+	elif active_room_mode == "demolition":
 		team_winner = _last_objective_result if not _last_objective_result.is_empty() else "ROUND COMPLETE"
 	elif active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
 		if int(team_totals.red) > int(team_totals.blue):

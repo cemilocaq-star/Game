@@ -45,6 +45,11 @@ var best_kill_streak := 0
 var blaster_mastery_xp := 0
 var grenade_mastery_xp := 0
 var equipped_weapon_id := "assault_rifle"
+## Round-based competitive mode only: the bank, the weapons bought this life (id -> true) and the freeze
+## time lock. Other modes leave all three alone (everything is allowed there).
+var money := 0
+var owned_weapons: Dictionary = {}
+var movement_locked := false
 ## Chosen weapon skins (weapon id -> skin id), checked against this player's XP by the server.
 var skins: Dictionary = {}
 var reload_until_ms := 0
@@ -85,6 +90,13 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	rotation.y = look_yaw
 	spawn_protect_left = maxf(0.0, spawn_protect_left - delta)
+	if movement_locked and not is_dead:
+		# Freeze time: the player may look around and buy, but cannot walk, jump, slide or dash.
+		input_vector = Vector2.ZERO
+		jump_requested = false
+		dash_requested = false
+		slide_requested = false
+		sprinting = false
 	if is_dead:
 		input_vector = Vector2.ZERO
 		velocity = Vector3.ZERO

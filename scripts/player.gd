@@ -118,6 +118,9 @@ var selected_weapon_id := WEAPON_CATALOG.DEFAULT_ID
 var arsenal_open := false
 ## Set by the HUD while a full-screen overlay (results, pause) is open: no firing or looking.
 var ui_blocked := false
+## Competitive match: no walking during freeze time, no shooting outside live rounds (the server enforces both).
+var movement_locked := false
+var combat_locked := false
 var active_emote := ""
 var _emote_clock := 0.0
 var _emote_music: AudioStreamPlayer
@@ -326,7 +329,7 @@ func _process(delta: float) -> void:
 	# A raw mouse click on a HUD button must not fire: on desktop only shoot while the
 	# mouse is captured. Touch devices fire through the on-screen FIRE button instead.
 	var fire_input_allowed := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.is_touchscreen_available()
-	if Input.is_action_pressed("fire") and _blaster_cooldown <= 0.0 and not arsenal_open and not ui_blocked and fire_input_allowed:
+	if Input.is_action_pressed("fire") and _blaster_cooldown <= 0.0 and not arsenal_open and not ui_blocked and not combat_locked and fire_input_allowed:
 		_fire_blaster()
 	_update_camera_view(delta)
 
@@ -812,7 +815,7 @@ func _show_blaster_beam(origin: Vector3, endpoint: Vector3) -> void:
 	get_tree().create_timer(0.085).timeout.connect(beam.queue_free)
 
 func _physics_process(delta: float) -> void:
-	if is_dead or ui_blocked:
+	if is_dead or ui_blocked or movement_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if not is_on_floor():

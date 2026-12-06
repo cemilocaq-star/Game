@@ -38,15 +38,15 @@ const RARITY_COOLDOWN := {"Common": 45.0, "Uncommon": 75.0, "Rare": 120.0, "Lege
 ## Per-event overrides: min_players, disruptive (changes movement/vision/control), blocked_maps
 ## (indices of ARENA_LAYOUT.MAP_NAMES), blocked_modes, cooldown.
 const CONFIG := {
-	"LOW_GRAVITY": {"disruptive": true, "blocked_modes": ["demolition"]},
-	"BONK_MODE": {"disruptive": true, "blocked_modes": ["demolition"]},
+	"LOW_GRAVITY": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
+	"BONK_MODE": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
 	"NPC_MODE": {"disruptive": true},
-	"ICE_WORLD": {"disruptive": true, "blocked_modes": ["demolition"]},
+	"ICE_WORLD": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
 	"DUCK_EXE": {"disruptive": true},
 	"METEOR_SHOWER": {"disruptive": true},
-	"FREEZE_FRAME": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition"]},
-	"REVERSE_PANIC": {"disruptive": true, "blocked_modes": ["demolition"]},
-	"SUNSHINE": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition", "team_deathmatch", "king_of_the_hill"]},
+	"FREEZE_FRAME": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition", "competitive"]},
+	"REVERSE_PANIC": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
+	"SUNSHINE": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition", "competitive", "team_deathmatch", "king_of_the_hill"]},
 }
 
 
@@ -129,7 +129,7 @@ static func choose(rng: RandomNumberGenerator, previous: String, mode: String, p
 	for id: String in DEFINITIONS:
 		if id == previous or (id == SUNSHINE and (mode != "ffa" or players < 2)):
 			continue
-		if mode == "demolition" and id in ["FREEZE_FRAME", "REVERSE_PANIC", "BONK_MODE", "LOW_GRAVITY", "ICE_WORLD"]:
+		if (mode == "demolition" or mode == "competitive") and id in ["FREEZE_FRAME", "REVERSE_PANIC", "BONK_MODE", "LOW_GRAVITY", "ICE_WORLD"]:
 			continue
 		total += int(DEFINITIONS[id][0])
 		eligible[id] = total

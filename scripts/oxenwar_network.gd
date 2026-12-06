@@ -70,6 +70,7 @@ const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BO
 ## Server-side weapon numbers (damage, cooldown, range, pellets): the catalog is the single source of truth.
 const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
+const COMPETITIVE_MATCH := preload("res://scripts/competitive_match.gd")
 
 var is_dedicated_server := false
 ## Tunable so tests can use short limits; production uses the constants above.
@@ -340,9 +341,23 @@ func request_quick_match(mode: String = "ffa", map_index: int = 4) -> void:
 		rpc_id(1, "_server_quick_match", _sanitize_mode(mode), ARENA_LAYOUT.sanitize_map(map_index))
 
 func _sanitize_mode(mode: String) -> String:
-	if mode == "team_deathmatch" or mode == "king_of_the_hill" or mode == "demolition":
+	if mode == "team_deathmatch" or mode == "king_of_the_hill" or mode == "demolition" or mode == "competitive":
 		return mode
 	return "ffa"
+
+## Modes with a plant / defuse objective (the single-round Bomb Rush and the round-based competitive match).
+static func is_objective_mode(mode: String) -> bool:
+	return mode == "demolition" or mode == "competitive"
+
+## True when this room is a round-based competitive match and its rules (not the plain round clock) decide
+## what players may do.
+static func is_competitive_room(room: Dictionary) -> bool:
+	return room.has("match")
+
+## Fire, grenades and the bomb are only allowed in the phases the match says (a frozen or finished round
+## is quiet). Rooms of every other mode always allow them.
+static func room_combat_allowed(room: Dictionary) -> bool:
+	return not room.has("match") or bool(room["match"].combat_allowed())
 
 ## Report another player of the room (a peer id from the scoreboard) for one of PLAYER_REPORTS.REASONS.
 func request_report_player(target_peer: int, reason: String) -> void:
@@ -433,7 +448,9 @@ func _server_objective_interact() -> void:
 	if room_code.is_empty() or not _rooms.has(room_code):
 		return
 	var room: Dictionary = _rooms[room_code]
-	if str(room.get("mode", "")) != "demolition" or bool(room.get("round_finished", false)):
+	if not is_objective_mode(str(room.get("mode", ""))) or bool(room.get("round_finished", false)):
+		return
+	if room.has("match") and str(room["match"].phase) != COMPETITIVE_MATCH.PHASE_LIVE:
 		return
 	var actor = _server_players[peer_id]
 	if actor.is_dead:
@@ -460,7 +477,7 @@ func _server_objective_interact() -> void:
 	_rooms[room_code] = room
 
 func _server_step_objective(room_code: String, room: Dictionary, delta: float) -> Dictionary:
-	if str(room.get("mode", "")) != "demolition" or bool(room.get("round_finished", false)):
+	if not is_objective_mode(str(room.get("mode", ""))) or bool(room.get("round_finished", false)):
 		return room
 	var red_alive := 0
 	var blue_alive := 0
@@ -788,6 +805,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			"kills": int(_server_players[peer_id].kills) if _server_players.has(peer_id) else 0,
 			"deaths": int(_server_players[peer_id].deaths) if _server_players.has(peer_id) else 0,
 			"equipped_weapon_id": str(_server_players[peer_id].equipped_weapon_id) if _server_players.has(peer_id) else WEAPON_CATALOG.DEFAULT_ID,
+			"money": int(_server_players[peer_id].money) if _server_players.has(peer_id) else 0,
+			"owned_weapons": _server_players[peer_id].owned_weapons.duplicate() if _server_players.has(peer_id) else {},
 			"team_id": str(_server_players[peer_id].team_id) if _server_players.has(peer_id) else "",
 			"kill_streak": int(_server_players[peer_id].kill_streak) if _server_players.has(peer_id) else 0,
 			"best_kill_streak": int(_server_players[peer_id].best_kill_streak) if _server_players.has(peer_id) else 0,
@@ -899,6 +918,11 @@ func _server_authenticate(ticket: String) -> void:
 		player.blaster_mastery_xp = int(restored.get("blaster_mastery_xp", 0))
 		player.grenade_mastery_xp = int(restored.get("grenade_mastery_xp", 0))
 		player.equipped_weapon_id = str(restored.get("equipped_weapon_id", WEAPON_CATALOG.DEFAULT_ID))
+		player.money = clampi(int(restored.get("money", 0)), 0, COMPETITIVE_MATCH.MONEY_CAP)
+		var restored_owned: Dictionary = restored.get("owned_weapons", {})
+		for owned_id in restored_owned.keys():
+			if WEAPON_STATS.has(str(owned_id)):
+				player.owned_weapons[str(owned_id)] = true
 		var restored_team := str(restored.get("team_id", ""))
 		player.team_id = restored_team if restored_team in ["red", "blue"] else ""
 		player.kill_streak = maxi(0, int(restored.get("kill_streak", 0)))
@@ -917,6 +941,9 @@ func _server_authenticate(ticket: String) -> void:
 		var room: Dictionary = _rooms[restored_room]
 		room.members[user_id] = peer_id
 		player.apply_event(str(room.event_id))
+		if room.has("match"):
+			player.movement_locked = bool(room.match.movement_locked())
+			player.owned_weapons[WEAPON_CATALOG.FREE_ID] = true
 		_rooms[restored_room] = room
 		_user_rooms[user_id] = restored_room
 		_last_room_code = restored_room
@@ -1074,9 +1101,59 @@ func _server_select_weapon(weapon_id: String) -> void:
 	var player = _server_players[peer_id]
 	if player.is_dead:
 		return
+	# Round-based competitive rooms only let a player hold what they own (the free pistol or a purchase).
+	var select_room: Dictionary = _rooms.get(str(_user_rooms.get(str(_peer_users[peer_id]), "")), {})
+	if select_room.has("match") and not player.owned_weapons.has(weapon_id):
+		return
 	if player.equipped_weapon_id != weapon_id:
 		player.reload_until_ms = 0
 	player.equipped_weapon_id = weapon_id
+
+## Ask the server to buy a weapon (round-based competitive rooms, freeze time or warm-up only).
+func request_buy_weapon(weapon_id: String) -> void:
+	if is_authenticated and not is_dedicated_server and WEAPON_STATS.has(weapon_id):
+		rpc_id(1, "_server_buy_weapon", weapon_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _server_buy_weapon(weapon_id: String) -> void:
+	if not multiplayer.is_server() or not WEAPON_STATS.has(weapon_id):
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peer_users.has(peer_id) or not _server_players.has(peer_id) or not _allow_action(peer_id, "buy", 120):
+		return
+	var room_code := str(_user_rooms.get(str(_peer_users[peer_id]), ""))
+	if not _rooms.has(room_code):
+		return
+	var reason := _comp_try_buy(_rooms[room_code], _server_players[peer_id], weapon_id)
+	if not reason.is_empty():
+		rpc_id(peer_id, "_client_room_error", reason)
+
+## The whole purchase rule, apart from the network: returns "" when `player` bought `weapon_id` (it is paid,
+## owned and equipped), otherwise the reason it was refused.
+func _comp_try_buy(room: Dictionary, player, weapon_id: String) -> String:
+	if not room.has("match"):
+		return "Buying is only available in COMPETITIVE matches"
+	var round_state = room.match
+	if not round_state.can_buy():
+		return "You can only buy during freeze time"
+	if player.is_dead:
+		return "You cannot buy while dead"
+	if not WEAPON_STATS.has(weapon_id):
+		return "Unknown weapon"
+	if player.owned_weapons.has(weapon_id):
+		player.equipped_weapon_id = weapon_id
+		player.reload_until_ms = 0
+		return ""
+	var price := WEAPON_CATALOG.price(weapon_id)
+	if not COMPETITIVE_MATCH.can_afford(int(player.money), price):
+		return "Not enough money (%d needed)" % price
+	player.money = COMPETITIVE_MATCH.add_money(int(player.money), -price)
+	player.owned_weapons[weapon_id] = true
+	player.equipped_weapon_id = weapon_id
+	player.reload_until_ms = 0
+	if str(round_state.phase) == COMPETITIVE_MATCH.PHASE_WARMUP:
+		player.money = COMPETITIVE_MATCH.MONEY_CAP # warm-up is for trying everything
+	return ""
 
 func _lag_position(peer_id: int, rewind_ms: int, fallback: Vector3) -> Vector3:
 	var history = _pos_history.get(peer_id)
@@ -1119,7 +1196,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 		return
 	var user_id := str(_peer_users[peer_id])
 	var room_code := str(_user_rooms.get(user_id, ""))
-	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)):
+	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)) or not room_combat_allowed(_rooms[room_code]):
 		return
 	var shooter = _server_players[peer_id]
 	if shooter.is_dead or now < shooter.reload_until_ms or str(shooter.event_id) == "FREEZE_FRAME" or str(shooter.equipped_weapon_id) != weapon_id:
@@ -1194,6 +1271,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 			shooter.kill_streak += 1
 			shooter.best_kill_streak = maxi(shooter.best_kill_streak, shooter.kill_streak)
 			_award_kill_xp(room_code, shooter)
+			_award_kill_money(room_code, shooter, str(weapon["class"]))
 			target.deaths += 1
 			target.kill_streak = 0
 			target.killer_peer = peer_id
@@ -1253,7 +1331,7 @@ func _server_throw_grenade(direction: Vector3) -> void:
 	_server_players[peer_id].spawn_protect_left = 0.0
 	var user_id := str(_peer_users[peer_id])
 	var room_code := str(_user_rooms.get(user_id, ""))
-	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)):
+	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)) or not room_combat_allowed(_rooms[room_code]):
 		return
 	var thrower = _server_players[peer_id]
 	if thrower.is_dead or str(thrower.event_id) == "FREEZE_FRAME":
@@ -1344,6 +1422,7 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 					_server_players[owner_peer].kill_streak += 1
 					_server_players[owner_peer].best_kill_streak = maxi(_server_players[owner_peer].best_kill_streak, _server_players[owner_peer].kill_streak)
 					_award_kill_xp(room_code, _server_players[owner_peer])
+					_award_kill_money(room_code, _server_players[owner_peer], "grenade")
 					_award_killstreak(room_code, owner_peer)
 					_broadcast_kill_feed(room_code, owner_peer, target_peer, "GRENADE")
 				_server_players[owner_peer].score += 8 + (45 if killed else 0)
@@ -1353,6 +1432,14 @@ func _server_detonate_grenade(room_code: String, grenade: Dictionary) -> void:
 		if member_peer > 0:
 			rpc_id(member_peer, "_client_grenade_explode", int(grenade.get("id", 0)), blast_position)
 
+
+
+## Money for a kill in a competitive match (more for close-range weapons, little for the sniper).
+func _award_kill_money(room_code: String, player, weapon_class: String) -> void:
+	if not _rooms.has(room_code) or not _rooms[room_code].has("match"):
+		return
+	var reward: int = COMPETITIVE_MATCH.GRENADE_KILL_REWARD if weapon_class == "grenade" else COMPETITIVE_MATCH.kill_reward(weapon_class)
+	player.money = COMPETITIVE_MATCH.add_money(int(player.money), reward)
 
 
 ## XP for a kill: a flat amount plus a small bonus that grows with the current kill streak.
@@ -1599,13 +1686,25 @@ func _room_slot_available(user_id: String) -> bool:
 	var own_code := str(_user_rooms.get(user_id, ""))
 	return _rooms.has(own_code) and _rooms[own_code].members.size() <= 1
 
+static func _initial_round_left(mode: String) -> float:
+	if mode == "competitive":
+		return COMPETITIVE_MATCH.LIVE_SECONDS
+	return 180.0 if mode == "demolition" else ROUND_SECONDS
+
 func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
 	map_index = ARENA_LAYOUT.sanitize_map(map_index)
+	var room := _new_room_base(code, owner_uid, public_room, mode, map_index)
+	if _sanitize_mode(mode) == "competitive":
+		room["match"] = COMPETITIVE_MATCH.new()
+		room["comp_planted"] = false
+	return room
+
+func _new_room_base(code: String, owner_uid: String, public_room: bool, mode: String, map_index: int) -> Dictionary:
 	return {
 		"code": code, "owner_uid": owner_uid, "is_public": public_room, "mode": _sanitize_mode(mode), "map_index": map_index, "grenades": [],
 		"max_players": ROOM_CAPACITY, "members": {},
 		"event_id": "", "event_left": 0.0,
-		"event_clock": MEME_EVENTS.next_gap(_rng, false, true), "event_cooldowns": {}, "event_fail_streak": 0, "event_history": [], "previous_event": "", "round_left": 180.0 if _sanitize_mode(mode) == "demolition" else ROUND_SECONDS,
+		"event_clock": MEME_EVENTS.next_gap(_rng, false, true), "event_cooldowns": {}, "event_fail_streak": 0, "event_history": [], "previous_event": "", "round_left": _initial_round_left(_sanitize_mode(mode)),
 		"round_id": str(Time.get_unix_time_from_system()) + "-" + code,
 		"started_at_ms": Time.get_ticks_msec(),
 		"round_finished": false,
@@ -1696,7 +1795,7 @@ func _assign_user_to_room(user_id: String, peer_id: int, code: String) -> void:
 		return
 	var room: Dictionary = _rooms[code]
 	room.members[user_id] = peer_id
-	if _sanitize_mode(str(room.get("mode", "ffa"))) in ["team_deathmatch", "king_of_the_hill", "demolition"]:
+	if _sanitize_mode(str(room.get("mode", "ffa"))) in ["team_deathmatch", "king_of_the_hill", "demolition", "competitive"]:
 		var red_count := 0
 		var blue_count := 0
 		for member_uid in room.members.keys():
@@ -1745,6 +1844,8 @@ func _reset_player_for_round(user_id: String, peer_id: int, code: String, room: 
 	_server_players[peer_id].collection_counts.clear()
 	_server_players[peer_id].secret_404_found = false
 	_server_players[peer_id].apply_event(str(room.event_id))
+	if room.has("match"):
+		_comp_init_player(_server_players[peer_id], room)
 
 func _server_remove_from_room(user_id: String) -> void:
 	var old_code := str(_user_rooms.get(user_id, ""))
@@ -1905,22 +2006,25 @@ func _server_process_rooms(delta: float) -> void:
 			_rooms[code] = room
 			continue
 		room = _server_step_grenades(str(code), room, delta)
-		room = _server_step_objective(str(code), room, delta)
-		room.round_left = maxf(0.0, float(room.round_left) - delta)
-		# Keep the round active until the fuse is resolved, even when the plant
-		# timer runs out. The HUD displays the bomb fuse during this interval.
-		if bool(room.get("bomb_planted", false)) and str(room.get("objective_winner_team", "")).is_empty():
-			room.round_left = maxf(0.01, float(room.round_left))
-		if str(room.get("mode", "")) == "demolition" and not bool(room.get("bomb_planted", false)) and float(room.round_left) <= 0.0 and str(room.get("objective_winner_team", "")).is_empty():
-			room.objective_winner_team = "blue"
-			room.objective_result = "DEFENDERS SURVIVED"
+		if is_competitive_room(room):
+			room = _server_step_competitive(str(code), room, delta)
+		else:
+			room = _server_step_objective(str(code), room, delta)
+			room.round_left = maxf(0.0, float(room.round_left) - delta)
+			# Keep the round active until the fuse is resolved, even when the plant
+			# timer runs out. The HUD displays the bomb fuse during this interval.
+			if bool(room.get("bomb_planted", false)) and str(room.get("objective_winner_team", "")).is_empty():
+				room.round_left = maxf(0.01, float(room.round_left))
+			if str(room.get("mode", "")) == "demolition" and not bool(room.get("bomb_planted", false)) and float(room.round_left) <= 0.0 and str(room.get("objective_winner_team", "")).is_empty():
+				room.objective_winner_team = "blue"
+				room.objective_result = "DEFENDERS SURVIVED"
 		_server_step_meme_event(str(code), room, delta)
 		for uid in room.members.keys():
 			var respawn_peer := int(room.members[uid])
 			if respawn_peer <= 0 or not _server_players.has(respawn_peer):
 				continue
 			var respawn_player = _server_players[respawn_peer]
-			if respawn_player.is_dead and str(room.get("mode", "")) != "demolition":
+			if respawn_player.is_dead and _respawns_allowed(room):
 				respawn_player.respawn_left = maxf(0.0, respawn_player.respawn_left - delta)
 				if respawn_player.respawn_left <= 0.0:
 					respawn_player.respawn_at(_pick_spawn(str(code), respawn_player, respawn_peer))
@@ -1947,7 +2051,7 @@ func _server_process_rooms(delta: float) -> void:
 				room.hill_points_red = float(room.hill_points_red) + delta
 			elif float(room.hill_control) <= -100.0 and blue_inside > 0 and red_inside == 0:
 				room.hill_points_blue = float(room.hill_points_blue) + delta
-		if float(room.round_left) <= 0.0 and not bool(room.round_finished):
+		if float(room.round_left) <= 0.0 and not bool(room.round_finished) and (not is_competitive_room(room) or str(room.match.phase) == COMPETITIVE_MATCH.PHASE_MATCH_END):
 			room.round_finished = true
 			room["snap_counter"] = 0
 			var red_kills := 0
@@ -1976,10 +2080,13 @@ func _server_process_rooms(delta: float) -> void:
 			elif str(room.mode) == "demolition":
 				red_kills = 1 if str(room.get("objective_winner_team", "")) == "red" else 0
 				blue_kills = 1 if str(room.get("objective_winner_team", "")) == "blue" else 0
+			elif is_competitive_room(room):
+				red_kills = int(room.match.score_red)
+				blue_kills = int(room.match.score_blue)
 			for member_uid in room.members.keys():
 				var member_peer := int(room.members[member_uid])
 				var outcome := "draw"
-				if str(room.mode) in ["team_deathmatch", "king_of_the_hill", "demolition"]:
+				if str(room.mode) in ["team_deathmatch", "king_of_the_hill", "demolition", "competitive"]:
 					if red_kills > blue_kills:
 						outcome = "win" if _server_players.has(member_peer) and str(_server_players[member_peer].team_id) == "red" else "loss"
 					elif blue_kills > red_kills:
@@ -2009,6 +2116,202 @@ func _server_process_rooms(delta: float) -> void:
 		_snapshot_accumulator = 0.0
 		for code in _rooms.keys():
 			_broadcast_snapshot(str(code))
+
+## ---- Round-based competitive match (room["match"], scripts/competitive_match.gd) -------------------
+
+## Dead players come back only in warm-up; in a competitive match everybody returns at the next round.
+func _respawns_allowed(room: Dictionary) -> bool:
+	var mode := str(room.get("mode", ""))
+	if mode == "demolition":
+		return false
+	if room.has("match"):
+		return str(room.match.phase) == COMPETITIVE_MATCH.PHASE_WARMUP
+	return true
+
+## How many players the team has, counting a disconnected player whose seat is still held for the reconnect.
+func _comp_team_count(room: Dictionary, team: String) -> int:
+	var count := 0
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0 and _server_players.has(peer):
+			if str(_server_players[peer].team_id) == team:
+				count += 1
+		elif peer <= 0 and _sessions.has(uid) and str(_sessions[uid].get("team_id", "")) == team:
+			count += 1
+	return count
+
+## Every connected player of the room (optionally of one team) as server player nodes.
+func _comp_players(room: Dictionary, team: String = "") -> Array:
+	var result: Array = []
+	for uid in room.members.keys():
+		var peer := int(room.members[uid])
+		if peer > 0 and _server_players.has(peer):
+			var member = _server_players[peer]
+			if team.is_empty() or str(member.team_id) == team:
+				result.append(member)
+	return result
+
+func _comp_apply_phase_flags(room: Dictionary) -> void:
+	var locked: bool = bool(room.match.movement_locked())
+	for member in _comp_players(room):
+		member.movement_locked = locked
+
+## A fresh bank and only the free pistol: the start of a match and of the second half.
+func _comp_reset_economy(room: Dictionary, money: int) -> void:
+	for member in _comp_players(room):
+		member.money = money
+		member.owned_weapons = {WEAPON_CATALOG.FREE_ID: true}
+		member.equipped_weapon_id = WEAPON_CATALOG.FREE_ID
+		member.reload_until_ms = 0
+
+## Sets up a player that enters (or re-enters) a competitive room: warm-up gives a full bank to try
+## everything; a match in progress gives the starting money and makes the newcomer wait for the next round.
+func _comp_init_player(player, room: Dictionary) -> void:
+	var round_state = room.match
+	player.owned_weapons = {WEAPON_CATALOG.FREE_ID: true}
+	player.equipped_weapon_id = WEAPON_CATALOG.FREE_ID
+	player.money = COMPETITIVE_MATCH.MONEY_CAP if str(round_state.phase) == COMPETITIVE_MATCH.PHASE_WARMUP else COMPETITIVE_MATCH.START_MONEY
+	player.movement_locked = bool(round_state.movement_locked())
+	var waits_for_next_round: bool = str(round_state.phase) in [COMPETITIVE_MATCH.PHASE_LIVE, COMPETITIVE_MATCH.PHASE_ROUND_END, COMPETITIVE_MATCH.PHASE_HALFTIME, COMPETITIVE_MATCH.PHASE_MATCH_END]
+	if waits_for_next_round:
+		player.is_dead = true
+		player.health = 0.0
+		player.respawn_left = 0.0
+		player.killer_peer = 0
+
+func _server_step_competitive(code: String, room: Dictionary, delta: float) -> Dictionary:
+	var round_state = room.match
+	var phase := str(round_state.phase)
+	if phase == COMPETITIVE_MATCH.PHASE_MATCH_END:
+		room.round_left = 0.0 # hands over to the common match-end handling below
+		return room
+	var red_count := _comp_team_count(room, "red")
+	var blue_count := _comp_team_count(room, "blue")
+	if phase == COMPETITIVE_MATCH.PHASE_WARMUP:
+		room.round_left = COMPETITIVE_MATCH.LIVE_SECONDS
+		if red_count > 0 and blue_count > 0:
+			_comp_reset_economy(room, COMPETITIVE_MATCH.START_MONEY)
+			room = _comp_handle_events(code, room, round_state.begin_match())
+		return room
+	if red_count == 0 or blue_count == 0:
+		return _comp_abort_to_warmup(code, room)
+	var events: Array[String] = []
+	if phase == COMPETITIVE_MATCH.PHASE_LIVE:
+		room = _server_step_objective(code, room, delta)
+		if bool(room.get("bomb_planted", false)):
+			room["comp_planted"] = true
+		var winner := str(room.get("objective_winner_team", ""))
+		if winner.is_empty():
+			events = round_state.tick(delta)
+			if "round_timeout" in events:
+				events.erase("round_timeout")
+				# The defenders hold when the clock runs out, unless the core is armed: then the fuse decides.
+				if not bool(room.get("bomb_planted", false)):
+					winner = "blue"
+					room.objective_winner_team = "blue"
+					room.objective_result = "TIME EXPIRED • DEFENDERS HOLD"
+		if not winner.is_empty():
+			room = _comp_end_round(code, room, winner)
+			return room
+	else:
+		events = round_state.tick(delta)
+	room.round_left = maxf(0.01, float(round_state.phase_left))
+	return _comp_handle_events(code, room, events)
+
+## Acts on what the match clock reported (see CompetitiveMatch.tick).
+func _comp_handle_events(code: String, room: Dictionary, events: Array) -> Dictionary:
+	var round_state = room.match
+	for event in events:
+		match str(event):
+			"next_round":
+				room = _comp_prepare_round(code, room)
+			"halftime":
+				_comp_swap_sides(room)
+			"match_end":
+				room.round_left = 0.0
+	# Only the end of the whole match may take the common round clock to zero.
+	room.round_left = maxf(0.01, float(round_state.phase_left)) if str(round_state.phase) != COMPETITIVE_MATCH.PHASE_MATCH_END else 0.0
+	_comp_apply_phase_flags(room)
+	if not events.is_empty():
+		_broadcast_room_state(code)
+	return room
+
+## Everybody back on their team's spawn, full health; survivors keep their weapons, the fallen get the pistol.
+func _comp_prepare_round(code: String, room: Dictionary) -> Dictionary:
+	room.objective_winner_team = ""
+	room.objective_result = "PLANT THE ENERGY CORE"
+	room.bomb_planted = false
+	room.bomb_site = ""
+	room.bomb_fuse = 0.0
+	room.objective_interactor = 0
+	room.objective_action = ""
+	room.objective_progress = 0.0
+	room["comp_planted"] = false
+	room.grenades = []
+	room.round_id = str(Time.get_unix_time_from_system()) + "-" + code + "-r" + str(int(room.match.round_no))
+	var slots := {"red": 0, "blue": 0}
+	var map_index := int(room.get("map_index", 0))
+	for member in _comp_players(room):
+		var team := str(member.team_id)
+		if member.is_dead:
+			member.owned_weapons = {WEAPON_CATALOG.FREE_ID: true}
+		if not member.owned_weapons.has(member.equipped_weapon_id):
+			member.equipped_weapon_id = WEAPON_CATALOG.FREE_ID
+		var slot := int(slots.get(team, 0))
+		slots[team] = slot + 1
+		member.set_physics_process(true)
+		member.respawn_at(_comp_spawn_for(map_index, team, slot))
+		member.spawn_protect_left = 0.0
+		member.emote_id = ""
+	return room
+
+## Where the `slot`-th player of `team` starts a round (a hook so tests can bring both teams together).
+func _comp_spawn_for(map_index: int, team: String, slot: int) -> Vector3:
+	return ARENA_LAYOUT.spawn_position(map_index, team, slot % 8)
+
+## Half-time: colours (and with them attack / defence) swap, banks and weapons reset.
+func _comp_swap_sides(room: Dictionary) -> void:
+	for member in _comp_players(room):
+		member.team_id = "blue" if str(member.team_id) == "red" else ("red" if str(member.team_id) == "blue" else "")
+	_comp_reset_economy(room, COMPETITIVE_MATCH.START_MONEY)
+
+func _comp_end_round(code: String, room: Dictionary, winner: String) -> Dictionary:
+	var round_state = room.match
+	var rewards: Dictionary = round_state.end_round(winner, str(room.get("objective_result", "")), bool(room.get("comp_planted", false)))
+	if (rewards.events as Array).is_empty():
+		return room
+	for member in _comp_players(room):
+		var team := str(member.team_id)
+		if team == "red" or team == "blue":
+			member.money = COMPETITIVE_MATCH.add_money(int(member.money), int(rewards[team]))
+	room.grenades = []
+	room.round_left = maxf(0.01, float(round_state.phase_left))
+	_comp_apply_phase_flags(room)
+	_broadcast_room_state(code)
+	return room
+
+## A team emptied out (everybody left): the match cannot go on, so go back to warm-up with a full bank.
+func _comp_abort_to_warmup(code: String, room: Dictionary) -> Dictionary:
+	room.match.reset()
+	room.objective_winner_team = ""
+	room.objective_result = "PLANT THE ENERGY CORE"
+	room.bomb_planted = false
+	room.bomb_site = ""
+	room.bomb_fuse = 0.0
+	room.objective_interactor = 0
+	room.objective_action = ""
+	room.objective_progress = 0.0
+	room["comp_planted"] = false
+	room.grenades = []
+	room.round_left = COMPETITIVE_MATCH.LIVE_SECONDS
+	_comp_reset_economy(room, COMPETITIVE_MATCH.MONEY_CAP)
+	for member in _comp_players(room):
+		member.movement_locked = false
+		if member.is_dead:
+			member.respawn_at(_pick_spawn(code, member, int(member.get_instance_id() % 997)))
+	_broadcast_room_state(code)
+	return room
+
 
 func _server_step_meme_event(code: String, room: Dictionary, delta: float) -> void:
 	var alive: Array[int] = []
@@ -2189,6 +2492,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"equipped_weapon_id": player.equipped_weapon_id, "skin_id": str(player.skins.get(player.equipped_weapon_id, "")), "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
 			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
+			"money": int(player.money), "owned_mask": WEAPON_CATALOG.owned_mask(player.owned_weapons),
 			"ping": int(_peer_ping.get(peer_id, 0)),
 			"input_seq": int(_last_input_seq.get(peer_id, 0)), "input_age_ms": maxi(0, now_ms - int(_last_input_ms.get(peer_id, now_ms)))
 		}
@@ -2232,6 +2536,8 @@ func _broadcast_room_state(code: String) -> void:
 		})
 	var state := {"code": code, "is_public": bool(room.is_public), "mode": str(room.get("mode", "ffa")), "map_index": int(room.get("map_index", 0)), "members": roster, "max_players": int(room.max_players)}
 	state.merge(_vote_state(room))
+	if room.has("match"):
+		state["match"] = room.match.to_dict()
 	for user_id in room.members.keys():
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:
@@ -2275,7 +2581,7 @@ func _start_next_round(code: String, room: Dictionary) -> Dictionary:
 	room.vote_options = []
 	room.votes = {}
 	var mode := str(room.get("mode", "ffa"))
-	room.round_left = 180.0 if mode == "demolition" else ROUND_SECONDS
+	room.round_left = _initial_round_left(mode)
 	room.round_id = str(Time.get_unix_time_from_system()) + "-" + code + "-" + str(room.round_no)
 	room.started_at_ms = Time.get_ticks_msec()
 	room.round_finished = false
@@ -2291,6 +2597,9 @@ func _start_next_round(code: String, room: Dictionary) -> Dictionary:
 	room.hill_points_red = 0.0
 	room.hill_points_blue = 0.0
 	room.grenades = []
+	if room.has("match"):
+		room.match.reset()
+		room["comp_planted"] = false
 	room.persisted = {}
 	room.persisting = {}
 	room.erase("reports")

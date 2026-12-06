@@ -75,12 +75,13 @@ const PANEL := FPS_UI.PANEL
 const ACCENT := FPS_UI.ACCENT
 const MUTED := FPS_UI.MUTED
 
-const MODE_IDS := ["ffa", "team_deathmatch", "king_of_the_hill", "demolition"]
+const MODE_IDS := ["ffa", "team_deathmatch", "king_of_the_hill", "demolition", "competitive"]
 const MODE_COLORS := {
 	"ffa": Color("#25D7C2"),
 	"team_deathmatch": Color("#4DA3FF"),
 	"king_of_the_hill": Color("#FFC36B"),
-	"demolition": Color("#FF4D5E")
+	"demolition": Color("#FF4D5E"),
+	"competitive": Color("#B58CFF")
 }
 ## One accent color per map, in the same order as ArenaLayout.MAP_NAMES.
 const MAP_COLORS := [Color("#D9A441")]
@@ -627,6 +628,8 @@ func _mode_title(mode_id: String) -> String:
 		"demolition":
 			# Same wording as the in-game Bomb Rush objective: BOMB RUSH • PLANT / DEFUSE.
 			return _t("mode_bomb")
+		"competitive":
+			return _t("mode_comp")
 	return mode_id.to_upper()
 
 func _mode_description(mode_id: String) -> String:
@@ -639,6 +642,8 @@ func _mode_description(mode_id: String) -> String:
 			return _t("mode_desc_koth")
 		"demolition":
 			return _t("mode_desc_bomb")
+		"competitive":
+			return _t("mode_desc_comp")
 	return ""
 
 func _render_play_tab() -> void:

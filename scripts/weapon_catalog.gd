@@ -26,6 +26,15 @@ const ORDER: Array[String] = [
 	"combat_shotgun", "double_barrel", "revolver", "marksman", "sniper",
 ]
 
+## What a weapon costs in the round-based competitive mode (money, see competitive_match.gd). The service
+## pistol is free: everybody starts every life with it. Other modes ignore prices.
+const PRICES := {
+	"pistol": 0, "revolver": 600, "double_barrel": 900, "pump_shotgun": 1100, "smg": 1200,
+	"combat_shotgun": 1700, "carbine": 1800, "marksman": 2500, "assault_rifle": 2700, "sniper": 4750,
+}
+## The weapon every player carries for free in the competitive mode.
+const FREE_ID := "pistol"
+
 const WEAPONS := {
 	"pistol": {
 		"name": "SERVICE PISTOL", "role": "Sidearm", "class": "pistol",
@@ -88,6 +97,27 @@ const WEAPONS := {
 		"grip": Vector2(0.26, 0.40), "fore": Vector2(0.51, 0.72), "bore": 0.82, "sight": 1.0, "reload": "bolt", "reload_seconds": 2.7,
 	},
 }
+
+
+static func price(weapon_id: String) -> int:
+	return int(PRICES.get(weapon_id, 0))
+
+
+## Bit `index` of the mask is set when ORDER[index] is owned; one small integer carries a whole loadout.
+static func owned_mask(owned: Dictionary) -> int:
+	var mask := 0
+	for index in range(ORDER.size()):
+		if owned.has(ORDER[index]):
+			mask |= 1 << index
+	return mask
+
+
+static func owned_from_mask(mask: int) -> Array[String]:
+	var result: Array[String] = []
+	for index in range(ORDER.size()):
+		if mask & (1 << index) != 0:
+			result.append(ORDER[index])
+	return result
 
 
 static func has(weapon_id: String) -> bool:
