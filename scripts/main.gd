@@ -611,7 +611,7 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
 	player.stamina = float(state.get("stamina", player.stamina))
-	player.health = float(state.get("health", player.health))
+	player.apply_server_health(float(state.get("health", player.health)))
 	player.set_combat_dead(bool(state.get("dead", false)))
 	player.respawn_left = float(state.get("respawn_left", 0.0))
 	player.set_swimming(bool(state.get("is_swimming", false)))

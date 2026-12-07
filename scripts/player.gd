@@ -571,6 +571,13 @@ func view_camera() -> Camera3D:
 	return _camera
 
 
+## Health from the server: a drop makes the third-person body wince (the hurt face and flinch other players see).
+func apply_server_health(value: float) -> void:
+	if value < health - 0.5 and not is_dead and is_instance_valid(_avatar):
+		_avatar.flinch(Vector3.ZERO, clampf((health - value) / 40.0, 0.4, 1.3))
+	health = value
+
+
 func set_combat_dead(dead: bool) -> void:
 	if dead == is_dead:
 		return

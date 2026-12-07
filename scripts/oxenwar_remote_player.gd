@@ -378,6 +378,9 @@ func _process(delta: float) -> void:
 	CharacterMotionRig.animate(_motion_rig, _motion_clock, estimated_speed, _grounded or not _result_pose.is_empty(), _sliding and _result_pose.is_empty(), pose, delta, hold)
 	if is_instance_valid(_avatar):
 		_avatar.visible = _visual.visible
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if camera != null and _avatar.visible:
+			_avatar.set_face_distance(camera.global_position.distance_to(global_position), bool(Engine.get_meta("oxenwar_low_quality", OS.has_feature("mobile"))))
 		var avatar_emote := pose if _avatar.EMOTE_CLIPS.has(pose) else ""
 		_avatar.update_pose(delta, estimated_speed, global_transform.basis.inverse() * ground_velocity, _grounded or not _result_pose.is_empty(), _sliding and _result_pose.is_empty(), avatar_emote, armed, _reload_left > 0.0)
 	_weapon_kick = move_toward(_weapon_kick, 0.0, delta * 7.0)

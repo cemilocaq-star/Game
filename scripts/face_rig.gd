@@ -43,6 +43,21 @@ var _quirk_side := 1.0
 var _smile_state := Vector3(99.0, 99.0, 99.0)
 var _smile_mesh: ArrayMesh
 var _last_offsets: Dictionary = {}
+## Level of detail (see face_expression.gd lod): beyond the far limit nothing of the face is drawn or updated,
+## in between it is updated every `_interval` seconds.
+var _detail := true
+var _interval := 0.0
+var _accumulated := 0.0
+var _last_pose: Dictionary = {}
+var _last_gaze := Vector2(99.0, 99.0)
+var _last_expression := ""
+var _last_ko := false
+var _last_blinking := false
+## How many times the parts were actually moved (skipped while the face is settled) and how many updates ran.
+var apply_count := 0
+var update_count := 0
+## Quality measurements only: apply every frame even when settled.
+var always_apply := false
 
 
 ## Finds the face parts under `root` (a built soldier's skeleton) for the given look. False when it has no face.
@@ -136,10 +151,51 @@ func _targets(pose: Dictionary, quirk: Dictionary) -> Dictionary:
 	}
 
 
+## Level of detail for the current camera distance. Far away the face parts are hidden (and cost nothing).
+func set_lod(detail: bool, interval: float) -> void:
+	_interval = interval
+	if detail == _detail:
+		return
+	_detail = detail
+	if detail:
+		for part_name in _parts:
+			(_parts[part_name] as Node3D).visible = true
+		snap(expression)
+	else:
+		for part_name in _parts:
+			(_parts[part_name] as Node3D).visible = false
+
+
+func has_detail() -> bool:
+	return _detail
+
+
+## Jumps every spring straight to the pose of `new_expression` (no transition), e.g. after the face was hidden.
+func snap(new_expression: String) -> void:
+	expression = new_expression
+	_pose_targets_reset(FACE.resolve(look, new_expression))
+	_last_gaze = Vector2(99.0, 99.0)
+	_apply(_last_pose)
+
+
+func _pose_targets_reset(pose: Dictionary) -> void:
+	_x = _targets(pose, {})
+	for spring_name in SPRING_NAMES:
+		_v[spring_name] = 0.0
+	_last_pose = pose
+
+
 ## Moves the face toward `new_expression` and applies it. Call every frame.
 func update(delta: float, new_expression: String) -> void:
 	expression = new_expression
-	var dt := minf(delta, 0.05)
+	if not _detail:
+		return
+	_accumulated += delta
+	if _interval > 0.0 and _accumulated < _interval:
+		return
+	var dt := minf(_accumulated, 0.12)
+	_accumulated = 0.0
+	update_count += 1
 	var pose := FACE.resolve(look, expression)
 	var offsets := _update_quirk(dt)
 	_update_gaze(dt, offsets)
@@ -154,6 +210,19 @@ func update(delta: float, new_expression: String) -> void:
 			velocity += (SPRING_K * (float(targets[spring_name]) - position) - SPRING_C * velocity) * sub
 			_x[spring_name] = position + velocity * sub
 			_v[spring_name] = velocity
+	_last_pose = pose
+	# Settled and nothing else moving: the parts are already where they should be.
+	var activity := 0.0
+	for spring_name in SPRING_NAMES:
+		activity += absf(float(_v[spring_name])) + absf(float(targets[spring_name]) - float(_x[spring_name]))
+	var ko := float(pose.get("ko", 0.0)) > 0.5
+	if not always_apply and activity < 0.0004 and gaze.distance_to(_last_gaze) < 0.0005 and _blink_phase < 0.0 and not _last_blinking and expression == _last_expression and ko == _last_ko:
+		return
+	_last_gaze = gaze
+	_last_expression = expression
+	_last_ko = ko
+	_last_blinking = _blink_phase >= 0.0
+	apply_count += 1
 	_apply(pose)
 
 

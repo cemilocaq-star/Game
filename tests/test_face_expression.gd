@@ -34,6 +34,7 @@ func _run() -> void:
 		_test_soldier(outfit, OUTFITS[outfit])
 	_test_blink_and_gaze_habits()
 	_test_avatar_picks_faces()
+	_test_running_and_lod()
 	if failures.is_empty():
 		print("PASS: face rules, distinct expressions per look (masks too), smooth springs, blinks, glances, quirks and avatar triggers")
 		quit(0)
@@ -43,19 +44,32 @@ func _run() -> void:
 		quit(1)
 
 
+func _state(overrides: Dictionary = {}) -> Dictionary:
+	var state := {"dead": false, "hurt_left": 0.0, "air_seconds": 0.0, "startle_left": 0.0, "land_left": 0.0, "cheering": false, "sulking": false, "shooting": false, "running": false}
+	state.merge(overrides, true)
+	return state
+
+
 func _test_rules() -> void:
-	_check(FACE.choose(false, 0.0, 0.0, 0.0, false, false, false) == "neutral", "calm is neutral")
-	_check(FACE.choose(true, 0.5, 5.0, 0.5, true, true, true) == "dead", "knocked out beats everything")
-	_check(FACE.choose(false, 0.3, 5.0, 0.5, true, false, true) == "hurt", "a fresh hit beats a fall, surprise, cheering and shooting")
-	_check(FACE.choose(false, 0.0, 1.0, 0.5, false, false, false) == "fall", "a long fall screams (beats surprise)")
-	_check(FACE.choose(false, 0.0, 0.5, 0.0, false, false, false) == "neutral", "a normal jump (0.5 s in the air) is not a fall")
-	_check(FACE.choose(false, 0.0, 0.0, 0.5, true, true, true) == "surprise", "surprise beats the result pose and shooting")
-	_check(FACE.choose(false, 0.0, 0.0, 0.0, true, true, true) == "sad", "sulking beats cheering")
-	_check(FACE.choose(false, 0.0, 0.0, 0.0, true, false, true) == "cheer", "cheering beats shooting")
-	_check(FACE.choose(false, 0.0, 0.0, 0.0, false, false, true) == "focus", "shooting makes a focused face")
+	_check(FACE.choose(_state()) == "neutral", "calm is neutral")
+	_check(FACE.choose(_state({"dead": true, "hurt_left": 0.5, "air_seconds": 5.0, "startle_left": 0.5, "cheering": true, "sulking": true, "shooting": true, "running": true})) == "dead", "knocked out beats everything")
+	_check(FACE.choose(_state({"hurt_left": 0.3, "air_seconds": 5.0, "startle_left": 0.5, "cheering": true, "shooting": true})) == "hurt", "a fresh hit beats a fall, surprise, cheering and shooting")
+	_check(FACE.choose(_state({"air_seconds": 1.0, "startle_left": 0.5, "land_left": 0.2})) == "fall", "a long fall screams (beats surprise)")
+	_check(FACE.choose(_state({"land_left": 0.2, "startle_left": 0.5, "cheering": true})) == "land", "the landing wince beats surprise and cheering")
+	_check(FACE.choose(_state({"air_seconds": 0.5})) == "jump", "half a second in the air (a jump) shows the jump face")
+	_check(FACE.choose(_state({"air_seconds": 0.05})) == "neutral", "a 0.05 s blip in the air (a step) is ignored")
+	_check(FACE.choose(_state({"startle_left": 0.5, "cheering": true, "sulking": true, "shooting": true})) == "surprise", "surprise beats the result pose and shooting")
+	_check(FACE.choose(_state({"cheering": true, "sulking": true, "shooting": true})) == "sad", "sulking beats cheering")
+	_check(FACE.choose(_state({"cheering": true, "shooting": true, "air_seconds": 0.5})) == "cheer", "cheering beats the jump face and shooting")
+	_check(FACE.choose(_state({"shooting": true, "running": true, "air_seconds": 0.5})) == "jump", "the jump face beats shooting while in the air")
+	_check(FACE.choose(_state({"shooting": true, "running": true})) == "focus", "shooting while running makes a focused face")
+	_check(FACE.choose(_state({"running": true})) == "run", "running shows the effort face")
+	_check(FACE.running_with_hysteresis(false, 4.5) == false and FACE.running_with_hysteresis(false, 5.0) == true, "the running face starts at 5 m/s")
+	_check(FACE.running_with_hysteresis(true, 4.5) == true and FACE.running_with_hysteresis(true, 3.9) == false, "and ends below 4 m/s (no flicker between)")
+	_check(FACE.choose({}) == "neutral", "an empty state is neutral")
 	for expression in FACE.ALL:
 		_check(FACE.EXPRESSIONS.has(expression) and FACE.GAZE.has(expression), "%s has a pose and a gaze rule" % expression)
-	_check(FACE.ALL.size() == 8, "eight expressions")
+	_check(FACE.ALL.size() == 11 and FACE.EMOTIONS.size() == 8 and FACE.ACTIONS.size() == 3, "eight emotions and three moving-about faces")
 	_check(FACE.fixed_gaze("surprise") is Vector2 and (FACE.fixed_gaze("surprise") as Vector2).y > 0.2, "surprise looks up")
 	_check(FACE.fixed_gaze("hurt") is Vector2 and (FACE.fixed_gaze("hurt") as Vector2).y < -0.2, "a hurt face looks down")
 	_check(FACE.fixed_gaze("neutral") == null, "neutral eyes wander")
@@ -79,12 +93,23 @@ func _test_distinct_poses() -> void:
 		var masked := bool(FACE.personality(look).mask)
 		var minimum := 99.0
 		var minimum_pair := ""
-		for a in range(FACE.ALL.size()):
-			for b in range(a + 1, FACE.ALL.size()):
-				var distance := FACE.pose_distance(FACE.resolve(look, FACE.ALL[a]), FACE.resolve(look, FACE.ALL[b]), masked)
+		for a in range(FACE.EMOTIONS.size()):
+			for b in range(a + 1, FACE.EMOTIONS.size()):
+				var distance := FACE.pose_distance(FACE.resolve(look, FACE.EMOTIONS[a]), FACE.resolve(look, FACE.EMOTIONS[b]), masked)
 				if distance < minimum:
 					minimum = distance
-					minimum_pair = "%s/%s" % [FACE.ALL[a], FACE.ALL[b]]
+					minimum_pair = "%s/%s" % [FACE.EMOTIONS[a], FACE.EMOTIONS[b]]
+		for action in FACE.ACTIONS:
+			var from_neutral := FACE.pose_distance(FACE.resolve(look, action), FACE.resolve(look, "neutral"), masked)
+			_check(from_neutral >= 0.6, "%s: the %s face differs from neutral by only %.2f" % [look, action, from_neutral])
+			for emotion in FACE.EMOTIONS:
+				if emotion == "neutral":
+					continue
+				var from_emotion := FACE.pose_distance(FACE.resolve(look, action), FACE.resolve(look, emotion), masked)
+				_check(from_emotion >= 0.6, "%s: %s looks like %s (%.2f)" % [look, action, emotion, from_emotion])
+			for other in FACE.ACTIONS:
+				if other != action:
+					_check(FACE.pose_distance(FACE.resolve(look, action), FACE.resolve(look, other), masked) >= 0.6, "%s: %s and %s look alike" % [look, action, other])
 		var needed := 1.2 if masked else 1.5
 		_check(minimum >= needed, "%s (%s): the two most similar expressions %s differ by only %.2f (< %.1f)" % [look, "eyes and brows only" if masked else "full face", minimum_pair, minimum, needed])
 	# The looks have their own character: no two share the same personality numbers or the same quirk.
@@ -212,10 +237,12 @@ func _test_soldier(outfit: String, look: String) -> void:
 		_settle(rig, expression, 1.2)
 		signatures[expression] = _signature(rig)
 	var needed := 0.35
-	for a in range(FACE.ALL.size()):
-		for b in range(a + 1, FACE.ALL.size()):
-			var difference := _distance(signatures[FACE.ALL[a]], signatures[FACE.ALL[b]])
-			_check(difference >= needed, "%s: %s and %s look alike on the model (difference %.2f < %.2f)" % [label, FACE.ALL[a], FACE.ALL[b], difference, needed])
+	for a in range(FACE.EMOTIONS.size()):
+		for b in range(a + 1, FACE.EMOTIONS.size()):
+			var difference := _distance(signatures[FACE.EMOTIONS[a]], signatures[FACE.EMOTIONS[b]])
+			_check(difference >= needed, "%s: %s and %s look alike on the model (difference %.2f < %.2f)" % [label, FACE.EMOTIONS[a], FACE.EMOTIONS[b], difference, needed])
+	for action in FACE.ACTIONS:
+		_check(_distance(signatures[action], signatures["neutral"]) >= 0.1, "%s: the %s face is visible on the model next to neutral (%.2f)" % [label, action, _distance(signatures[action], signatures["neutral"])])
 
 	var brow_l: Node3D = rig.part("FaceBrowL")
 	var eye_l: Node3D = rig.part("FaceEyeL")
@@ -439,11 +466,17 @@ func _test_avatar_picks_faces() -> void:
 	idle.call(1.0)
 	_check(rig.expression == "neutral", "the hurt face wears off after %.1f s" % FACE.HURT_SECONDS)
 	idle.call(0.5, false)
-	_check(rig.expression == "neutral", "half a second in the air (a jump) keeps the face calm")
+	_check(rig.expression == "jump", "half a second in the air (a jump) shows the jump face (got %s)" % rig.expression)
 	idle.call(0.6, false)
 	_check(rig.expression == "fall", "a long fall screams (got %s)" % rig.expression)
 	idle.call(0.1, true)
-	_check(rig.expression == "neutral", "landing ends the scream")
+	_check(rig.expression == "land", "landing after a long fall winces (got %s)" % rig.expression)
+	idle.call(0.8, true)
+	_check(rig.expression == "neutral", "the landing wince wears off")
+	idle.call(0.3, false)
+	_check(rig.expression == "jump", "a jump shows the jump face (got %s)" % rig.expression)
+	idle.call(0.1, true)
+	_check(rig.expression == "neutral", "a short hop (0.3 s) lands without a wince (got %s)" % rig.expression)
 	avatar.startle()
 	idle.call(0.1)
 	_check(rig.expression == "surprise", "startle shows the surprised face")
@@ -466,4 +499,85 @@ func _test_avatar_picks_faces() -> void:
 	avatar.set_dead(false)
 	idle.call(0.1)
 	_check(rig.expression == "surprise", "waking up (respawn) starts with a surprised face (got %s)" % rig.expression)
+	avatar.queue_free()
+
+
+func _test_running_and_lod() -> void:
+	var avatar = _new_avatar("outfit_runner")
+	var rig = avatar.face
+	var move := func(seconds: float, speed: float) -> void:
+		for frame in range(int(seconds * 60.0)):
+			avatar.update_pose(DT, speed, Vector3(0, 0, speed), true, false, "", false, false)
+	move.call(0.3, 0.0)
+	_check(rig.expression == "neutral", "standing still: neutral")
+	move.call(0.3, 4.5)
+	_check(rig.expression == "neutral", "4.5 m/s is below the running threshold")
+	move.call(0.3, 6.0)
+	_check(rig.expression == "run", "6 m/s shows the running face (got %s)" % rig.expression)
+	move.call(0.3, 4.5)
+	_check(rig.expression == "run", "slowing to 4.5 m/s keeps the running face (hysteresis)")
+	move.call(0.3, 3.0)
+	_check(rig.expression == "neutral", "below 4 m/s the running face ends")
+	# A fast fall or landing (big total speed, no ground speed) is not sprinting.
+	for frame in range(60):
+		avatar.update_pose(DT, 14.0, Vector3.ZERO, true, false, "", false, false)
+	_check(rig.expression == "neutral", "vertical speed alone does not show the running face (got %s)" % rig.expression)
+	# Blinks and glances go on while running (the face is not frozen by moving).
+	rig._until_blink = 0.1
+	var blinked := false
+	for frame in range(120):
+		avatar.update_pose(DT, 8.0, Vector3(0, 0, 8.0), true, false, "", false, false)
+		blinked = blinked or rig.is_blinking()
+	_check(blinked, "the soldier still blinks while sprinting")
+	# Level of detail: close = every frame, far = hidden, hysteresis at the edge, low quality shrinks the limits.
+	var near: Dictionary = FACE.lod(5.0, false)
+	var mid: Dictionary = FACE.lod(30.0, false)
+	var far: Dictionary = FACE.lod(60.0, false)
+	var gone: Dictionary = FACE.lod(90.0, false)
+	_check(near.detail and near.interval == 0.0, "close soldiers update every frame")
+	_check(mid.detail and is_equal_approx(float(mid.interval), 0.05), "mid distance updates 20 times a second")
+	_check(far.detail and is_equal_approx(float(far.interval), 0.125), "far soldiers update 8 times a second")
+	_check(not gone.detail, "beyond 70 m no face is drawn")
+	_check(FACE.lod(72.0, false, true).detail and not FACE.lod(72.0, false, false).detail, "hysteresis at the far edge (72 m: still drawn if it was, not redrawn if it was not)")
+	_check(not FACE.lod(45.0, true).detail or FACE.lod(45.0, true).interval == 0.125, "low quality: 45 m is already far")
+	_check(not FACE.lod(50.0, true).detail, "low quality: no face beyond 42 m")
+	_check(FACE.lod(15.0, true).interval == 0.05 and FACE.lod(10.0, true).interval == 0.0, "low quality: the reduced rate starts at 12 m")
+	var eye: Node3D = rig.part("FaceEyeL")
+	avatar.set_face_distance(100.0, false)
+	_check(not rig.has_detail() and not eye.visible and not (rig.part("FaceBrowL") as Node3D).visible, "far away the face parts are hidden")
+	rig._until_blink = 0.0
+	var updates_before: int = rig.update_count
+	for frame in range(60):
+		avatar.update_pose(DT, 0.0, Vector3.ZERO, true, false, "", false, false)
+	_check(rig.update_count == updates_before, "hidden faces cost no updates")
+	avatar.flinch(Vector3.ZERO, 1.0)
+	avatar.set_face_distance(5.0, false)
+	_check(rig.has_detail() and eye.visible and (rig.part("FaceBrowL") as Node3D).visible, "coming closer shows the face again")
+	avatar.update_pose(DT, 0.0, Vector3.ZERO, true, false, "", false, false)
+	_check(rig.expression == "hurt", "and it shows the current state at once")
+	# Reduced rate: at 30 m the face updates every third frame or so, not every frame.
+	avatar.set_face_distance(30.0, false)
+	var before: int = rig.update_count
+	for frame in range(60):
+		avatar.update_pose(DT, 0.0, Vector3.ZERO, true, false, "", false, false)
+	var steps: int = rig.update_count - before
+	_check(steps >= 15 and steps <= 25, "30 m: about 20 face updates per second (%d)" % steps)
+	# A settled face is not re-applied every update.
+	avatar.set_face_distance(5.0, false)
+	rig.freeze_idle = true
+	for frame in range(180):
+		rig.update(DT, "focus")
+	var applied_before: int = rig.apply_count
+	for frame in range(300):
+		rig.update(DT, "focus")
+	_check(rig.apply_count - applied_before <= 3, "a settled face skips the work (%d re-applies in 300 updates)" % (rig.apply_count - applied_before))
+	rig.freeze_idle = false
+	rig.blink_now()
+	var applied_blink: int = rig.apply_count
+	for frame in range(15):
+		rig.update(DT, "focus")
+	_check(rig.apply_count - applied_blink >= 8, "a blink is applied frame by frame")
+	for frame in range(30):
+		rig.update(DT, "focus")
+	_check(not rig.is_blinking() and (rig.part("FaceLidUpL") as Node3D).scale.y < 0.8, "the blink has ended: the lid is back at the focus squint, not closed (%f)" % (rig.part("FaceLidUpL") as Node3D).scale.y)
 	avatar.queue_free()

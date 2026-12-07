@@ -16,13 +16,28 @@ const SURPRISE := "surprise"
 const FALL := "fall"
 const SAD := "sad"
 const DEAD := "dead"
-const ALL := [NEUTRAL, CHEER, HURT, FOCUS, SURPRISE, FALL, SAD, DEAD]
+## The moving-about faces: effort while running, an open "o" in the air, a wince on a hard landing.
+const RUN := "run"
+const JUMP := "jump"
+const LAND := "land"
+## The big emotions (each must look clearly different from every other) and the subtler gameplay faces.
+const EMOTIONS := [NEUTRAL, CHEER, HURT, FOCUS, SURPRISE, FALL, SAD, DEAD]
+const ACTIONS := [RUN, JUMP, LAND]
+const ALL := [NEUTRAL, CHEER, HURT, FOCUS, SURPRISE, FALL, SAD, DEAD, RUN, JUMP, LAND]
 
 const HURT_SECONDS := 0.7
 const STARTLE_SECONDS := 0.9
 ## In the air this long (not jumping up and landing) the face screams.
 const FALL_AIR_SECONDS := 0.9
 const BLINK_SECONDS := 0.17
+## A landing after at least this long in the air makes a wince (longer falls hold it longer).
+const LAND_MIN_AIR := 0.35
+const LAND_SECONDS := 0.3
+## Ground speed (m/s) from which the running face shows, and the lower speed it ends at (no flicker at the edge).
+const RUN_SPEED_ON := 5.0
+const RUN_SPEED_OFF := 4.0
+## In the air longer than this (and not yet a long fall) shows the jump face; shorter blips (steps) are ignored.
+const JUMP_AIR_SECONDS := 0.12
 
 const BASE := {
 	"brow_lift": 0.0, "brow_roll": 0.0, "lid_up": 0.0, "lid_lo": 0.0, "lid_slant": 0.0, "wide": 1.0, "pupil": 1.0,
@@ -47,11 +62,15 @@ const EXPRESSIONS := {
 	FALL: {"brow_lift": 0.02, "brow_roll": 0.7, "wide": 1.12, "pupil": 0.4, "open": 1.3, "smile": -0.25},
 	SAD: {"brow_lift": 0.008, "brow_roll": 0.6, "lid_up": 0.35, "lid_slant": -0.35, "pupil": 0.85, "mouth_w": 0.9, "smile": -0.7},
 	DEAD: {"brow_roll": 0.4, "open": 0.45, "mouth_w": 0.9, "smile": -0.3, "tongue": 1.0, "ko": 1.0},
+	RUN: {"brow_roll": -0.2, "lid_up": 0.1, "open": 0.25, "mouth_w": 0.9, "smile": 0.0, "pupil": 0.95},
+	JUMP: {"brow_lift": 0.01, "wide": 1.08, "open": 0.35, "mouth_w": 0.8, "smile": 0.2},
+	LAND: {"brow_lift": 0.004, "brow_roll": 0.35, "lid_up": 0.5, "lid_lo": 0.15, "open": 0.5, "mouth_w": 0.8, "smile": -0.4, "pupil": 0.8},
 }
 ## Where the eyes look in an expression ("wander" = natural glances).
 const GAZE := {
 	NEUTRAL: "wander", CHEER: "wander", SAD: "wander", HURT: Vector2(0.35, -0.55), FOCUS: Vector2(0.0, 0.0),
 	SURPRISE: Vector2(0.0, 0.45), FALL: Vector2(0.0, 0.7), DEAD: Vector2(0.0, 0.0),
+	RUN: Vector2(0.0, 0.05), JUMP: Vector2(0.0, 0.25), LAND: Vector2(0.0, -0.35),
 }
 
 ## The six looks. mask = the lower face is hidden, so everything is said with the eyes (eye_gain exaggerates them).
@@ -147,24 +166,57 @@ static func pose_distance(a: Dictionary, b: Dictionary, eyes_only: bool = false)
 	return sqrt(total)
 
 
-## What the face should show. Knocked out beats everything, then a fresh hit, then a long fall, a startle,
-## the result pose / emote (sulking, cheering) and finally shooting.
-static func choose(dead: bool, hurt_left: float, air_seconds: float, startle_left: float, cheering: bool, sulking: bool, shooting: bool) -> String:
-	if dead:
+## What the face should show, from the synced state of the soldier. state keys (all optional): dead, hurt_left,
+## air_seconds, startle_left, land_left, cheering, sulking, shooting, running. Knocked out beats everything,
+## then a fresh hit, a long fall, the landing wince, a startle, the result pose / emote (sulking, cheering),
+## the jump face, shooting, and finally the running face.
+static func choose(state: Dictionary) -> String:
+	if bool(state.get("dead", false)):
 		return DEAD
-	if hurt_left > 0.0:
+	if float(state.get("hurt_left", 0.0)) > 0.0:
 		return HURT
-	if air_seconds >= FALL_AIR_SECONDS:
+	var air := float(state.get("air_seconds", 0.0))
+	if air >= FALL_AIR_SECONDS:
 		return FALL
-	if startle_left > 0.0:
+	if float(state.get("land_left", 0.0)) > 0.0:
+		return LAND
+	if float(state.get("startle_left", 0.0)) > 0.0:
 		return SURPRISE
-	if sulking:
+	if bool(state.get("sulking", false)):
 		return SAD
-	if cheering:
+	if bool(state.get("cheering", false)):
 		return CHEER
-	if shooting:
+	if air >= JUMP_AIR_SECONDS:
+		return JUMP
+	if bool(state.get("shooting", false)):
 		return FOCUS
+	if bool(state.get("running", false)):
+		return RUN
 	return NEUTRAL
+
+
+## Running with a gap between the two speeds, so a soldier at the edge does not flicker between faces.
+static func running_with_hysteresis(was_running: bool, speed: float) -> bool:
+	return speed >= (RUN_SPEED_OFF if was_running else RUN_SPEED_ON)
+
+
+## How much work a soldier's face gets at `distance` metres from the camera: {"detail": false} beyond the far
+## limit (the face parts are not drawn at all, nobody can see them), otherwise how many seconds pass between
+## face updates (0 = every frame). `low_quality` (phones, the LOW tier) halves the limits roughly.
+const LOD_NEAR := 20.0
+const LOD_MID := 45.0
+const LOD_FAR := 70.0
+const LOD_LOW_SCALE := 0.6
+static func lod(distance: float, low_quality: bool, was_detail: bool = true) -> Dictionary:
+	var scale := LOD_LOW_SCALE if low_quality else 1.0
+	var far_limit := LOD_FAR * scale * (1.05 if was_detail else 0.95)
+	if distance > far_limit:
+		return {"detail": false, "interval": 0.0}
+	if distance <= LOD_NEAR * scale:
+		return {"detail": true, "interval": 0.0}
+	if distance <= LOD_MID * scale:
+		return {"detail": true, "interval": 1.0 / 20.0}
+	return {"detail": true, "interval": 1.0 / 8.0}
 
 
 ## Where the eyes should look: a Vector2 for a fixed gaze, or null while the eyes wander.

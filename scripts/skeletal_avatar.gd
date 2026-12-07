@@ -66,6 +66,8 @@ var _hurt_left := 0.0
 var _shoot_left := 0.0
 var _startle_left := 0.0
 var _air_time := 0.0
+var _land_left := 0.0
+var _running_face := false
 
 
 static func model_for_outfit(outfit_id: String) -> String:
@@ -310,6 +312,8 @@ func set_dead(dead: bool) -> void:
 	_dead = dead
 	if dead:
 		_hurt_left = 0.0
+		_land_left = 0.0
+		_air_time = 0.0
 	else:
 		startle()
 	if dead:
@@ -346,7 +350,8 @@ static func movement_clip(speed: float, local_velocity: Vector3, grounded: bool,
 func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: bool, sliding: bool, emote_id: String, armed: bool, reloading: bool) -> void:
 	if skeleton == null:
 		return
-	_update_face(delta, emote_id, grounded)
+	# The face looks at the ground speed only: a fall or a landing must not read as sprinting.
+	_update_face(delta, emote_id, grounded, Vector2(velocity_local.x, velocity_local.z).length())
 	if _dead:
 		return
 	var emote := emote_id if EMOTE_CLIPS.has(emote_id) else ""
@@ -411,14 +416,33 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 		weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION) * Basis(Vector3.RIGHT, -0.12 * _kick + 0.55 * _carry) * carry_tilt
 
 
-## Picks the face for the current state (hurt, shooting, cheering or sulking in an emote, knocked out).
-func _update_face(delta: float, emote_id: String, grounded: bool = true) -> void:
+## Picks the face for the current state (hurt, shooting, cheering or sulking in an emote, knocked out, running,
+## jumping, falling, landing). Everything comes from state the network already syncs (health, dead, grounded,
+## emote, shots, speed), so every client shows the same face for the same soldier.
+func _update_face(delta: float, emote_id: String, grounded: bool = true, speed: float = 0.0) -> void:
 	_hurt_left = maxf(0.0, _hurt_left - delta)
 	_shoot_left = maxf(0.0, _shoot_left - delta)
 	_startle_left = maxf(0.0, _startle_left - delta)
-	_air_time = 0.0 if grounded else _air_time + delta
-	var expression: String = FACE.choose(_dead, _hurt_left, _air_time, _startle_left, EMOTE_CLIPS.has(emote_id) and emote_id != "defeat", emote_id == "defeat", _shoot_left > 0.0)
+	_land_left = maxf(0.0, _land_left - delta)
+	if grounded:
+		if _air_time >= FACE.LAND_MIN_AIR and not _dead:
+			_land_left = FACE.LAND_SECONDS * clampf(_air_time / 0.8, 1.0, 1.8)
+		_air_time = 0.0
+	else:
+		_air_time += delta
+	_running_face = FACE.running_with_hysteresis(_running_face, speed) and grounded
+	var expression: String = FACE.choose({
+		"dead": _dead, "hurt_left": _hurt_left, "air_seconds": _air_time, "startle_left": _startle_left, "land_left": _land_left,
+		"cheering": EMOTE_CLIPS.has(emote_id) and emote_id != "defeat", "sulking": emote_id == "defeat",
+		"shooting": _shoot_left > 0.0, "running": _running_face,
+	})
 	face.update(delta, expression)
+
+
+## Face level of detail for the current camera distance (metres): nothing drawn far away, fewer updates in between.
+func set_face_distance(distance: float, low_quality: bool = false) -> void:
+	var lod: Dictionary = FACE.lod(distance, low_quality, face.has_detail())
+	face.set_lod(bool(lod.detail), float(lod.interval))
 
 
 ## A short surprised face (also shown when a player respawns).

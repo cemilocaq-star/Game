@@ -105,6 +105,8 @@ func set_time_of_day(id: String) -> void:
 
 
 func _apply_quality() -> void:
+	# Other systems (the soldiers' face detail) read the tier without needing this manager.
+	Engine.set_meta("oxenwar_low_quality", resolved_quality == "LOW")
 	var base_sun := 0.0
 	var base_ambient := 0.0
 	var base_fog := 0.0
