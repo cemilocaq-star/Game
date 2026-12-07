@@ -391,7 +391,7 @@ jobs:
         shell: bash
         run: timeout 180s bash tests/run_online_test.sh godot
 
-      - name: Competitive online test (round-based match: freeze lock, buying, kill, round result, round 2)
+      - name: "Competitive online test (round-based match - freeze lock, buying, kill, round result, round 2)"
         shell: bash
         run: timeout 180s bash tests/run_competitive_test.sh godot
 
