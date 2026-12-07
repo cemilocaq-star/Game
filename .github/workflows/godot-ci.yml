@@ -315,6 +315,24 @@ jobs:
       - name: Test sound paths (around corners, through doors, muffled behind walls)
         run: timeout 90s godot --headless --path . --script tests/test_sound_paths.gd
 
+      - name: "Test competitive match rules (rounds, economy, half-time)"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_match.gd
+
+      - name: "Test competitive room glue (buying, freeze lock, late joiners)"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_room.gd
+
+      - name: "Test competitive HUD text and locks"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_hud.gd
+
+      - name: "Test counter-strafe and accuracy curve"
+        run: timeout 90s godot --headless --path . --script tests/test_counter_strafe.gd
+
+      - name: "Test soldier faces (rules, expressions, gameplay triggers, LOD)"
+        run: timeout 120s godot --headless --path . --script tests/test_face_expression.gd
+
+      - name: "Test soldier faces over the network (same snapshots, same faces)"
+        run: timeout 120s godot --headless --path . --script tests/test_face_sync.gd
+
       - name: Test footsteps (surface per map, remote players)
         run: timeout 90s godot --headless --path . --script tests/test_footsteps.gd
 
