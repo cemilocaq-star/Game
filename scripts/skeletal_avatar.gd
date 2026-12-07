@@ -11,6 +11,7 @@ const WEAPON_MODEL := preload("res://scripts/weapon_model.gd")
 const WEAPON_HOLD := preload("res://scripts/weapon_hold.gd")
 const SOLDIER := preload("res://scripts/soldier_builder.gd")
 const FACE := preload("res://scripts/face_expression.gd")
+const FACE_RIG := preload("res://scripts/face_rig.gd")
 
 ## The skeleton and all 76 clips come from this one file; its fantasy meshes are replaced by the soldier body.
 const RIG_FILE := "res://assets/characters/kaykit/Rogue.glb"
@@ -60,9 +61,11 @@ var _emote_clock := 0.0
 var _dead := false
 var _ring: MeshInstance3D
 var _animation_scale := 1.0
-var face = FACE.Controller.new()
+var face = FACE_RIG.new()
 var _hurt_left := 0.0
 var _shoot_left := 0.0
+var _startle_left := 0.0
+var _air_time := 0.0
 
 
 static func model_for_outfit(outfit_id: String) -> String:
@@ -87,7 +90,7 @@ func build(outfit_id: String, team_color: Color = Color.WHITE) -> bool:
 		return false
 	_hide_props(_model_root)
 	SOLDIER.build(skeleton, outfit_id, team_color)
-	face.bind(skeleton)
+	face.bind(skeleton, model_name)
 	_fit_height()
 	if not _setup_animation():
 		return false
@@ -307,6 +310,8 @@ func set_dead(dead: bool) -> void:
 	_dead = dead
 	if dead:
 		_hurt_left = 0.0
+	else:
+		startle()
 	if dead:
 		_play_upper("")
 		_emote = ""
@@ -341,7 +346,7 @@ static func movement_clip(speed: float, local_velocity: Vector3, grounded: bool,
 func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: bool, sliding: bool, emote_id: String, armed: bool, reloading: bool) -> void:
 	if skeleton == null:
 		return
-	_update_face(delta, emote_id)
+	_update_face(delta, emote_id, grounded)
 	if _dead:
 		return
 	var emote := emote_id if EMOTE_CLIPS.has(emote_id) else ""
@@ -407,11 +412,18 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 
 
 ## Picks the face for the current state (hurt, shooting, cheering or sulking in an emote, knocked out).
-func _update_face(delta: float, emote_id: String) -> void:
+func _update_face(delta: float, emote_id: String, grounded: bool = true) -> void:
 	_hurt_left = maxf(0.0, _hurt_left - delta)
 	_shoot_left = maxf(0.0, _shoot_left - delta)
-	var expression: String = FACE.choose(_dead, _hurt_left, EMOTE_CLIPS.has(emote_id) and emote_id != "defeat", emote_id == "defeat", _shoot_left > 0.0)
+	_startle_left = maxf(0.0, _startle_left - delta)
+	_air_time = 0.0 if grounded else _air_time + delta
+	var expression: String = FACE.choose(_dead, _hurt_left, _air_time, _startle_left, EMOTE_CLIPS.has(emote_id) and emote_id != "defeat", emote_id == "defeat", _shoot_left > 0.0)
 	face.update(delta, expression)
+
+
+## A short surprised face (also shown when a player respawns).
+func startle(seconds: float = FACE.STARTLE_SECONDS) -> void:
+	_startle_left = seconds
 
 
 func _snap_yaw(amount: float, phase: float) -> float:

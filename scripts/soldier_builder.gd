@@ -11,6 +11,7 @@ extends RefCounted
 ## to `length` along +Y. The torso, hips and head bones keep the file's frame: +Y up, +Z to the front of the
 ## figure (the avatar later turns the model half a circle so it faces -Z like everything else).
 
+const FACE := preload("res://scripts/face_expression.gd")
 const LOOKS := ["operator", "scout", "neon", "ghost", "vanguard", "sentinel"]
 const OUTFIT_LOOKS := {
 	"outfit_default": "operator", "outfit_runner": "scout", "outfit_neon": "neon",
@@ -152,21 +153,74 @@ static func _head(ctx: Dictionary) -> void:
 			_cyl(ctx, "head", "Ear%s" % ("L" if side > 0.0 else "R"), 0.032, 0.035, Vector3(side * 0.108, 0.115, 0.0), _m(ctx, Color("#1C1D20"))).rotation.z = PI * 0.5
 
 
-## Googly eyes, brows and a mouth on the front of the head (the parts are named FaceEye/FacePupil/FaceBrow L and R
-## and FaceMouth: face_expression.gd animates them). The eyes sit on the goggles or visor so every look has them;
-## looks that hide the lower face (mask, hood, heavy helmet) get no mouth.
+## Z (forward) of the eyes and of the brows per look: the eyes sit on the goggles / visor / mask strip, the brows
+## on the surface of the headgear just above them.
+const FACE_EYE_Z := {"operator": 0.142, "scout": 0.142, "neon": 0.143, "ghost": 0.148, "vanguard": 0.158, "sentinel": 0.134}
+const FACE_BROW_Z := {"operator": 0.127, "scout": 0.112, "neon": 0.127, "ghost": 0.117, "vanguard": 0.142, "sentinel": 0.114}
+const FACE_EYE_Y := 0.128
+const FACE_BROW_Y := 0.178
+
+
+## Googly eyes with an outline, eyelids, brows and (where the lower face shows) a mouth, a smile line and a tongue,
+## on the front of the head. face_rig.gd animates the named parts (FaceEye/Rim/Pupil/LidUp/LidLo/Brow/X + L or R,
+## FaceMouth, FaceSmile, FaceTongue); the look's personality (face_expression.gd) sets sizes and brow colour.
+## Face parts cast no shadow (cheaper shadow passes, no dirty speckles on the face).
 static func _face(ctx: Dictionary) -> void:
 	var s: Dictionary = ctx.style
+	var look: String = ctx.look
+	var person: Dictionary = FACE.personality(look)
+	var eye_mul := float(person.eye)
+	var masked := bool(person.mask)
+	var eye_z: float = float(FACE_EYE_Z.get(look, 0.142))
+	var brow_z: float = float(FACE_BROW_Z.get(look, 0.127))
 	var white := _m(ctx, Color("#FFFDF4"), 0.0, 0.3)
+	var rim := _m(ctx, Color("#12151B"), 0.0, 0.5)
 	var pupil := _m(ctx, Color("#141820"), 0.0, 0.2)
-	var brow := _m(ctx, Color("#23191A"), 0.0, 0.8)
-	for side in [-1.0, 1.0]:
-		var suffix := "L" if side > 0.0 else "R"
-		_ball(ctx, "head", "FaceEye" + suffix, 0.032, Vector3(1.0, 1.15, 0.55), Vector3(side * 0.046, 0.128, 0.142), white)
-		_ball(ctx, "head", "FacePupil" + suffix, 0.014, Vector3(1.0, 1.0, 0.5), Vector3(side * 0.042, 0.126, 0.158), pupil)
-		_box(ctx, "head", "FaceBrow" + suffix, Vector3(0.056, 0.014, 0.014), Vector3(side * 0.046, 0.178, 0.132), brow)
-	if not str(s.helmet) in ["mask", "hood", "heavy"]:
-		_ball(ctx, "head", "FaceMouth", 0.026, Vector3(1.5, 0.45, 0.4), Vector3(0, 0.072, 0.096), _m(ctx, Color("#4A262E"), 0.0, 0.7))
+	var brow := _m(ctx, person.brow_color, 0.0, 0.7)
+	var lid_color: Color = (s.helmet_color as Color).lightened(0.08) if masked else (s.skin as Color)
+	var lid := _m(ctx, lid_color, 0.0, 0.8)
+	var cross := _m(ctx, Color("#0C0E12"), 0.0, 0.5)
+	var brow_size: Vector2 = person.brow_size
+	var pupil_size := float(person.pupil_size)
+	for side: float in [-1.0, 1.0]:
+		var suffix: String = "L" if side > 0.0 else "R"
+		var x: float = side * 0.046
+		_face_part(_ball(ctx, "head", "FaceRim" + suffix, 0.0345, Vector3(1.08 * eye_mul, 1.2 * 1.0 * eye_mul, 0.5), Vector3(x, FACE_EYE_Y, eye_z - 0.004), rim))
+		_face_part(_ball(ctx, "head", "FaceEye" + suffix, 0.032, Vector3(eye_mul, 1.15 * eye_mul, 0.55), Vector3(x, FACE_EYE_Y, eye_z), white))
+		_face_part(_ball(ctx, "head", "FacePupil" + suffix, 0.014, Vector3(pupil_size, pupil_size, 0.5), Vector3(x * 0.91, FACE_EYE_Y - 0.002, eye_z + 0.016), pupil))
+		for lid_name in ["FaceLidUp", "FaceLidLo"]:
+			var lid_part := _ball(ctx, "head", lid_name + suffix, 0.0345, Vector3(1.04 * eye_mul, 1.0, 0.64), Vector3(x, FACE_EYE_Y, eye_z + 0.006), lid)
+			lid_part.visible = false
+			_face_part(lid_part)
+		var cross_part := _put(ctx, "head", "FaceX" + suffix, _cross_mesh(), Vector3(x, FACE_EYE_Y, eye_z + 0.024), cross)
+		cross_part.scale = Vector3(eye_mul, eye_mul, 1.0)
+		cross_part.visible = false
+		_face_part(cross_part)
+		var brow_part := _capsule(ctx, "head", "FaceBrow" + suffix, 0.0085 * brow_size.y, 0.06 * brow_size.x * 1.0, Vector3(x, FACE_BROW_Y, brow_z), brow)
+		brow_part.rotation.z = PI * 0.5
+		_face_part(brow_part)
+	if masked:
+		return
+	_face_part(_ball(ctx, "head", "FaceMouth", 0.026, Vector3(1.5, 0.45, 0.4), Vector3(0.0, 0.07, 0.096), _m(ctx, Color("#4A262E"), 0.0, 0.7)))
+	_face_part(_ball(ctx, "head", "FaceTongue", 0.014, Vector3(1.3, 0.6, 0.5), Vector3(0.0, 0.062, 0.1), _m(ctx, Color("#F18A9D"), 0.0, 0.6))).visible = false
+	var smile_material := _m(ctx, Color("#2B1318"), 0.0, 0.7)
+	smile_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_face_part(_put(ctx, "head", "FaceSmile", ArrayMesh.new(), Vector3(0.0, 0.074, 0.098), smile_material))
+
+
+static func _face_part(instance: MeshInstance3D) -> MeshInstance3D:
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+
+## Two crossing thin bars: the X of a knocked-out eye, as one mesh (one draw call per eye).
+static func _cross_mesh() -> Mesh:
+	var surface := SurfaceTool.new()
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.052, 0.009, 0.008)
+	for angle in [PI * 0.25, -PI * 0.25]:
+		surface.append_from(bar, 0, Transform3D(Basis(Vector3(0, 0, 1), angle), Vector3.ZERO))
+	return surface.commit()
 
 
 static func _arm(ctx: Dictionary, side: String) -> void:

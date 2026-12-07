@@ -1,46 +1,163 @@
 extends RefCounted
-## Funny, readable faces for the low-poly soldiers: googly eyes, brows and a mouth that change with what is
-## happening (hurt, cheering, aiming, knocked out) and blink now and then. The look of every expression is plain
-## data (pose), the choice of expression is a pure function (choose) and the Controller only moves the named
-## face parts of a built soldier, so each part can be tested without a screen.
+## Face rules for the soldiers, as plain data and pure functions (the moving parts are in face_rig.gd):
+## the expressions, which one to show, each look's personality (eye size, resting mood, exaggeration, blink and
+## gaze habits, one signature quirk), the blink curve, quirk offsets and the geometry of the smile line.
+##
+## A pose is a Dictionary of numeric channels (see BASE). Brows: brow_roll > 0 tilts the inner ends up (worried),
+## < 0 down (angry); lid_up / lid_lo are the fraction of the eye covered by the upper / lower lid; lid_slant > 0
+## slants the upper lid angrily (inner end lower), < 0 sadly; wide scales the eye, pupil the pupil;
+## open / mouth_w / smile / tilt shape the mouth (smile < 0 is a frown); tongue and ko (knocked out: X eyes) are flags.
 
 const NEUTRAL := "neutral"
-const HURT := "hurt"
 const CHEER := "cheer"
+const HURT := "hurt"
 const FOCUS := "focus"
+const SURPRISE := "surprise"
+const FALL := "fall"
 const SAD := "sad"
 const DEAD := "dead"
-const ALL := [NEUTRAL, HURT, CHEER, FOCUS, SAD, DEAD]
+const ALL := [NEUTRAL, CHEER, HURT, FOCUS, SURPRISE, FALL, SAD, DEAD]
 
-## How long a hurt face stays after taking damage, in seconds.
 const HURT_SECONDS := 0.7
-const BLINK_SECONDS := 0.12
-const FOLLOW_SPEED := 18.0
+const STARTLE_SECONDS := 0.9
+## In the air this long (not jumping up and landing) the face screams.
+const FALL_AIR_SECONDS := 0.9
+const BLINK_SECONDS := 0.17
 
-## Per expression: brow_lift (m, up), brow_roll (rad; positive = inner ends up = worried, negative = angry),
-## mouth (x, y scale of the mouth), eyes (how open the eyes are, 0..1.15), pupil (pupil scale).
-const POSES := {
-	NEUTRAL: {"brow_lift": 0.0, "brow_roll": 0.0, "mouth": Vector2(1.0, 1.0), "eyes": 1.0, "pupil": 1.0},
-	HURT: {"brow_lift": 0.012, "brow_roll": 0.5, "mouth": Vector2(0.65, 2.4), "eyes": 0.5, "pupil": 0.7},
-	CHEER: {"brow_lift": 0.008, "brow_roll": 0.15, "mouth": Vector2(1.45, 2.2), "eyes": 0.7, "pupil": 1.1},
-	FOCUS: {"brow_lift": -0.008, "brow_roll": -0.5, "mouth": Vector2(0.8, 0.45), "eyes": 0.78, "pupil": 0.9},
-	SAD: {"brow_lift": 0.01, "brow_roll": 0.55, "mouth": Vector2(0.85, 0.4), "eyes": 0.85, "pupil": 0.85},
-	DEAD: {"brow_lift": 0.0, "brow_roll": 0.4, "mouth": Vector2(0.55, 1.6), "eyes": 0.1, "pupil": 0.6},
+const BASE := {
+	"brow_lift": 0.0, "brow_roll": 0.0, "lid_up": 0.0, "lid_lo": 0.0, "lid_slant": 0.0, "wide": 1.0, "pupil": 1.0,
+	"open": 0.0, "mouth_w": 1.0, "smile": 0.3, "tilt": 0.0, "tongue": 0.0, "ko": 0.0,
+}
+const CHANNELS := ["brow_lift", "brow_roll", "lid_up", "lid_lo", "lid_slant", "wide", "pupil", "open", "mouth_w", "smile", "tilt", "tongue", "ko"]
+## The channels a masked soldier can still show (everything above the mouth).
+const EYE_CHANNELS := ["brow_lift", "brow_roll", "lid_up", "lid_lo", "lid_slant", "wide", "pupil", "ko"]
+## Typical size of a visible change in each channel; poses are compared in these units.
+const CHANNEL_SCALE := {
+	"brow_lift": 0.02, "brow_roll": 0.5, "lid_up": 0.3, "lid_lo": 0.3, "lid_slant": 0.3, "wide": 0.15, "pupil": 0.3,
+	"open": 0.5, "mouth_w": 0.4, "smile": 0.6, "tilt": 0.15, "tongue": 1.0, "ko": 1.0,
 }
 
+## What each expression changes relative to BASE.
+const EXPRESSIONS := {
+	NEUTRAL: {},
+	CHEER: {"brow_lift": 0.008, "brow_roll": 0.12, "lid_lo": 0.38, "pupil": 1.1, "open": 0.5, "mouth_w": 1.35, "smile": 1.0, "tongue": 1.0},
+	HURT: {"brow_lift": 0.012, "brow_roll": 0.55, "lid_up": 0.55, "lid_lo": 0.2, "lid_slant": -0.1, "pupil": 0.7, "open": 1.0, "mouth_w": 0.7, "smile": -0.4},
+	FOCUS: {"brow_lift": -0.008, "brow_roll": -0.55, "lid_up": 0.38, "lid_slant": 0.3, "pupil": 0.9, "mouth_w": 0.85, "smile": -0.1},
+	SURPRISE: {"brow_lift": 0.022, "brow_roll": 0.1, "wide": 1.2, "pupil": 0.55, "open": 0.8, "mouth_w": 0.6, "smile": 0.0},
+	FALL: {"brow_lift": 0.02, "brow_roll": 0.7, "wide": 1.12, "pupil": 0.4, "open": 1.3, "smile": -0.25},
+	SAD: {"brow_lift": 0.008, "brow_roll": 0.6, "lid_up": 0.35, "lid_slant": -0.35, "pupil": 0.85, "mouth_w": 0.9, "smile": -0.7},
+	DEAD: {"brow_roll": 0.4, "open": 0.45, "mouth_w": 0.9, "smile": -0.3, "tongue": 1.0, "ko": 1.0},
+}
+## Where the eyes look in an expression ("wander" = natural glances).
+const GAZE := {
+	NEUTRAL: "wander", CHEER: "wander", SAD: "wander", HURT: Vector2(0.35, -0.55), FOCUS: Vector2(0.0, 0.0),
+	SURPRISE: Vector2(0.0, 0.45), FALL: Vector2(0.0, 0.7), DEAD: Vector2(0.0, 0.0),
+}
+
+## The six looks. mask = the lower face is hidden, so everything is said with the eyes (eye_gain exaggerates them).
+## rest = the resting mood (a deviation from BASE); gain = how exaggerated the expressions are; blink / gaze_*
+## / quirk_interval are (min, max) seconds; quirk = the look's signature idle trick.
+const PERSONALITIES := {
+	"operator": {
+		"mask": false, "eye": 1.0, "pupil_size": 1.0, "brow_size": Vector2(1.0, 1.0), "brow_color": Color("#EDE6D0"),
+		"rest": {"smile": 0.1}, "rest_right": {}, "gain": 1.0, "eye_gain": 1.0,
+		"blink": Vector2(2.5, 5.0), "gaze_interval": Vector2(1.0, 2.6), "gaze_range": Vector2(0.45, 0.2),
+		"quirk": "wink", "quirk_interval": Vector2(7.0, 12.0),
+	},
+	"scout": {
+		"mask": false, "eye": 1.15, "pupil_size": 1.15, "brow_size": Vector2(0.8, 0.8), "brow_color": Color("#F4EFE1"),
+		"rest": {"brow_lift": 0.004, "smile": 0.55}, "rest_right": {}, "gain": 1.3, "eye_gain": 1.0,
+		"blink": Vector2(1.5, 3.5), "gaze_interval": Vector2(0.6, 1.4), "gaze_range": Vector2(0.7, 0.3),
+		"quirk": "double_blink", "quirk_interval": Vector2(5.0, 9.0),
+	},
+	"neon": {
+		"mask": false, "eye": 1.0, "pupil_size": 0.95, "brow_size": Vector2(1.1, 0.9), "brow_color": Color("#DFFBFF"),
+		"rest": {"lid_up": 0.2, "smile": 0.55, "tilt": 0.14}, "rest_right": {}, "gain": 0.95, "eye_gain": 1.0,
+		"blink": Vector2(3.0, 6.0), "gaze_interval": Vector2(1.4, 3.2), "gaze_range": Vector2(0.5, 0.15),
+		"quirk": "brow_wiggle", "quirk_interval": Vector2(6.0, 10.0),
+	},
+	"ghost": {
+		"mask": true, "eye": 0.9, "pupil_size": 0.85, "brow_size": Vector2(1.15, 1.2), "brow_color": Color("#E8EDF2"),
+		"rest": {"brow_roll": -0.15, "lid_up": 0.12}, "rest_right": {}, "gain": 1.0, "eye_gain": 1.35,
+		"blink": Vector2(4.0, 8.0), "gaze_interval": Vector2(2.0, 4.0), "gaze_range": Vector2(0.3, 0.1),
+		"quirk": "stare", "quirk_interval": Vector2(8.0, 14.0),
+	},
+	"vanguard": {
+		"mask": true, "eye": 1.0, "pupil_size": 1.0, "brow_size": Vector2(1.3, 1.4), "brow_color": Color("#1E2128"),
+		"rest": {"brow_roll": -0.22, "lid_up": 0.15}, "rest_right": {}, "gain": 1.1, "eye_gain": 1.3,
+		"blink": Vector2(3.0, 5.0), "gaze_interval": Vector2(1.8, 3.5), "gaze_range": Vector2(0.4, 0.15),
+		"quirk": "eye_roll", "quirk_interval": Vector2(7.0, 12.0),
+	},
+	"sentinel": {
+		"mask": true, "eye": 1.1, "pupil_size": 1.05, "brow_size": Vector2(1.0, 1.0), "brow_color": Color("#FFFFFF"),
+		"rest": {"brow_roll": 0.05}, "rest_right": {"brow_lift": 0.012, "brow_roll": 0.12}, "gain": 1.2, "eye_gain": 1.35,
+		"blink": Vector2(2.0, 4.0), "gaze_interval": Vector2(0.7, 1.6), "gaze_range": Vector2(0.8, 0.2),
+		"quirk": "side_glance", "quirk_interval": Vector2(5.0, 9.0),
+	},
+}
+const QUIRK_SECONDS := {"wink": 0.5, "double_blink": 0.5, "brow_wiggle": 0.8, "stare": 6.0, "eye_roll": 1.0, "side_glance": 1.0}
 
 
-static func pose(expression: String) -> Dictionary:
-	return POSES.get(expression, POSES[NEUTRAL])
+static func personality(look: String) -> Dictionary:
+	return PERSONALITIES.get(look, PERSONALITIES["operator"])
 
 
-## What the face should show. Knocked out wins over everything, then a fresh hit, then the result pose / emote
-## (cheering or sulking), then shooting.
-static func choose(dead: bool, hurt_left: float, cheering: bool, sulking: bool, shooting: bool) -> String:
+static func expression_deviation(expression: String) -> Dictionary:
+	return EXPRESSIONS.get(expression, EXPRESSIONS[NEUTRAL])
+
+
+## The pose a look shows in an expression: BASE + the look's resting mood + the expression, exaggerated by
+## the look's gain (eye channels by eye_gain on top for masked looks) and kept in sensible bounds.
+static func resolve(look: String, expression: String) -> Dictionary:
+	var person := personality(look)
+	var rest: Dictionary = person.rest
+	var deviation := expression_deviation(expression)
+	var result := {}
+	for channel in CHANNELS:
+		var base_value := float(BASE[channel])
+		var value := base_value + float(rest.get(channel, 0.0))
+		if deviation.has(channel):
+			var gain := float(person.gain)
+			if bool(person.mask) and channel in EYE_CHANNELS:
+				gain *= float(person.eye_gain)
+			if channel == "tongue" or channel == "ko":
+				gain = 1.0
+			value += (float(deviation[channel]) - base_value) * gain
+		result[channel] = value
+	if expression == SURPRISE or expression == FALL:
+		result["lid_up"] = 0.0  # eyes wide open: no resting droop
+	result["lid_up"] = clampf(result["lid_up"], 0.0, 0.7)
+	result["lid_lo"] = clampf(result["lid_lo"], 0.0, 0.6)
+	result["wide"] = clampf(result["wide"], 0.9, 1.35)
+	result["pupil"] = clampf(result["pupil"], 0.35, 1.4)
+	result["open"] = clampf(result["open"], 0.0, 1.6)
+	result["smile"] = clampf(result["smile"], -1.0, 1.2)
+	result["mouth_w"] = clampf(result["mouth_w"], 0.4, 1.8)
+	return result
+
+
+## How different two poses look, in "visible change" units (see CHANNEL_SCALE). eyes_only ignores the mouth.
+static func pose_distance(a: Dictionary, b: Dictionary, eyes_only: bool = false) -> float:
+	var total := 0.0
+	for channel in CHANNELS:
+		if eyes_only and not channel in EYE_CHANNELS:
+			continue
+		var difference := (float(a[channel]) - float(b[channel])) / float(CHANNEL_SCALE[channel])
+		total += difference * difference
+	return sqrt(total)
+
+
+## What the face should show. Knocked out beats everything, then a fresh hit, then a long fall, a startle,
+## the result pose / emote (sulking, cheering) and finally shooting.
+static func choose(dead: bool, hurt_left: float, air_seconds: float, startle_left: float, cheering: bool, sulking: bool, shooting: bool) -> String:
 	if dead:
 		return DEAD
 	if hurt_left > 0.0:
 		return HURT
+	if air_seconds >= FALL_AIR_SECONDS:
+		return FALL
+	if startle_left > 0.0:
+		return SURPRISE
 	if sulking:
 		return SAD
 	if cheering:
@@ -50,95 +167,71 @@ static func choose(dead: bool, hurt_left: float, cheering: bool, sulking: bool, 
 	return NEUTRAL
 
 
-## Seconds until the next blink: always between 2 and 5.
-static func next_blink_delay(rng: RandomNumberGenerator) -> float:
-	return rng.randf_range(2.0, 5.0)
+## Where the eyes should look: a Vector2 for a fixed gaze, or null while the eyes wander.
+static func fixed_gaze(expression: String):
+	var gaze = GAZE.get(expression, "wander")
+	return gaze if gaze is Vector2 else null
 
 
-class Controller extends RefCounted:
-	var rng := RandomNumberGenerator.new()
-	var expression := "neutral"
-	var _parts: Dictionary = {}
-	var _rest: Dictionary = {}
-	var _current := {"brow_lift": 0.0, "brow_roll": 0.0, "mouth_x": 1.0, "mouth_y": 1.0, "eyes": 1.0, "pupil": 1.0}
-	var _blink_left := 0.0
-	var _until_blink := 3.0
+## A natural blink: the lid closes quickly (40 % of the time) and opens more slowly. phase 0..1 -> 0..1 closed.
+static func blink_curve(phase: float) -> float:
+	if phase <= 0.0 or phase >= 1.0:
+		return 0.0
+	if phase < 0.4:
+		return smoothstep(0.0, 1.0, phase / 0.4)
+	return 1.0 - smoothstep(0.0, 1.0, (phase - 0.4) / 0.6)
 
-	## Looks the face parts up under `root` (a built soldier's skeleton). Returns false when it has no face.
-	func bind(root: Node) -> bool:
-		_parts.clear()
-		_rest.clear()
-		for suffix in ["L", "R"]:
-			for pattern in ["FaceEye%s", "FacePupil%s", "FaceBrow%s"]:
-				var part_name: String = pattern % suffix
-				_add_part(root, part_name)
-		_add_part(root, "FaceMouth")
-		rng.seed = hash(str(root.get_instance_id()))
-		_until_blink = rng.randf_range(2.0, 5.0)
-		return _parts.has("FaceMouth") or _parts.has("FaceEyeL")
 
-	func _add_part(root: Node, part_name: String) -> void:
-		var node := root.find_child(part_name, true, false) as Node3D
-		if node != null:
-			_parts[part_name] = node
-			_rest[part_name] = {"scale": node.scale, "position": node.position, "rotation": node.rotation}
+static func next_blink_delay(look: String, rng: RandomNumberGenerator) -> float:
+	var range_seconds: Vector2 = personality(look).blink
+	return rng.randf_range(range_seconds.x, range_seconds.y)
 
-	func has_part(part_name: String) -> bool:
-		return _parts.has(part_name)
 
-	func blink_now() -> void:
-		_blink_left = BLINK_SECONDS
+static func quirk_pulse(t: float) -> float:
+	return clampf(minf(t / 0.2, (1.0 - t) / 0.3), 0.0, 1.0)
 
-	func is_blinking() -> bool:
-		return _blink_left > 0.0
 
-	## Moves the face toward `new_expression` (smoothly) and applies it. Call every frame.
-	func update(delta: float, new_expression: String) -> void:
-		expression = new_expression
-		var target: Dictionary = POSES.get(new_expression, POSES["neutral"])
-		var follow := 1.0 - exp(-FOLLOW_SPEED * delta)
-		_current.brow_lift = lerpf(_current.brow_lift, target.brow_lift, follow)
-		_current.brow_roll = lerpf(_current.brow_roll, target.brow_roll, follow)
-		_current.mouth_x = lerpf(_current.mouth_x, (target.mouth as Vector2).x, follow)
-		_current.mouth_y = lerpf(_current.mouth_y, (target.mouth as Vector2).y, follow)
-		_current.eyes = lerpf(_current.eyes, target.eyes, follow)
-		_current.pupil = lerpf(_current.pupil, target.pupil, follow)
-		if _blink_left > 0.0:
-			_blink_left = maxf(0.0, _blink_left - delta)
-		elif new_expression != "dead":
-			_until_blink -= delta
-			if _until_blink <= 0.0:
-				_blink_left = BLINK_SECONDS
-				_until_blink = rng.randf_range(2.0, 5.0)
-		_apply()
+## The signature quirk at normalised time t (0..1): extra channel offsets, and possibly a forced gaze.
+## Returns {"lid_right": 0..1 lid closure of the right eye, "brow_lift_left": metres, "tilt": rad, "smile": add,
+## "lid_up": add, "gaze": Vector2 (key only when forced), "no_blink": bool, "double_blink": bool}.
+static func quirk_offsets(quirk: String, t: float, side: float = 1.0) -> Dictionary:
+	var result := {"lid_right": 0.0, "brow_lift_left": 0.0, "tilt": 0.0, "smile": 0.0, "lid_up": 0.0, "no_blink": false, "double_blink": false}
+	t = clampf(t, 0.0, 1.0)
+	match quirk:
+		"wink":
+			var pulse := quirk_pulse(t)
+			result["lid_right"] = pulse
+			result["smile"] = 0.4 * pulse
+			result["tilt"] = 0.1 * pulse
+		"double_blink":
+			result["double_blink"] = true
+		"brow_wiggle":
+			result["brow_lift_left"] = 0.02 * maxf(0.0, sin(TAU * 2.0 * t))
+			result["tilt"] = 0.15 * quirk_pulse(t)
+			result["smile"] = 0.3 * quirk_pulse(t)
+		"stare":
+			result["no_blink"] = true
+			result["gaze"] = Vector2.ZERO
+		"eye_roll":
+			var angle := PI * (1.0 - t)
+			result["gaze"] = Vector2(cos(angle), sin(angle)) * 0.85
+			result["lid_up"] = 0.25 * quirk_pulse(t)
+		"side_glance":
+			result["gaze"] = Vector2(side * 0.95, 0.0)
+			result["lid_up"] = 0.15 * quirk_pulse(t)
+	return result
 
-	func _apply() -> void:
-		var eyes: float = _current.eyes
-		if _blink_left > 0.0:
-			eyes = minf(eyes, 0.08)
-		for suffix in ["L", "R"]:
-			# The soldier is turned half a circle, so the left brow (x > 0 in the model) tilts the other way on screen.
-			var side := -1.0 if suffix == "L" else 1.0
-			_set_scale_y("FaceEye" + suffix, eyes)
-			_set_scale_y("FacePupil" + suffix, eyes)
-			var pupil_name: String = "FacePupil" + suffix
-			if _parts.has(pupil_name):
-				var pupil_scale: Vector3 = _parts[pupil_name].scale
-				pupil_scale.x = _rest[pupil_name].scale.x * _current.pupil
-				_parts[pupil_name].scale = pupil_scale
-			var brow_name: String = "FaceBrow" + suffix
-			if _parts.has(brow_name):
-				var brow: Node3D = _parts[brow_name]
-				brow.position.y = _rest[brow_name].position.y + _current.brow_lift
-				brow.rotation.z = _rest[brow_name].rotation.z + side * _current.brow_roll
-		if _parts.has("FaceMouth"):
-			var mouth: Node3D = _parts["FaceMouth"]
-			var rest_scale: Vector3 = _rest["FaceMouth"].scale
-			mouth.scale = Vector3(rest_scale.x * _current.mouth_x, rest_scale.y * _current.mouth_y, rest_scale.z)
 
-	func _set_scale_y(part_name: String, factor: float) -> void:
-		if _parts.has(part_name):
-			var node: Node3D = _parts[part_name]
-			var rest_scale: Vector3 = _rest[part_name].scale
-			node.scale = Vector3(node.scale.x, rest_scale.y * maxf(factor, 0.02), rest_scale.z)
-
+## Vertices of the smile line (a triangle strip of 9 pairs): corners rise with smile > 0 and fall with
+## smile < 0, `tilt` skews it (a smirk), `half_width` is half the mouth width in metres. Constant thickness.
+static func smile_vertices(smile: float, half_width: float, tilt: float) -> PackedVector3Array:
+	var points := 9
+	var thickness := 0.0055
+	var vertices := PackedVector3Array()
+	for index in range(points):
+		var x_norm := lerpf(-1.0, 1.0, float(index) / float(points - 1))
+		var center_y := smile * 0.010 * x_norm * x_norm + tilt * x_norm * half_width
+		var z := -0.5 * half_width * x_norm * x_norm * 0.35
+		vertices.append(Vector3(x_norm * half_width, center_y + thickness * 0.5, z))
+		vertices.append(Vector3(x_norm * half_width, center_y - thickness * 0.5, z))
+	return vertices
