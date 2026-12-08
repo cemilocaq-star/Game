@@ -37,6 +37,16 @@ func _run() -> void:
 		var image := root.get_texture().get_image()
 		image.save_png("%s/hud_%s.png" % [out, "phone" if touch else "pc"])
 		print("CAPTURE hud_%s %s" % ["phone" if touch else "pc", str(image.get_size())])
+		# Out of breath: stamina at 12 with the exhausted lock, health at 55 (the bar turns red with a notch
+		# where the sprint comes back).
+		player.stamina_model.apply_server(12.0, true)
+		player.health = 55.0
+		harness.call("_update_hud")
+		for i in range(10):
+			await process_frame
+		var tired := root.get_texture().get_image()
+		tired.save_png("%s/hud_%s_exhausted.png" % [out, "phone" if touch else "pc"])
+		print("CAPTURE hud_%s_exhausted" % ("phone" if touch else "pc"))
 		harness.queue_free()
 		player.queue_free()
 		await process_frame

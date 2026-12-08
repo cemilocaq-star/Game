@@ -327,6 +327,9 @@ jobs:
       - name: "Test counter-strafe and accuracy curve"
         run: timeout 90s godot --headless --path . --script tests/test_counter_strafe.gd
 
+      - name: "Test stamina and sprint (drain, exhausted lock, recovery, game states, client/server parity)"
+        run: timeout 150s godot --headless --path . --script tests/test_stamina.gd
+
       - name: "Test soldier faces (rules, expressions, gameplay triggers, LOD)"
         run: timeout 120s godot --headless --path . --script tests/test_face_expression.gd
 
@@ -412,6 +415,10 @@ jobs:
       - name: "Competitive online test (round-based match - freeze lock, buying, kill, round result, round 2)"
         shell: bash
         run: timeout 180s bash tests/run_competitive_test.sh godot
+
+      - name: "Stamina online test (server snapshots show the drain, the exhausted lock and the recovery)"
+        shell: bash
+        run: timeout 120s bash tests/run_stamina_online_test.sh godot
 
       - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
         shell: bash

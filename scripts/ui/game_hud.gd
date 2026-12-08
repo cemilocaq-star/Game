@@ -3,10 +3,10 @@ extends RefCounted
 ## main.gd keeps the game logic and connects the handlers; this file is only layout and look.
 ##
 ## Layout (logical pixels, anchors keep it right on any aspect ratio):
-##   top left      score, level and XP
+##   top left      score, team, level and XP in one slim plate
 ##   top centre    round clock, event chip, objective, kill streak
 ##   top right     system icons (scoreboard, arsenal, lobby, menu, admin) and the kill feed under them
-##   bottom left   health, stamina, team (PC). On touch these move under the score, because the
+##   bottom left   health and stamina, small (PC). On touch they move under the score, because the
 ##                 movement stick lives at the bottom left.
 ##   bottom centre weapon card: icon, name, role, mastery, grenade chip with its cooldown
 
@@ -71,56 +71,66 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	var w: Dictionary = {}
 	var side := maxf(target, 44.0) if touch else 44.0
 
-	# --- top left: score and level ---------------------------------------------------------------
-	var score_plate := plate(root, "ScorePlate", 0.0, 0.0, 12.0, 8.0, 236.0, 78.0, THEME.ACCENT)
-	var score_icon := ICONS.make("trophy", 26.0, THEME.WARM)
-	score_icon.position = Vector2(14.0, 8.0)
+	# --- top left: score, level and team (one slim plate) ----------------------------------------
+	var score_plate := plate(root, "ScorePlate", 0.0, 0.0, 10.0, 6.0, 208.0, 52.0, THEME.ACCENT)
+	var score_icon := ICONS.make("trophy", 18.0, THEME.WARM)
+	score_icon.position = Vector2(12.0, 5.0)
 	score_plate.add_child(score_icon)
-	w.score_label = label(score_plate, "SCORE 0000", THEME.SIZE_L, THEME.INK, "bold")
-	w.score_label.position = Vector2(46.0, 2.0)
-	w.level_label = label(score_plate, "LEVEL 1", THEME.SIZE_S, THEME.MUTED)
-	w.level_label.position = Vector2(14.0, 36.0)
+	w.score_label = label(score_plate, "SCORE 0000", THEME.SIZE_M, THEME.INK, "bold")
+	w.score_label.position = Vector2(34.0, 0.0)
+	w.team_label = label(score_plate, "TEAM FREE", THEME.SIZE_XS, THEME.MUTED, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	w.team_label.position = Vector2(114.0, 3.0)
+	w.team_label.size = Vector2(84.0, 18.0)
+	w.team_label.clip_text = true
+	w.level_label = label(score_plate, "LEVEL 1", THEME.SIZE_XS, THEME.MUTED)
+	w.level_label.position = Vector2(12.0, 22.0)
 	w.xp_bar = BAR.new()
-	w.xp_bar.icon_name = "xp"
+	w.xp_bar.show_icon = false
 	w.xp_bar.bar_color = THEME.XP
 	w.xp_bar.show_number = false
-	w.xp_bar.segments = 8
+	w.xp_bar.segments = 1
+	w.xp_bar.bar_fraction = 1.0
 	w.xp_bar.low_fraction = -1.0
 	w.xp_bar.maximum = 100.0
 	w.xp_bar.trail_enabled = false
 	w.xp_bar.value = 0.0
 	w.xp_bar._trail = 0.0
-	w.xp_bar.position = Vector2(14.0, 54.0)
-	w.xp_bar.size = Vector2(208.0, 18.0)
+	w.xp_bar.custom_minimum_size = Vector2(0.0, 4.0)
+	w.xp_bar.position = Vector2(12.0, 42.0)
+	w.xp_bar.size = Vector2(184.0, 4.0)
 	score_plate.add_child(w.xp_bar)
 
-	# --- vitals ---------------------------------------------------------------------------------
-	var vitals_height := 104.0
+	# --- vitals: a small health bar over a thinner stamina bar --------------------------------------
+	# Health is the thick green bar with its number; stamina is the thin amber bar underneath. When the
+	# stamina runs out the bar turns red and shows where the sprint comes back (main.gd sets `locked`).
+	var vitals_width := 172.0
+	var vitals_height := 40.0
 	var vitals: Control
 	if touch:
-		vitals = plate(root, "VitalsPanel", 0.0, 0.0, 12.0, 92.0, 236.0, vitals_height, THEME.OK)
+		# Under the score plate; the movement stick lives at the bottom left.
+		vitals = plate(root, "VitalsPanel", 0.0, 0.0, 10.0, 62.0, vitals_width, vitals_height, THEME.OK)
 	else:
-		vitals = plate(root, "VitalsPanel", 0.0, 1.0, 12.0, -(vitals_height + 12.0), 300.0, vitals_height, THEME.OK)
-	var bar_width := vitals.size.x - 28.0
+		vitals = plate(root, "VitalsPanel", 0.0, 1.0, 10.0, -(vitals_height + 10.0), vitals_width, vitals_height, THEME.OK)
+	var bar_width := vitals_width - 24.0
 	w.health_bar = BAR.new()
 	w.health_bar.icon_name = "health"
 	w.health_bar.bar_color = THEME.OK
-	w.health_bar.position = Vector2(14.0, 8.0)
-	w.health_bar.size = Vector2(bar_width, 30.0)
+	w.health_bar.bar_fraction = 0.6
+	w.health_bar.custom_minimum_size = Vector2(0.0, 16.0)
+	w.health_bar.position = Vector2(12.0, 5.0)
+	w.health_bar.size = Vector2(bar_width, 18.0)
 	vitals.add_child(w.health_bar)
 	w.stamina_bar = BAR.new()
 	w.stamina_bar.icon_name = "stamina"
 	w.stamina_bar.bar_color = THEME.WARM
 	w.stamina_bar.low_fraction = -1.0
-	w.stamina_bar.segments = 8
-	w.stamina_bar.position = Vector2(14.0, 44.0)
-	w.stamina_bar.size = Vector2(bar_width, 24.0)
+	w.stamina_bar.segments = 1
+	w.stamina_bar.show_number = false
+	w.stamina_bar.bar_fraction = 0.5
+	w.stamina_bar.custom_minimum_size = Vector2(0.0, 10.0)
+	w.stamina_bar.position = Vector2(12.0, 26.0)
+	w.stamina_bar.size = Vector2(bar_width, 10.0)
 	vitals.add_child(w.stamina_bar)
-	var team_icon := ICONS.make("team", 18.0, THEME.MUTED)
-	team_icon.position = Vector2(14.0, 76.0)
-	vitals.add_child(team_icon)
-	w.team_label = label(vitals, "TEAM FREE", THEME.SIZE_XS, THEME.MUTED, "bold")
-	w.team_label.position = Vector2(36.0, 74.0)
 
 	# --- top centre: clock, event chip, objective, streak -----------------------------------------
 	var clock := plate(root, "RoundPlate", 0.5, 0.0, -170.0, 8.0, 340.0, 70.0, THEME.ACCENT)
@@ -194,7 +204,7 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	# It must be recalculated after safe-area or orientation changes.
 	if touch:
 		var arrange_clock := func():
-			var left := 254.0
+			var left := 228.0
 			var right := root.size.x - total - 18.0
 			var width := right - left
 			var top := 8.0

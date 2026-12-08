@@ -40,7 +40,17 @@ const SLIDE_STAMINA_COST := 12.0
 var look_sensitivity := 0.0022
 var _recoil_scale := 1.0
 var pitch := 0.0
-var stamina := MAX_STAMINA
+## Stamina rules are shared with the server body (scripts/stamina_model.gd). `stamina` stays a plain number
+## for the HUD and everything that spends it; the exhausted lock lives in the model.
+var stamina_model := StaminaModel.new()
+var stamina: float:
+	get:
+		return stamina_model.value
+	set(next):
+		stamina_model.value = next
+## True while the player really sprints: asked for it, pushes forward, not exhausted. The weapon pose and
+## the HUD read this instead of the raw key.
+var sprint_active := false
 var health := 100.0
 var is_dead := false
 var respawn_left := 0.0
@@ -431,7 +441,7 @@ func _update_weapon_view(delta: float) -> void:
 		"speed": Vector2(velocity.x, velocity.z).length(),
 		"vertical_speed": velocity.y,
 		"on_floor": is_on_floor(),
-		"sprinting": Input.is_action_pressed("sprint") and stamina > 0.0 and not ui_blocked,
+		"sprinting": sprint_active and not ui_blocked,
 		"sliding": _is_sliding,
 		"aiming": _weapon_aim_allowed(),
 		"move_input": move_input
@@ -569,6 +579,12 @@ func set_arsenal_open(open: bool) -> void:
 ## The camera that shows the player's own view (the spectate camera hands control back to it).
 func view_camera() -> Camera3D:
 	return _camera
+
+
+## Stamina from the server snapshot (value and the exhausted lock). The server is the authority; the local
+## prediction only fills the gaps between snapshots.
+func apply_server_stamina(value: float, exhausted: bool) -> void:
+	stamina_model.apply_server(value, exhausted)
 
 
 ## Health from the server: a drop makes the third-person body wince (the hurt face and flinch other players see).
@@ -825,6 +841,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead or ui_blocked or movement_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
+		sprint_active = false
 		if not is_on_floor():
 			velocity.y = CharacterMovement.apply_gravity(velocity.y, GRAVITY, event_gravity_scale, delta)
 		move_and_slide()
@@ -881,18 +898,18 @@ func _physics_process(delta: float) -> void:
 
 	if dash_left > 0.0:
 		_set_sliding(false)
+		sprint_active = false
 		velocity.x = _dash_direction.x * DASH_SPEED * event_speed_scale
 		velocity.z = _dash_direction.z * DASH_SPEED * event_speed_scale
 	else:
+		# The same rules as the server body: forward input, rested player, drain, exhausted lock.
+		sprint_active = not _is_sliding and stamina_model.can_sprint(Input.is_action_pressed("sprint"), input_vector)
 		var target_speed := WALK_SPEED
 		if _is_sliding:
 			target_speed = SLIDE_SPEED
-			stamina = maxf(0.0, stamina - 5.0 * delta)
-		elif Input.is_action_pressed("sprint") and stamina > 0.0:
+		elif sprint_active:
 			target_speed = SPRINT_SPEED
-			stamina = maxf(0.0, stamina - 15.0 * delta)
-		else:
-			stamina = minf(MAX_STAMINA, stamina + 20.0 * delta)
+		stamina_model.tick(delta, sprint_active, _is_sliding)
 
 		target_speed *= event_speed_scale
 		var next_horizontal := CharacterMovement.step_horizontal(Vector2(velocity.x, velocity.z), Vector2(direction.x, direction.z), target_speed, is_on_floor(), _is_sliding, active_event_ice(), delta)

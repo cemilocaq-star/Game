@@ -26,6 +26,20 @@ const ICONS := preload("res://scripts/ui/ui_icons.gd")
 ## False for bars that are allowed to drop without a trail (XP at a level up).
 @export var trail_enabled: bool = true
 @export var low_fraction: float = 0.3
+## Height of the bar as a part of the control's height. The compact HUD uses a thicker health bar and a thin
+## stamina bar so the two read as different things even without the colour.
+@export var bar_fraction: float = 0.36
+@export var show_icon: bool = true
+## Stamina only: the bar is exhausted (red, pulsing) until it passes the marker, where sprinting returns.
+var locked: bool = false:
+	set(value):
+		if locked == value:
+			return
+		locked = value
+		queue_redraw()
+		set_process(true)
+## Where the exhausted lock ends, as a fraction of the bar (drawn as a notch while locked).
+@export var lock_marker: float = 0.4
 
 var value: float = 100.0
 var _trail: float = 100.0
@@ -67,7 +81,11 @@ func _process(delta: float) -> void:
 		else:
 			_trail = maxf(value, _trail - maximum * 0.9 * delta)
 		queue_redraw()
-	if fraction() <= low_fraction and value > 0.0:
+	if locked:
+		busy = true
+		_pulse += delta * 7.0
+		queue_redraw()
+	elif fraction() <= low_fraction and value > 0.0:
 		busy = true
 		_pulse += delta * 6.0
 		queue_redraw()
@@ -79,21 +97,21 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var icon_box := size.y
-	var low := fraction() <= low_fraction
+	var icon_box := size.y if show_icon else 0.0
+	var low := fraction() <= low_fraction or locked
 	var color := bar_color
 	if low:
 		color = bar_color.lerp(THEME.DANGER, 0.7 + 0.3 * sin(_pulse))
-	if _icon != null:
+	if _icon != null and show_icon:
 		draw_texture_rect(_icon, Rect2(0.0, 0.0, icon_box, icon_box), false, color if low else bar_color)
 	var number_width := 0.0
 	var font := THEME.font("bold")
 	var number_size := int(size.y * 0.78)
 	if show_number:
 		number_width = font.get_string_size("000", HORIZONTAL_ALIGNMENT_LEFT, -1, number_size).x + 6.0
-	var bar_x := icon_box + 6.0
+	var bar_x := icon_box + (5.0 if show_icon else 0.0)
 	var bar_w := maxf(size.x - bar_x - number_width, 10.0)
-	var bar_h := maxf(size.y * 0.36, 6.0)
+	var bar_h := maxf(size.y * bar_fraction, 4.0)
 	var bar_y := (size.y - bar_h) * 0.5
 	draw_rect(Rect2(bar_x, bar_y, bar_w, bar_h), Color(0.0, 0.0, 0.0, 0.55))
 	var trail_w := bar_w * clampf(_trail / maximum, 0.0, 1.0)
@@ -103,6 +121,9 @@ func _draw() -> void:
 	if fill_w > 0.0:
 		draw_rect(Rect2(bar_x, bar_y, fill_w, bar_h), color)
 		draw_rect(Rect2(bar_x, bar_y, fill_w, maxf(bar_h * 0.35, 1.0)), Color(1.0, 1.0, 1.0, 0.22))
+	if locked:
+		var notch_x := bar_x + bar_w * clampf(lock_marker, 0.0, 1.0)
+		draw_line(Vector2(notch_x, bar_y - 1.0), Vector2(notch_x, bar_y + bar_h + 1.0), Color(1.0, 1.0, 1.0, 0.9), 2.0)
 	# Segment gaps drawn over the bar give it the cut-up look.
 	var count := maxi(segments, 1)
 	for index in range(1, count):

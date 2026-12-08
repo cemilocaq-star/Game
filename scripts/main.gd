@@ -610,7 +610,7 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 			_preview_arsenal_weapon(_arsenal_choice)
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
-	player.stamina = float(state.get("stamina", player.stamina))
+	player.apply_server_stamina(float(state.get("stamina", player.stamina)), bool(state.get("exhausted", player.stamina_model.exhausted)))
 	player.apply_server_health(float(state.get("health", player.health)))
 	player.set_combat_dead(bool(state.get("dead", false)))
 	player.respawn_left = float(state.get("respawn_left", 0.0))
@@ -2768,6 +2768,9 @@ func _update_hud() -> void:
 		xp_bar.maximum = float(progression.xp_for_next_level())
 		xp_bar.set_value(float(progression.xp))
 	stamina_bar.set_value(player.stamina)
+	# Out of breath: the bar turns red and shows where the sprint comes back (STAMINA lock, stamina_model.gd).
+	stamina_bar.locked = player.stamina_model.exhausted
+	stamina_bar.lock_marker = StaminaModel.RECOVER_AT / StaminaModel.MAX
 	if is_instance_valid(health_bar):
 		health_bar.set_value(player.health)
 	if is_instance_valid(death_label):

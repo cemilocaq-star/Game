@@ -811,6 +811,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			"kill_streak": int(_server_players[peer_id].kill_streak) if _server_players.has(peer_id) else 0,
 			"best_kill_streak": int(_server_players[peer_id].best_kill_streak) if _server_players.has(peer_id) else 0,
 			"stamina": float(_server_players[peer_id].stamina) if _server_players.has(peer_id) else 100.0,
+			"exhausted": bool(_server_players[peer_id].stamina_model.exhausted) if _server_players.has(peer_id) else false,
 			"damage_received": float(_server_players[peer_id].damage_received) if _server_players.has(peer_id) else 0.0,
 			"secret_404_found": bool(_server_players[peer_id].secret_404_found) if _server_players.has(peer_id) else false,
 			"emote_id": str(_server_players[peer_id].emote_id) if _server_players.has(peer_id) else "",
@@ -928,6 +929,7 @@ func _server_authenticate(ticket: String) -> void:
 		player.kill_streak = maxi(0, int(restored.get("kill_streak", 0)))
 		player.best_kill_streak = maxi(player.kill_streak, int(restored.get("best_kill_streak", 0)))
 		player.stamina = clampf(float(restored.get("stamina", 100.0)), 0.0, 100.0)
+		player.stamina_model.exhausted = bool(restored.get("exhausted", false)) or player.stamina <= 0.0
 		player.damage_received = maxf(0.0, float(restored.get("damage_received", 0.0)))
 		player.secret_404_found = bool(restored.get("secret_404_found", false))
 		var restored_emote := str(restored.get("emote_id", ""))
@@ -2490,7 +2492,7 @@ func _broadcast_snapshot(code: String) -> void:
 			"score": player.score, "kills": player.kills, "deaths": player.deaths, "kill_streak": player.kill_streak,
 			"reload_left": maxf(0.0, float(player.reload_until_ms - now_ms) / 1000.0),
 			"equipped_weapon_id": player.equipped_weapon_id, "skin_id": str(player.skins.get(player.equipped_weapon_id, "")), "shots_hit": player.shots_hit, "headshots": player.headshots, "damage_received": player.damage_received,
-			"stamina": player.stamina, "sliding": player.sliding_active, "pitch": player.look_pitch,
+			"stamina": player.stamina, "exhausted": player.stamina_model.exhausted, "sliding": player.sliding_active, "pitch": player.look_pitch,
 			"health": player.health, "dead": player.is_dead, "respawn_left": player.respawn_left, "spawn_protect_left": player.spawn_protect_left,
 			"money": int(player.money), "owned_mask": WEAPON_CATALOG.owned_mask(player.owned_weapons),
 			"ping": int(_peer_ping.get(peer_id, 0)),
