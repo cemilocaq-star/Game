@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Server-owned movement body. Clients submit input only; this node owns physics.
 
+const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 9.0
 const SLIDE_SPEED := 11.0
@@ -116,6 +117,9 @@ func _physics_process(delta: float) -> void:
 		sprinting = false
 		sprint_active = false
 		return
+	# An emote is a pose for standing still (same rule as the local player, emote_catalog.gd).
+	if emote_id != "" and EMOTE_CATALOG.is_interrupted(input_vector, is_on_floor(), _was_sliding, jump_requested or dash_requested or slide_requested):
+		emote_id = ""
 	if event_id == "FREEZE_FRAME":
 		velocity = Vector3.ZERO
 		move_and_slide()
@@ -184,6 +188,7 @@ func apply_damage(amount: float) -> bool:
 	if is_dead or amount <= 0.0 or spawn_protect_left > 0.0:
 		return false
 	health = maxf(0.0, health - amount)
+	emote_id = "" # a hit ends an emote
 	if health <= 0.0:
 		is_dead = true
 		reload_until_ms = 0

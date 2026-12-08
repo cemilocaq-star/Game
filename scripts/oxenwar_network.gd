@@ -1089,6 +1089,7 @@ func _server_reload_weapon(weapon_id: String) -> void:
 	var now := Time.get_ticks_msec()
 	if body.is_dead or body.equipped_weapon_id != weapon_id or now < body.reload_until_ms:
 		return
+	body.emote_id = "" # reloading ends an emote
 	var duration: float = WEAPON_CATALOG.reload_seconds(weapon_id)
 	body.reload_until_ms = now + int(duration * 1000.0)
 
@@ -1103,6 +1104,7 @@ func _server_select_weapon(weapon_id: String) -> void:
 	var player = _server_players[peer_id]
 	if player.is_dead:
 		return
+	player.emote_id = "" # taking out a weapon ends an emote
 	# Round-based competitive rooms only let a player hold what they own (the free pistol or a purchase).
 	var select_room: Dictionary = _rooms.get(str(_user_rooms.get(str(_peer_users[peer_id]), "")), {})
 	if select_room.has("match") and not player.owned_weapons.has(weapon_id):
@@ -1196,6 +1198,7 @@ func _server_blaster_fire(weapon_id: String, direction: Vector3, view_delay_ms: 
 	var weapon: Dictionary = WEAPON_STATS[weapon_id]
 	if now - int(_last_blaster_ms.get(peer_id, 0)) < int(weapon.cooldown_ms):
 		return
+	_server_players[peer_id].emote_id = "" # a shot ends an emote
 	var user_id := str(_peer_users[peer_id])
 	var room_code := str(_user_rooms.get(user_id, ""))
 	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)) or not room_combat_allowed(_rooms[room_code]):
@@ -1331,6 +1334,7 @@ func _server_throw_grenade(direction: Vector3) -> void:
 	if now - int(_last_grenade_ms.get(peer_id, 0)) < 5000:
 		return
 	_server_players[peer_id].spawn_protect_left = 0.0
+	_server_players[peer_id].emote_id = "" # a throw ends an emote
 	var user_id := str(_peer_users[peer_id])
 	var room_code := str(_user_rooms.get(user_id, ""))
 	if room_code.is_empty() or not _rooms.has(room_code) or bool(_rooms[room_code].get("round_finished", false)) or not room_combat_allowed(_rooms[room_code]):

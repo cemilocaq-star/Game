@@ -432,6 +432,8 @@ func _update_weapon_view(delta: float) -> void:
 	_prev_look = Vector2(rotation.y, pitch)
 	_look_primed = true
 	if InputMap.has_action("reload") and Input.is_action_just_pressed("reload"):
+		if active_emote != "":
+			stop_emote() # reloading ends an emote
 		request_reload()
 	var move_input := Vector2.ZERO
 	if not ui_blocked:
@@ -591,6 +593,8 @@ func apply_server_stamina(value: float, exhausted: bool) -> void:
 func apply_server_health(value: float) -> void:
 	if value < health - 0.5 and not is_dead and is_instance_valid(_avatar):
 		_avatar.flinch(Vector3.ZERO, clampf((health - value) / 40.0, 0.4, 1.3))
+	if value < health - 0.5 and active_emote != "":
+		stop_emote() # a hit ends an emote
 	health = value
 
 
@@ -742,6 +746,8 @@ func inspect_weapon() -> void:
 
 
 func _fire_blaster() -> void:
+	if active_emote != "":
+		stop_emote()
 	if is_dead or not is_instance_valid(_camera) or _blaster_cooldown > 0.0 or _weapon_pose_locked() or _intro_left > 0.0 or _view_anim.is_reloading():
 		return
 	_blaster_cooldown = float(WEAPON_CATALOG.data(selected_weapon_id).get("cooldown", 0.24))
@@ -890,6 +896,9 @@ func _physics_process(delta: float) -> void:
 		_coyote_left = 0.0
 
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# An emote is a pose for standing still: moving, jumping, sliding or dashing ends it (same rule as the server).
+	if active_emote != "" and EMOTE_CATALOG.is_interrupted(input_vector, is_on_floor(), _is_sliding, Input.is_action_pressed("jump") or Input.is_action_pressed("slide") or Input.is_action_pressed("dash") or dash_left > 0.0):
+		stop_emote()
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()

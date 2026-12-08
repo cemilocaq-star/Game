@@ -330,6 +330,9 @@ jobs:
       - name: "Test stamina and sprint (drain, exhausted lock, recovery, game states, client/server parity)"
         run: timeout 150s godot --headless --path . --script tests/test_stamina.gd
 
+      - name: "Test emote interrupts (an emote ends on movement, jump, slide, dash and hits)"
+        run: timeout 90s godot --headless --path . --script tests/test_emote_interrupt.gd
+
       - name: "Test soldier faces (rules, expressions, gameplay triggers, LOD)"
         run: timeout 120s godot --headless --path . --script tests/test_face_expression.gd
 
