@@ -251,12 +251,28 @@ func set_weapon(weapon_id: String, color: Color, skin_id: String = "") -> void:
 
 ## Third-person firing feedback: the weapon kicks back along its barrel, the shoulders rock, a muzzle flash shows.
 const KICK_DECAY := 9.0
+## Landing: after this long in the air the body absorbs the landing (the whole body dips and leans, then recovers).
+const LAND_MIN_AIR := 0.3
+const LAND_DIP_MAX := 0.11
+const LAND_RECOVER_RATE := 9.0
+## The body follows the landing impulse in a few frames (never in one).
+const LAND_ATTACK_RATE := 28.0
+const LEAN_RATE := 10.0
+const IDLE_SWAY := 0.014
 const FLINCH_DECAY := 5.0
 const SPRINT_SPEED := 7.0 ## above this an armed body carries the weapon low instead of aiming
 var _kick := 0.0
 var _flinch := 0.0
 var _flinch_side := 1.0
 var _carry := 0.0
+## Body language that eases in and out (frame-rate independent) instead of following the raw speed:
+## the forward lean while running, the knees-bend after a landing, and a slow weight shift while standing.
+var _run_lean := 0.0
+var _land_dip := 0.0
+var _land_impulse := 0.0
+var _was_grounded := true
+var _body_air := 0.0
+var _idle_clock := 0.0
 var _flash: MeshInstance3D = null
 var _flash_left := 0.0
 var _muzzle_point := Vector3.ZERO ## barrel end in the weapon mount's frame
@@ -373,6 +389,13 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 		_spin_root.rotation.y = fmod(_emote_clock * float(plan.get("spin", 0.0)) * TAU * 0.5, TAU) if plan.has("spin") else _snap_yaw(float(plan.get("snap", 0.0)), phase)
 		_spin_root.rotation.z = sin(phase * 0.6) * float(plan.get("sway", 0.0))
 		_spin_root.position.y = absf(sin(phase * 1.2)) * float(plan.get("bob", 0.0))
+		# An emote starts from an upright body: no lean or landing dip left over from the move before it.
+		_spin_root.rotation.x = 0.0
+		_run_lean = 0.0
+		_land_dip = 0.0
+		_land_impulse = 0.0
+		_was_grounded = grounded
+		_body_air = 0.0
 		return
 	if not _emote.is_empty():
 		_emote = ""
@@ -401,11 +424,26 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 			_flash.visible = false
 	# Body language on top of the clips: forward lean while running, rock back on every shot, flinch on a hit.
 	var run_amount := clampf((speed - 2.5) / 5.0, 0.0, 1.0) if grounded and not sliding else 0.0
-	_spin_root.position = Vector3.ZERO
+	var lean_target := -0.10 * run_amount * (1.0 if velocity_local.z < 0.0 else -0.5)
+	_run_lean = lerpf(_run_lean, lean_target, 1.0 - exp(-LEAN_RATE * maxf(delta, 0.0)))
+	# Landing: remember how long the body was in the air and dip when it touches down.
+	if grounded:
+		if not _was_grounded:
+			_land_impulse = landing_dip(_body_air)
+		_body_air = 0.0
+	else:
+		_body_air += delta
+	_was_grounded = grounded
+	_land_impulse = lerpf(_land_impulse, 0.0, 1.0 - exp(-LAND_RECOVER_RATE * maxf(delta, 0.0)))
+	_land_dip = lerpf(_land_dip, _land_impulse, 1.0 - exp(-LAND_ATTACK_RATE * maxf(delta, 0.0)))
+	# A slow weight shift while standing still (the clip itself only breathes).
+	_idle_clock += delta
+	var idle_amount := 1.0 - clampf(speed / 1.5, 0.0, 1.0) if grounded and not sliding else 0.0
+	_spin_root.position = Vector3(0.0, -_land_dip, 0.0)
 	_spin_root.rotation = Vector3(
-		-0.10 * run_amount * (1.0 if velocity_local.z < 0.0 else -0.5) + 0.05 * _kick + 0.22 * _flinch,
+		_run_lean + 0.05 * _kick + 0.22 * _flinch + 1.6 * _land_dip,
 		0.0,
-		0.18 * _flinch * _flinch_side)
+		0.18 * _flinch * _flinch_side + sin(_idle_clock * 0.9) * IDLE_SWAY * idle_amount)
 	if is_instance_valid(weapon_mount):
 		weapon_mount.visible = armed
 		# Kick along the barrel (weapon frame -Z points forward) and a little muzzle climb; the carry pose
@@ -414,6 +452,14 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 		weapon_mount.position = -barrel.normalized() * _kick * 0.045 / maxf(_animation_scale, 0.001)
 		var carry_tilt := Basis.from_euler(Vector3(0.0, 0.0, 0.0))
 		weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION) * Basis(Vector3.RIGHT, -0.12 * _kick + 0.55 * _carry) * carry_tilt
+
+
+## How far the body dips (metres) when it lands after `air_seconds` in the air: nothing for a hop, up to
+## LAND_DIP_MAX for a long fall.
+static func landing_dip(air_seconds: float) -> float:
+	if air_seconds < LAND_MIN_AIR:
+		return 0.0
+	return minf(LAND_DIP_MAX, 0.03 + (air_seconds - LAND_MIN_AIR) * 0.12)
 
 
 ## Picks the face for the current state (hurt, shooting, cheering or sulking in an emote, knocked out, running,

@@ -53,6 +53,17 @@ const STYLES := {
 }
 
 const ATTACH_PREFIX := "Soldier_"
+## Beyond this distance (metres) a soldier's small signature parts are not drawn.
+const SIGNATURE_DRAW_DISTANCE := 26.0
+
+
+static func _mesh_set(node: Node) -> Dictionary:
+	var found := {}
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			found[child] = true
+		found.merge(_mesh_set(child))
+	return found
 
 
 static func look_for_outfit(outfit_id: String) -> String:
@@ -83,6 +94,13 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 	for side in ["l", "r"]:
 		_arm(ctx, side)
 		_leg(ctx, side)
+	var before := _mesh_set(skeleton)
+	_signature(ctx)
+	# The small signature parts are not worth a draw call at a distance (phones draw up to 12 soldiers).
+	for part in _mesh_set(skeleton):
+		if not before.has(part):
+			(part as GeometryInstance3D).visibility_range_end = SIGNATURE_DRAW_DISTANCE
+			(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	skeleton.set_meta("team_materials", ctx.team_mats)
 	return int(ctx.count)
 
@@ -260,6 +278,63 @@ static func _leg(ctx: Dictionary, side: String) -> void:
 		_ball(ctx, low, "Knee_" + side, 0.07, Vector3(1.0, 0.8, 1.0), Vector3(0, 0.0, 0), _m(ctx, (s.glove as Color), 0.2, 0.6))
 	_capsule(ctx, foot, "Boot_" + side, 0.062, 0.33, Vector3(0, 0.15, 0), _m(ctx, s.boot, 0.1, 0.7))
 	_ball(ctx, foot, "Heel_" + side, 0.066, Vector3.ONE, Vector3(0, 0.0, 0), _m(ctx, s.boot, 0.1, 0.7))
+
+
+## What makes each look its own character and not a recolour: a few extra parts of its own (a scarf, a cape, a
+## glowing core, pauldrons ...). Limbs only get rings and wraps that sit centred on the bone, so they look right
+## on both sides whatever the bone's local axes are; the torso, hips and head use their own known directions.
+static func _signature(ctx: Dictionary) -> void:
+	var s: Dictionary = ctx.style
+	var accent: Color = s.goggle
+	match String(ctx.look):
+		"operator":
+			# Radio on the chest, a bedroll across the top of the pack and tan wraps on the thighs: a field soldier.
+			_box(ctx, "chest", "Radio", Vector3(0.07, 0.11, 0.045), Vector3(0.115, 0.17, 0.17), _m(ctx, Color("#23262B"), 0.3, 0.5))
+			_cyl(ctx, "chest", "RadioAntenna", 0.008, 0.12, Vector3(0.125, 0.285, 0.17), _m(ctx, Color("#15161A")))
+			_cyl(ctx, "chest", "Bedroll", 0.05, 0.31, Vector3(0, 0.235, -0.19), _m(ctx, Color("#8A7B58"))).rotation.z = PI * 0.5
+			for side in ["l", "r"]:
+				_cyl(ctx, "upperleg." + side, "ThighWrap_" + side, 0.09, 0.05, Vector3(0, 0.15, 0), _m(ctx, Color("#8A7B58")))
+		"scout":
+			# Scarf with a tail, sports-sock stripes and wristbands: a quick, light runner.
+			var scarf := _m(ctx, accent, 0.0, 0.7)
+			_cyl(ctx, "chest", "ScarfRing", 0.078, 0.05, Vector3(0, 0.245, 0.0), scarf)
+			_box(ctx, "chest", "ScarfTail", Vector3(0.07, 0.30, 0.018), Vector3(0.05, 0.085, -0.115), scarf).rotation.z = -0.12
+			for side in ["l", "r"]:
+				_cyl(ctx, "lowerleg." + side, "SockStripe_" + side, 0.07, 0.03, Vector3(0, 0.1, 0), scarf)
+				_cyl(ctx, "wrist." + side, "Wristband_" + side, 0.053, 0.035, Vector3(0, 0.0, 0), scarf)
+		"neon":
+			# A glowing core, spine light and glow rings on the limbs.
+			var glow := _glow_mat(ctx, accent, 2.2)
+			_cyl(ctx, "chest", "Core", 0.05, 0.022, Vector3(0, 0.125, 0.178), glow).rotation.x = PI * 0.5
+			_box(ctx, "chest", "SpineLight", Vector3(0.028, 0.28, 0.02), Vector3(0, 0.07, -0.278), glow)
+			for side in ["l", "r"]:
+				_cyl(ctx, "lowerarm." + side, "ForearmGlow_" + side, 0.052, 0.022, Vector3(0, 0.14, 0), glow)
+				_cyl(ctx, "upperleg." + side, "ThighGlow_" + side, 0.088, 0.022, Vector3(0, 0.14, 0), glow)
+		"ghost":
+			# Cross-chest strap with a buckle, a neck gaiter and a throat mic: a quiet operator.
+			var strap := _m(ctx, Color("#101114"), 0.2, 0.6)
+			_box(ctx, "chest", "Strap", Vector3(0.065, 0.40, 0.02), Vector3(0.02, 0.12, 0.2), strap).rotation.z = 0.5
+			_box(ctx, "chest", "Buckle", Vector3(0.05, 0.04, 0.03), Vector3(-0.015, 0.12, 0.21), _m(ctx, Color("#9AA0A8"), 0.7, 0.3))
+			_cyl(ctx, "chest", "Gaiter", 0.075, 0.06, Vector3(0, 0.25, 0.0), _m(ctx, (s.helmet_color as Color).lightened(0.05)))
+			_box(ctx, "chest", "ThroatMic", Vector3(0.04, 0.025, 0.03), Vector3(0.0, 0.235, 0.085), _glow_mat(ctx, accent, 1.6))
+			for side in ["l", "r"]:
+				_cyl(ctx, "upperleg." + side, "LegStrap_" + side, 0.088, 0.035, Vector3(0, 0.16, 0), strap)
+		"vanguard":
+			# Heavy plate: big pauldrons, a chest plate, a gorget and shin guards: a tank.
+			var plate := _m(ctx, s.vest, 0.5, 0.4)
+			_box(ctx, "chest", "ChestPlate", Vector3(0.30, 0.20, 0.05), Vector3(0, 0.13, 0.178), _m(ctx, (s.vest as Color).lightened(0.1), 0.55, 0.38))
+			_cyl(ctx, "chest", "Gorget", 0.095, 0.06, Vector3(0, 0.245, 0.0), plate)
+			for side in ["l", "r"]:
+				_ball(ctx, "upperarm." + side, "Pauldron_" + side, 0.115, Vector3(1.0, 0.6, 1.1), Vector3(0, 0.045, 0), plate)
+				_capsule(ctx, "lowerleg." + side, "ShinGuard_" + side, 0.076, 0.14, Vector3(0, 0.08, 0), plate)
+		"sentinel":
+			# A cape, a red sash and a web mark on the chest: a hooded guardian.
+			var cape := _m(ctx, (s.shirt as Color).darkened(0.15), 0.0, 0.85)
+			_box(ctx, "chest", "Cape", Vector3(0.34, 0.46, 0.025), Vector3(0, -0.01, -0.165), cape).rotation.x = 0.1
+			_box(ctx, "hips", "Sash", Vector3(0.36, 0.06, 0.235), Vector3(0, 0.04, 0.0), _m(ctx, s.vest, 0.0, 0.7)).rotation.z = 0.14
+			var web := _glow_mat(ctx, accent, 1.4)
+			_box(ctx, "chest", "WebA", Vector3(0.20, 0.016, 0.012), Vector3(0, 0.13, 0.172), web).rotation.z = 0.8
+			_box(ctx, "chest", "WebB", Vector3(0.20, 0.016, 0.012), Vector3(0, 0.13, 0.172), web).rotation.z = -0.8
 
 
 # -- primitives --------------------------------------------------------------------------------------

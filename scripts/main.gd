@@ -2395,8 +2395,30 @@ func _select_mobile_emote(emote_id: String) -> void:
 	if is_instance_valid(emote_wheel):
 		emote_wheel.visible = false
 
+## In-game phone buttons rest translucent (the scene shows through) and fill up under a finger.
+const TOUCH_REST_OPACITY := 0.62
+
+
+## Passive (dim) phone buttons: the ones whose action would be refused for lack of stamina right now. They stay
+## pressable, the server decides; this only tells the player why nothing happens. The numbers are the same costs
+## the player and the server body check.
+func _update_touch_button_states() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(_ui_root) or not _ui_root.is_touch:
+		return
+	var stamina: float = player.stamina
+	var states := {
+		"Touch_slide": stamina < player.SLIDE_STAMINA_COST,
+		"Touch_jump": stamina < 8.0,
+	}
+	for button_name in states.keys():
+		var button := _ui_root.find_child(button_name, true, false) as Button
+		if button != null and "passive" in button:
+			button.passive = bool(states[button_name]) and not player.is_dead
+
+
 func _add_touch_button(root: Control, action: String, icon: String, caption: String, offset: Vector2, button_size: Vector2, hold_action: bool, tint: Color, top_right: bool = false) -> void:
 	var button: Button = GAME_HUD.button(root, "Touch_" + action, icon, caption, "", tint, button_size)
+	button.rest_opacity = TOUCH_REST_OPACITY
 	if top_right:
 		# offset.x is the distance from the right edge, offset.y the distance from the top.
 		GAME_HUD.place(button, 1.0, 0.0, -(offset.x + button_size.x), offset.y, button_size.x, button_size.y)
@@ -2767,6 +2789,7 @@ func _update_hud() -> void:
 		xp_bar.maximum = float(progression.xp_for_next_level())
 		xp_bar.set_value(float(progression.xp))
 	stamina_bar.set_value(player.stamina)
+	_update_touch_button_states()
 	# Out of breath: the bar turns red and shows where the sprint comes back (STAMINA lock, stamina_model.gd).
 	stamina_bar.locked = player.stamina_model.exhausted
 	stamina_bar.lock_marker = StaminaModel.RECOVER_AT / StaminaModel.MAX

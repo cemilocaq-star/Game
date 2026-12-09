@@ -41,6 +41,18 @@ func _run() -> void:
 		if out != "":
 			DirAccess.make_dir_recursive_absolute(out)
 			root.get_texture().get_image().save_png("%s/touch_%s.png" % [out, label.replace(":", "x")])
+			if label == "19.5:9":
+				# The same screen with the Fire thumb down and too little stamina for Slide and Jump.
+				var ui_root = result.ui_root
+				result.player.stamina_model.value = 4.0
+				result.harness.call("_update_touch_button_states")
+				var fire: Button = ui_root.find_child("Touch_fire", true, false)
+				fire.touch_down = true
+				fire.set("_press", 1.0)
+				fire.queue_redraw()
+				for i in range(3):
+					await process_frame
+				root.get_texture().get_image().save_png("%s/touch_states_%s.png" % [out, label.replace(":", "x")])
 		result.harness.queue_free()
 		result.player.queue_free()
 		await process_frame

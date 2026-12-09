@@ -46,6 +46,11 @@ static func measure(tree: SceneTree, aspect: float, safe_inset: Vector2 = Vector
 	var touch: Array = []
 	var hud: Array = []
 	_collect(content, content, touch, hud)
+	# The grenade chip is a tap target that lives inside the weapon card.
+	var grenade := harness.get("grenade_button") as Control
+	if grenade != null and grenade.is_visible_in_tree():
+		var scale_factor := content.get_global_transform_with_canvas().get_scale()
+		touch.append({"name": "GrenadeButton", "rect": Rect2((grenade.get_global_rect().position - content.get_global_rect().position) / scale_factor, grenade.get_global_rect().size / scale_factor)})
 	return {"view": Rect2(Vector2.ZERO, content.size), "ui_scale": ui_root.ui_scale, "touch": touch, "hud": hud, "harness": harness, "player": player, "ui_root": ui_root}
 
 

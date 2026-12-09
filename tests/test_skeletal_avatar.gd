@@ -131,7 +131,8 @@ func _check_model(model_name: String) -> void:
 	avatar.update_pose(0.3, 0.0, Vector3.ZERO, true, false, "spin", false, false)
 	_check(absf(avatar._spin_root.rotation.y) > 0.01, "%s spin emote turns the body" % model_name)
 	avatar.update_pose(0.1, 0.0, Vector3.ZERO, true, false, "", false, false)
-	_check(avatar._spin_root.rotation == Vector3.ZERO, "%s pose resets after an emote" % model_name)
+	# Upright again; only the small standing weight shift (IDLE_SWAY) may remain.
+	_check(avatar._spin_root.rotation.length() <= AVATAR.IDLE_SWAY + 0.0001 and avatar._spin_root.position.is_zero_approx(), "%s pose resets after an emote" % model_name)
 	avatar.set_dead(true)
 	_check(avatar.lower.current_animation == "Death_A", "%s plays the death clip" % model_name)
 	avatar.set_dead(false)

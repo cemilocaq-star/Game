@@ -8,8 +8,14 @@ const SOLDIER := preload("res://scripts/soldier_builder.gd")
 
 const HEAD_MIN := 1.15
 const HEAD_MAX := 1.45
-const MAX_PARTS := 120
-const MAX_MATERIALS := 40
+const MAX_PARTS := 70
+const MAX_MATERIALS := 30
+## Parts only this look has (scripts/soldier_builder.gd `_signature`): a look is more than a recolour.
+const SIGNATURE := {
+	"operator": ["Radio", "Bedroll", "ThighWrap_l"], "scout": ["ScarfRing", "ScarfTail", "SockStripe_l"],
+	"neon": ["Core", "SpineLight", "ThighGlow_l"], "ghost": ["Strap", "Gaiter", "ThroatMic"],
+	"vanguard": ["ChestPlate", "Pauldron_l", "ShinGuard_l"], "sentinel": ["Cape", "Sash", "WebA"],
+}
 
 var failures: Array[String] = []
 var checks := 0
@@ -62,6 +68,13 @@ func _run() -> void:
 			if chest_mesh != null and waist_mesh != null:
 				_check(chest_mesh.top_radius > waist_mesh.bottom_radius * 1.25, "%s shoulders are wider than the waist" % look)
 				_check(chest.scale.z < 0.8, "%s chest is flatter front to back than wide" % look)
+		for other in SIGNATURE.keys():
+			for part in SIGNATURE[other]:
+				var present := skeleton.find_child(part, true, false) != null
+				_check(present == (other == look), "%s: signature part %s of %s is %s" % [look, part, other, "present" if present else "absent"])
+				if present:
+					var instance := skeleton.find_child(part, true, false) as GeometryInstance3D
+					_check(instance != null and instance.visibility_range_end > 0.0 and instance.visibility_range_end <= SOLDIER.SIGNATURE_DRAW_DISTANCE + 0.01, "%s: %s is culled at a distance" % [look, part])
 		var parts := 0
 		var materials: Dictionary = {}
 		for mesh_instance in _meshes(skeleton):

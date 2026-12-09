@@ -342,6 +342,12 @@ jobs:
       - name: "Test phone layout (four aspect ratios, edges, gaps, HUD overlap)"
         run: timeout 150s godot --headless --path . --script tests/test_touch_layout.gd
 
+      - name: "Test avatar transitions (lean, landing dip, weight shift, emote start)"
+        run: timeout 90s godot --headless --path . --script tests/test_avatar_transitions.gd
+
+      - name: "Test phone buttons (translucent at rest, passive states, shared icons)"
+        run: timeout 90s godot --headless --path . --script tests/test_touch_buttons.gd
+
       - name: "Test touch look (joystick and look together, stray drag cap)"
         run: timeout 90s godot --headless --path . --script tests/test_touch_look.gd
 

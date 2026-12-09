@@ -52,6 +52,8 @@ func _run() -> void:
 					_check(distance >= min_gap - 0.5, "%s: %s and %s are %.1f px apart (want %.0f)" % [tag, touch[i].name, touch[j].name, distance, min_gap])
 			for item in touch:
 				for h in hud:
+					if item.name == "GrenadeButton" and h.name == "WeaponCard":
+						continue # the chip is part of the weapon card
 					_check(not (item.rect as Rect2).intersects(h.rect), "%s: %s does not cover the HUD part %s" % [tag, item.name, h.name])
 			var vitals = _find(hud, "VitalsPanel")
 			_check(vitals != null and (vitals.rect as Rect2).size.is_equal_approx(VITALS_SIZE), "%s: the health/stamina panel is still %s" % [tag, str(VITALS_SIZE)])

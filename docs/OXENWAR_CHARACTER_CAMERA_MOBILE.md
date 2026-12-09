@@ -20,23 +20,34 @@ evidence. Nothing was run on a real phone, so no statement about device feel, fr
   waist) instead of flat boxes; a bigger comic head per look (1.20–1.38×, applied to the whole head attachment so headgear,
   face parts and headset scale together and the face rig keeps working); a per-look body width (`bulk` 0.88–1.14) so the six
   silhouettes differ: scout lean, sentinel and operator broad, vanguard and ghost slimmer.
-- Same part names, materials and counts, so animations, weapon mounts, face rig and team recolouring are untouched.
+- A signature set of parts per look (`_signature`), so the looks are no longer recolours: operator (chest radio and antenna,
+  bedroll, tan thigh wraps), scout (scarf with tail, sock stripes, wristbands), neon (glowing core, spine light, glow rings),
+  ghost (cross-chest strap with buckle, neck gaiter, throat mic, leg straps), vanguard (chest plate, gorget, pauldrons, shin
+  guards), sentinel (cape, red sash, glowing web mark). Limb parts are rings centred on the bone, so they are correct on both sides.
+- Body animation (`scripts/skeletal_avatar.gd`): the forward lean eases in and out instead of following raw speed, a landing
+  after a jump dips and leans the body over a few frames (none for a hop under 0.3 s) and recovers, a slow weight shift while
+  standing, and an emote now starts from an upright body (no lean or dip carried into it). All frame-rate independent.
+- Face expressions: reviewed, not changed. Death, hurt, jump, fall, landing, surprise, cheer and sulk (used for the match win/lose
+  poses `wave` / `defeat`) were already wired to state the network syncs; no new network messages were added.
 
 ### VERIFIED
-- `tests/test_soldier_silhouettes.gd` (79 checks, mutation-checked): head scale range, every look has its own head/body
-  proportions, torso is tapered cylinders with shoulders wider than the waist, face parts are under the scaled head,
-  budget per look (<= 52 parts, <= 22 materials against limits of 120 and 40).
+- `tests/test_soldier_silhouettes.gd` (205 checks, mutation-checked): head scale range, every look has its own head/body
+  proportions, torso is tapered cylinders with shoulders wider than the waist, face parts are under the scaled head, each look
+  has its own signature parts (culled beyond 26 m) and none of another look's, budget per look (now 46-58 parts, 15-26 materials; limits 70 and 30).
+- `tests/test_avatar_transitions.gd` (14 checks, mutation-checked twice): lean smooth (< 0.03 rad per frame) and back upright,
+  standing sway bounded (<= 0.014 rad), landing dip 0.03-0.11 m built over several frames, no dip for a hop, same dip at 30/60/144 fps,
+  emote right after a landing starts upright. `test_skeletal_avatar` was adjusted: after an emote the pose may keep the small standing sway
+  (it used to compare the rotation to exactly zero).
 - Existing `test_face_expression`, `test_face_sync`, `test_skeletal_avatar`, `test_character_motion_rig`,
   `test_third_person_view`: PASS.
 - Renders: `docs/qa/quality-overhaul/characters/` (idle, run, side; `before_after_crop.png` is before on top, after below).
 
 ### NOT VERIFIED / NOT DONE
-- A full re-model with new meshes or textures was **not** done: the bodies are still primitives pinned to the KayKit
-  rig. This pass changes proportions and silhouettes, it does not make them "finished art".
-- Face expressions, LOD and blink were reviewed and left as they were (already covered by tests); no new expressions were added.
-- No new idle/jump/landing body clips were authored (the clips are the rig's own). Landing and slide transitions were
-  improved on the camera side only.
-- Looks at game distance on a phone screen were not reviewed on a device.
+- The bodies are still primitive meshes pinned to the KayKit rig. No imported or hand-modelled meshes and no textures were added, so this
+  is a richer low-poly build, not a new art asset set; whether it reaches the "professional" bar is a visual judgement the screenshots
+  can show but a test cannot.
+- No new animation clips were authored (the clips are the rig's own); the transitions above are procedural layers on top of them.
+- Face LOD cost was not re-measured (no change to the face code). Looks at game distance on a phone screen were not reviewed on a device.
 
 ## Phase 3 — Camera and FOV
 
@@ -75,10 +86,16 @@ evidence. Nothing was run on a real phone, so no statement about device feel, fr
 - Constants in `scripts/ui/game_hud.gd`: `TOUCH_EDGE` 20 px, `TOUCH_GAP` 12 px (was 8), joystick never smaller than its own
   164 px (bottom margin 2 → 20 px), kill feed shown with 3 rows on phones and placed only by the HUD builder (one owner;
   the narrow-screen callback keeps it clear of the clock).
+- Button states (`scripts/ui/icon_button.gd`, `scripts/main.gd`): phone buttons rest at 62 % plate opacity (the scene shows
+  through) and fill up under a finger; Slide and Jump go **passive** (dimmed, icon greyed) when stamina is below their cost
+  (12 and 8, the values the player and server check) and stay pressable because the server decides; nothing is shown passive while dead.
 - The 172×40 health/stamina panel is unchanged. Six action buttons, double-tap Jump = dash, stick edge = sprint stay as they were.
 
 ### VERIFIED
-- `tests/test_touch_layout.gd` (896 checks, mutation-checked twice) on 16:9, 18:9, 19.5:9, 20:9, each also with a 24 px side
+- `tests/test_touch_buttons.gd` (33 checks, mutation-checked twice): rest opacity of every phone button, fill-up under a finger, passive
+  thresholds, a passive button still presses its action, shared icon set, nothing passive while dead. Screenshot with the
+  states: `docs/qa/quality-overhaul/mobile/after_states_19.5x9.png` (Fire pressed, Slide and Jump passive).
+- `tests/test_touch_layout.gd` (1024 checks, now also covering the grenade chip, mutation-checked twice) on 16:9, 18:9, 19.5:9, 20:9, each also with a 24 px side
   inset (notch): every touch control on screen, >= 20 px from the edge, >= 12 px from each other, no overlap with the HUD, targets
   >= 52 logical px, vitals panel still 172×40, joystick in the left third, Fire in the right half, buttons cover < 20 % of the look area.
 - `tests/test_touch_look.gd` (13 checks): joystick and look finger at the same time, a second finger is ignored while the
@@ -89,27 +106,34 @@ evidence. Nothing was run on a real phone, so no statement about device feel, fr
 
 ### NOT VERIFIED
 - Real multi-touch on a device (the tests send synthetic events), real notch / gesture-bar insets, thumb reach on different hands and phone sizes, and button transparency over real gameplay.
-- Active/passive visual states and icon style were not redesigned.
+- Icons were checked to come from one shared set (`ui_icons`) but were not redrawn; whether the 0.62 rest opacity reads well over real
+  bright scenes on a phone is not verified (only over the menu backdrop in the offline capture).
 
 ## Phase 5/6 — Integration and regression
 
 | Test | Result | Evidence |
 |---|---|---|
-| Character tests | PASS | `test_soldier_silhouettes`, `test_face_expression`, `test_face_sync`, `test_skeletal_avatar`, `test_character_motion_rig`: exit 0, no script errors |
+| Character tests | PASS | `test_soldier_silhouettes` (205), `test_avatar_transitions` (14), `test_face_expression`, `test_face_sync`, `test_skeletal_avatar`, `test_character_motion_rig`, `test_ghost_rig_animation`: exit 0, no script errors |
 | Camera tests | PASS | `test_camera_feel` 33 checks, `test_third_person_view`, `test_weapon_view_integration`, `test_weapon_viewmodel_anim` |
-| Mobile UI tests | PASS | `test_touch_layout` 896 checks, `test_touch_look` 13, `test_touch_multitouch`, `test_mobile_joystick`, `test_ui_hud`, `test_menu_phone_layout` |
+| Mobile UI tests | PASS | `test_touch_layout` 1024 checks, `test_touch_buttons` 33, `test_touch_look` 13, `test_touch_multitouch`, `test_mobile_joystick`, `test_ui_hud`, `test_menu_phone_layout` |
 | Multiplayer regression | PASS | all six online scripts (`run_online`, `run_competitive`, `run_open_server`, `run_abuse`, `run_reconnect`, `run_stamina_online`) exit 0 |
 | Stamina | PASS | `test_stamina` (unchanged rules) |
-| Full regression | PASS with known noise | `tools/qa/run_regression.py`: 82 tasks, every exit code 0, no SCRIPT ERROR. The runner's own exit code is 1 because 5 tests print engine ERROR lines at exit (renderer leak notices, `"sprint" InputMap action`, `unknown peer`, a deliberate bad-JSON case). The same counts appear on the previous commit `df44787` (checked: room_lifecycle 2, server_list 1, vote_panel 1, killcam 1, mobile_joystick 6, weapon_skins 6): pre-existing, not caused by this work. |
+| Full regression | PASS with known noise | `tools/qa/run_regression.py`: 84 tasks (re-run after the last changes), every exit code 0, no SCRIPT ERROR. The runner's own exit code is 1 because 5 tests print engine ERROR lines at exit (renderer leak notices, `"sprint" InputMap action`, `unknown peer`, a deliberate bad-JSON case; `test_vote_panel` shows one only on some runs). The same counts appear on the earlier commit `df44787` (checked: room_lifecycle 2, server_list 1, vote_panel 1, killcam 1, mobile_joystick 6, weapon_skins 6): pre-existing, not caused by this work. All six online scripts pass again after the last changes. |
 
-Failing tests: none. CI (`.github/workflows/godot-ci.yml`) now also runs the four new tests.
+Failing tests: none. CI (`.github/workflows/godot-ci.yml`) now also runs the six new tests.
 
 ## Performance (no device numbers)
-- Characters: part and material counts per look unchanged by the rebuild (40–52 parts, 14–22 materials, test log); the three torso parts per look went from 12-triangle boxes to 10-sided frustums (about 40 triangles each), roughly +80 triangles per soldier (an estimate from the mesh settings, not a profiler result). Draw calls unchanged (same materials).
+- Characters, measured with `tools/qa/measure_soldier_cost.gd` (12 soldiers, two of each look, no map, software GL; draw calls and
+  primitives of one frame, not device frame time): before this branch's character work (`c26c553`) 568 draw calls / 154,758
+  primitives; now 634 draw calls (+66, +11.6 %, about +5.5 per soldier) / 161,582 primitives (+4.4 %) at 6 m. At 40 m the soldiers
+  cost 568 draw calls (same as before) because the small signature parts are culled beyond 26 m (`SIGNATURE_DRAW_DISTANCE`); primitives +1 %.
+  Each soldier is still about 47 separate meshes (one draw call each, no batching): that is the existing design, and 12 soldiers
+  near the camera are already ~570 draw calls before this change. Per look the part count went from 40-52 to 46-58 and materials from 14-22 to 15-26. Device frame time: NOT VERIFIED.
 - Camera: 0.92 µs per frame (desktop CPU, headless).
 - Mobile UI: one fewer kill-feed row on phones (3 instead of 5 kept); no new textures or nodes besides the same controls.
 - Real-device frame rate and memory: NOT VERIFIED.
 
 ## Files
 Changed: `scripts/soldier_builder.gd`, `scripts/player.gd`, `scripts/look_control.gd`, `scripts/main.gd`, `scripts/ui/game_hud.gd`, `tests/test_look_control.gd` (one assertion now needs several events to reach the pitch limit because one event is capped), `.github/workflows/godot-ci.yml`.
-New: `scripts/camera_feel.gd`, `tests/test_camera_feel.gd`, `tests/test_soldier_silhouettes.gd`, `tests/test_touch_layout.gd`, `tests/test_touch_look.gd`, `tools/qa/touch_layout_probe.gd`, `tools/qa/audit_touch_layout.gd`, `tools/qa/record_camera_run.gd`, `tools/qa/bench_camera_feel.gd`, evidence under `docs/qa/quality-overhaul/{characters,camera,mobile,video}`.
+Also changed: `scripts/skeletal_avatar.gd`, `scripts/ui/icon_button.gd`, `tests/test_skeletal_avatar.gd` (sway tolerance).
+New: `scripts/camera_feel.gd`, `tests/test_avatar_transitions.gd`, `tests/test_touch_buttons.gd`, `tests/test_camera_feel.gd`, `tests/test_soldier_silhouettes.gd`, `tests/test_touch_layout.gd`, `tests/test_touch_look.gd`, `tools/qa/touch_layout_probe.gd`, `tools/qa/audit_touch_layout.gd`, `tools/qa/record_camera_run.gd`, `tools/qa/bench_camera_feel.gd`, `tools/qa/measure_soldier_cost.gd`, evidence under `docs/qa/quality-overhaul/{characters,camera,mobile,video}`.

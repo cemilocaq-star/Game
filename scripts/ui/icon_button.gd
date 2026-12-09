@@ -47,6 +47,19 @@ var badge: Color = Color.TRANSPARENT:
 	set(value):
 		badge = value
 		queue_redraw()
+## A button that would do nothing right now (Slide without enough stamina): drawn dim, but still pressable,
+## because the server has the last word on whether the action happens.
+var passive: bool = false:
+	set(value):
+		if value != passive:
+			passive = value
+			queue_redraw()
+## How opaque the plate is at rest (1 = menu buttons). In-game phone buttons rest at about 0.6 so the
+## scene behind shows through, and fill up while a finger is on them.
+@export_range(0.2, 1.0) var rest_opacity: float = 1.0:
+	set(value):
+		rest_opacity = clampf(value, 0.2, 1.0)
+		queue_redraw()
 var hold_mode: bool = false
 var touch_down: bool = false
 ## Godot turns only the FIRST finger on the screen into mouse events. With a thumb on the move stick every
@@ -158,7 +171,7 @@ func _draw() -> void:
 	if has_focus():
 		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), THEME.ACCENT, false, 2.0)
 	var rect := Rect2(Vector2.ZERO, size)
-	var dim := 0.4 if disabled else 1.0
+	var dim := 0.4 if disabled else (0.55 if passive else 1.0)
 	var inner := rect.grow(-_press * 1.5)
 	var base_fill := THEME.PANEL.lerp(THEME.PANEL_HOVER, _hover)
 	if selected:
@@ -166,7 +179,7 @@ func _draw() -> void:
 	if _press > 0.01:
 		base_fill = base_fill.lerp(Color(tint.r, tint.g, tint.b, 0.45), _press * 0.7)
 	var points := THEME.chamfer_points(inner, minf(THEME.CHAMFER, size.y * 0.25))
-	draw_colored_polygon(points, Color(base_fill.r, base_fill.g, base_fill.b, base_fill.a * dim))
+	draw_colored_polygon(points, Color(base_fill.r, base_fill.g, base_fill.b, plate_alpha(base_fill.a) * dim))
 	if cooldown > 0.001:
 		_draw_cooldown(inner)
 	var edge_color := tint.lerp(Color.WHITE, _hover * 0.3) if (selected or _hover > 0.01) else THEME.ACCENT_DIM
@@ -180,7 +193,7 @@ func _draw() -> void:
 	var font := THEME.font("bold")
 	var font_size := THEME.SIZE_S if size.y >= 56.0 else THEME.SIZE_XS
 	var icon_box := minf(size.x, size.y) * (0.56 if has_caption else 0.62)
-	var icon_color := tint if not disabled else THEME.FAINT
+	var icon_color := tint if not (disabled or passive) else THEME.FAINT.lerp(tint, 0.35 if passive else 0.0)
 	icon_color = icon_color.lerp(Color.WHITE, _hover * 0.35 + _press * 0.2)
 	if has_caption and size.x >= size.y * 1.6 and _icon_texture != null:
 		# Wide button: icon on the left, label to the right.
@@ -215,6 +228,12 @@ func _draw() -> void:
 
 
 ## Cooldown: a darkened fill that shrinks from the top as the ability comes back.
+## Opacity of the plate: `rest_opacity` of its normal alpha at rest, the full alpha while pressed or latched.
+func plate_alpha(base_alpha: float) -> float:
+	var engaged := maxf(_press, 1.0 if (selected or touch_down) else 0.0)
+	return base_alpha * lerpf(rest_opacity, 1.0, engaged)
+
+
 func _draw_cooldown(rect: Rect2) -> void:
 	var height := rect.size.y * cooldown
 	var shade := Rect2(rect.position.x, rect.position.y + rect.size.y - height, rect.size.x, height)
