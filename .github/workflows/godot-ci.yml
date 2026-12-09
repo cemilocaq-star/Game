@@ -333,6 +333,18 @@ jobs:
       - name: "Test emote interrupts (an emote ends on movement, jump, slide, dash and hits)"
         run: timeout 90s godot --headless --path . --script tests/test_emote_interrupt.gd
 
+      - name: "Test camera feel (smooth FOV, limits, frame-rate independence, respawn reset)"
+        run: timeout 90s godot --headless --path . --script tests/test_camera_feel.gd
+
+      - name: "Test soldier silhouettes (proportions, tapered torso, budget)"
+        run: timeout 90s godot --headless --path . --script tests/test_soldier_silhouettes.gd
+
+      - name: "Test phone layout (four aspect ratios, edges, gaps, HUD overlap)"
+        run: timeout 150s godot --headless --path . --script tests/test_touch_layout.gd
+
+      - name: "Test touch look (joystick and look together, stray drag cap)"
+        run: timeout 90s godot --headless --path . --script tests/test_touch_look.gd
+
       - name: "Test soldier faces (rules, expressions, gameplay triggers, LOD)"
         run: timeout 120s godot --headless --path . --script tests/test_face_expression.gd
 

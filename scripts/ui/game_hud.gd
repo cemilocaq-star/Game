@@ -17,6 +17,16 @@ const BUTTON := preload("res://scripts/ui/icon_button.gd")
 const BAR := preload("res://scripts/ui/stat_bar.gd")
 
 
+## Phone controls keep this much room from the screen edge and from each other (logical pixels); checked at
+## 16:9, 18:9, 19.5:9 and 20:9 by tests/test_touch_layout.gd.
+const TOUCH_EDGE := 20.0
+const TOUCH_GAP := 12.0
+const TOUCH_JOYSTICK_MIN := 164.0
+## Kill-feed rows shown on a phone: three fit between the top-right buttons and the Jump button.
+const TOUCH_KILL_FEED_ROWS := 3
+const TOUCH_KILL_FEED_WIDTH := 340.0
+
+
 static func label(parent: Control, text: String, size: int, color: Color = THEME.INK, weight: String = "semibold", align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var result := Label.new()
 	result.text = text
@@ -198,6 +208,13 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 	w.kill_feed_container.add_theme_constant_override("separation", 4)
 	w.kill_feed_container.alignment = BoxContainer.ALIGNMENT_BEGIN
 	place(w.kill_feed_container, 1.0, 0.0, -352.0, 8.0 + box.y + 10.0, 340.0, 190.0)
+	var feed_top := 8.0 + box.y + 10.0
+	if touch:
+		# Under the Emote / Swap buttons (one row of touch targets below the system bar), shorter, clipped.
+		var m := maxf(target, 56.0)
+		feed_top = m + 26.0 + m + TOUCH_GAP
+		place(w.kill_feed_container, 1.0, 0.0, -(TOUCH_KILL_FEED_WIDTH + TOUCH_EDGE), feed_top, TOUCH_KILL_FEED_WIDTH, float(TOUCH_KILL_FEED_ROWS) * 24.0)
+		w.kill_feed_container.clip_contents = true
 	root.add_child(w.kill_feed_container)
 
 	# Fit the timer into the space between score and navigation on small screens.
@@ -218,10 +235,8 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 			place(w.status_label, 0.0, 0.0, left, top + 74.0, width, 16.0)
 			place(w.objective_label, 0.0, 0.0, left, top + 94.0, width, 24.0)
 			place(w.killstreak_label, 0.0, 0.0, left, top + 122.0, width, 32.0)
-			if top > 8.0:
-				w.kill_feed_container.position.y = top + 94.0
-			else:
-				w.kill_feed_container.position.y = 8.0 + box.y + 10.0
+			# A narrow screen moves the clock under the score plate; the feed then stays clear of it.
+			w.kill_feed_container.position.y = maxf(feed_top, top + 94.0) if top > 8.0 else feed_top
 		root.resized.connect(arrange_clock)
 		arrange_clock.call()
 

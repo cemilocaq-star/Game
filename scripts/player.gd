@@ -99,6 +99,8 @@ var _blaster_cooldown := 0.0
 ## First-person weapon presentation (sway, bob, ADS, recoil springs, reload, raise). The model sits
 ## under _weapon_pivot, which receives this layer's pose; the model keeps its own tweens.
 var _view_anim = WEAPON_VIEW_ANIM.new()
+## Owns the camera FOV and eye height (scripts/camera_feel.gd); nothing else writes them while in first person.
+var _camera_feel := CameraFeel.new()
 var _weapon_pivot: Node3D
 var _prev_look := Vector2.ZERO
 ## The weapon the character carries in the world (seen in third person and the intro).
@@ -297,7 +299,9 @@ func set_swimming(enabled: bool) -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(_camera):
-		_camera.fov = lerpf(86.0, 68.0, _view_anim.fov_blend())
+		_camera.fov = _camera_feel.step(delta, _view_anim.fov_blend(), Vector2(velocity.x, velocity.z).length(), sprint_active and not ui_blocked and not is_dead, _is_sliding, is_on_floor(), velocity.y)
+		if not is_external_view():
+			_camera.position.y = _camera_feel.eye_height()
 	for emote_key in EMOTE_CATALOG.IDS:
 		if InputMap.has_action(EMOTE_CATALOG.action_name(emote_key)) and Input.is_action_just_pressed(EMOTE_CATALOG.action_name(emote_key)):
 			play_emote(emote_key)
@@ -370,7 +374,7 @@ func _update_camera_view(delta: float) -> void:
 		if _view_was_external:
 			_view_was_external = false
 			_camera.cull_mask = 1
-			_camera.position = Vector3(0.0, 1.05 if _is_sliding else 1.55, -0.34)
+			_camera.position = Vector3(0.0, _camera_feel.eye_height(), -0.34)
 			_camera.rotation = Vector3(pitch, 0.0, 0.0)
 			if is_instance_valid(_blaster_model):
 				_blaster_model.visible = not is_dead
@@ -602,6 +606,7 @@ func set_combat_dead(dead: bool) -> void:
 	if dead == is_dead:
 		return
 	is_dead = dead
+	_camera_feel.reset(_is_sliding)
 	if is_instance_valid(_avatar):
 		_avatar.set_dead(dead)
 	_aim_held = false
@@ -931,9 +936,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	set_swimming(MapWorldBuilder.in_swim_zone(swim_map_index, global_position))
 	_update_footsteps(delta)
-	if _camera and not is_external_view():
-		var target_camera_height := 1.05 if _is_sliding else 1.55
-		_camera.position.y = move_toward(_camera.position.y, target_camera_height, 5.5 * delta)
 
 	if OS.has_feature("android"):
 		apply_gyro(Input.get_gyroscope(), delta)
@@ -967,9 +969,7 @@ func _play_surface_footstep() -> void:
 	_footstep_player.play()
 
 func apply_server_slide(enabled: bool) -> void:
-	_set_sliding(enabled)
-	if is_instance_valid(_camera):
-		_camera.position.y = 1.05 if enabled else 1.55
+	_set_sliding(enabled) # the camera follows through CameraFeel (smoothed), not with a jump
 
 func _set_sliding(enabled: bool) -> void:
 	if _is_sliding == enabled:

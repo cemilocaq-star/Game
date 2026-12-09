@@ -23,32 +23,32 @@ const STYLES := {
 	"operator": {
 		"shirt": Color("#58634A"), "pants": Color("#4A4F3C"), "vest": Color("#2F352B"), "boot": Color("#1D1B18"),
 		"glove": Color("#1E2024"), "skin": Color("#D8A883"), "helmet": "helmet", "helmet_color": Color("#3F4636"),
-		"goggle": Color("#1A1D22"), "glow": false, "pack": true, "pads": true, "shoulder": 0.0, "headset": true,
+		"goggle": Color("#1A1D22"), "glow": false, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.32, "bulk": 1.0,
 	},
 	"scout": {
 		"shirt": Color("#B9BEC4"), "pants": Color("#2E3440"), "vest": Color(0, 0, 0, 0), "boot": Color("#E8E8E4"),
 		"glove": Color("#2A2E36"), "skin": Color("#C98E68"), "helmet": "cap", "helmet_color": Color("#1F242C"),
-		"goggle": Color("#E5B646"), "glow": false, "pack": false, "pads": false, "shoulder": 0.0, "headset": true,
+		"goggle": Color("#E5B646"), "glow": false, "pack": false, "pads": false, "shoulder": 0.0, "headset": true, "head": 1.38, "bulk": 0.88,
 	},
 	"neon": {
 		"shirt": Color("#16181F"), "pants": Color("#101218"), "vest": Color("#23262F"), "boot": Color("#0B0C10"),
 		"glove": Color("#16181F"), "skin": Color("#D1A07C"), "helmet": "visor", "helmet_color": Color("#1A1D26"),
-		"goggle": Color("#33E8FF"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": false,
+		"goggle": Color("#33E8FF"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": false, "head": 1.3, "bulk": 0.96,
 	},
 	"ghost": {
 		"shirt": Color("#32363D"), "pants": Color("#2A2D33"), "vest": Color("#1B1D22"), "boot": Color("#15161A"),
 		"glove": Color("#15161A"), "skin": Color("#B98E70"), "helmet": "mask", "helmet_color": Color("#202329"),
-		"goggle": Color("#58FF7A"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": true,
+		"goggle": Color("#58FF7A"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.26, "bulk": 0.92,
 	},
 	"vanguard": {
 		"shirt": Color("#4B5360"), "pants": Color("#3C424D"), "vest": Color("#6C7280"), "boot": Color("#22252B"),
 		"glove": Color("#22252B"), "skin": Color("#C69471"), "helmet": "heavy", "helmet_color": Color("#767C8A"),
-		"goggle": Color("#FF5B3C"), "glow": true, "pack": true, "pads": true, "shoulder": 1.0, "headset": false,
+		"goggle": Color("#FF5B3C"), "glow": true, "pack": true, "pads": true, "shoulder": 1.0, "headset": false, "head": 1.2, "bulk": 1.14,
 	},
 	"sentinel": {
 		"shirt": Color("#27406B"), "pants": Color("#1D2C4A"), "vest": Color("#B33A3A"), "boot": Color("#161B28"),
 		"glove": Color("#B33A3A"), "skin": Color("#D6A57F"), "helmet": "hood", "helmet_color": Color("#27406B"),
-		"goggle": Color("#F4F6FA"), "glow": true, "pack": false, "pads": true, "shoulder": 0.6, "headset": false,
+		"goggle": Color("#F4F6FA"), "glow": true, "pack": false, "pads": true, "shoulder": 0.6, "headset": false, "head": 1.34, "bulk": 1.04,
 	},
 }
 
@@ -75,6 +75,11 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 	_torso(ctx)
 	_head(ctx)
 	_face(ctx)
+	# A bigger head reads better at a distance and suits the comic look. The whole attachment scales (headgear,
+	# face parts, headset), so the face rig keeps working in the head's own frame.
+	var head_attachment: BoneAttachment3D = (ctx.attach as Dictionary).get("head")
+	if head_attachment != null:
+		head_attachment.scale = Vector3.ONE * float(style.head)
 	for side in ["l", "r"]:
 		_arm(ctx, side)
 		_leg(ctx, side)
@@ -94,22 +99,25 @@ static func _hips(ctx: Dictionary) -> void:
 
 static func _torso(ctx: Dictionary) -> void:
 	var s: Dictionary = ctx.style
+	var bulk := float(s.bulk)
 	var shirt := _m(ctx, s.shirt)
-	_box(ctx, "spine", "Waist", Vector3(0.285, 0.38, 0.18), Vector3(0, 0.17, 0), shirt)
-	_box(ctx, "chest", "Chest", Vector3(0.345, 0.27, 0.21), Vector3(0, 0.115, 0), shirt)
-	_cyl(ctx, "chest", "Neck", 0.045, 0.08, Vector3(0, 0.255, 0), _m(ctx, s.skin))
+	# A tapered, rounded body (wide shoulders, narrow waist) instead of two flat slabs: a ten-sided frustum
+	# per part, flattened front to back. `bulk` widens or slims the whole look so the silhouettes differ.
+	_tube(ctx, "spine", "Waist", 0.150 * bulk, 0.124 * bulk, 0.38, Vector3(0, 0.17, 0), 0.68, shirt)
+	_tube(ctx, "chest", "Chest", 0.200 * bulk, 0.158 * bulk, 0.27, Vector3(0, 0.115, 0), 0.70, shirt)
+	_cyl(ctx, "chest", "Neck", 0.052, 0.09, Vector3(0, 0.262, 0), _m(ctx, s.skin))
 	var has_vest := (s.vest as Color).a > 0.0
 	if has_vest:
 		var vest := _m(ctx, s.vest, 0.12, 0.7)
-		_box(ctx, "chest", "Vest", Vector3(0.375, 0.285, 0.245), Vector3(0, 0.105, 0), vest)
-		_box(ctx, "chest", "PlateFront", Vector3(0.25, 0.19, 0.05), Vector3(0, 0.125, 0.14), _m(ctx, (s.vest as Color).lightened(0.12), 0.2, 0.55))
-		_box(ctx, "chest", "Pouches", Vector3(0.26, 0.095, 0.06), Vector3(0, -0.005, 0.15), _m(ctx, (s.vest as Color).darkened(0.18)))
+		_tube(ctx, "chest", "Vest", 0.215 * bulk, 0.172 * bulk, 0.285, Vector3(0, 0.105, 0), 0.74, vest)
+		_box(ctx, "chest", "PlateFront", Vector3(0.25 * bulk, 0.19, 0.05), Vector3(0, 0.125, 0.14), _m(ctx, (s.vest as Color).lightened(0.12), 0.2, 0.55))
+		_box(ctx, "chest", "Pouches", Vector3(0.26 * bulk, 0.095, 0.06), Vector3(0, -0.005, 0.15), _m(ctx, (s.vest as Color).darkened(0.18)))
 		var stripe := _team_mat(ctx, 0.1, 0.5)
-		_box(ctx, "chest", "TeamStripe", Vector3(0.30, 0.03, 0.06), Vector3(0, 0.245, 0.14), stripe)
+		_box(ctx, "chest", "TeamStripe", Vector3(0.30 * bulk, 0.03, 0.06), Vector3(0, 0.245, 0.14), stripe)
 	else:
-		_box(ctx, "chest", "TeamChest", Vector3(0.30, 0.04, 0.22), Vector3(0, 0.07, 0.0), _team_mat(ctx, 0.1, 0.55))
+		_box(ctx, "chest", "TeamChest", Vector3(0.30 * bulk, 0.04, 0.22), Vector3(0, 0.07, 0.0), _team_mat(ctx, 0.1, 0.55))
 	if bool(s.pack):
-		_box(ctx, "chest", "Backpack", Vector3(0.27, 0.30, 0.15), Vector3(0, 0.07, -0.19), _m(ctx, (s.shirt as Color).darkened(0.25)))
+		_box(ctx, "chest", "Backpack", Vector3(0.27 * bulk, 0.30, 0.15), Vector3(0, 0.07, -0.19), _m(ctx, (s.shirt as Color).darkened(0.25)))
 		_box(ctx, "chest", "PackFlag", Vector3(0.10, 0.07, 0.03), Vector3(0, 0.18, -0.275), _team_mat(ctx, 0.0, 0.5))
 
 
@@ -304,6 +312,19 @@ static func _capsule(ctx: Dictionary, bone: String, part_name: String, radius: f
 	mesh.radial_segments = 12
 	mesh.rings = 4
 	return _put(ctx, bone, part_name, mesh, position, material)
+
+
+## A frustum (wider at the top by default) flattened front to back by `depth_scale`.
+static func _tube(ctx: Dictionary, bone: String, part_name: String, top_radius: float, bottom_radius: float, height: float, position: Vector3, depth_scale: float, material: Material) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	mesh.radial_segments = 10
+	mesh.rings = 1
+	var instance := _put(ctx, bone, part_name, mesh, position, material)
+	instance.scale = Vector3(1.0, 1.0, depth_scale)
+	return instance
 
 
 static func _cyl(ctx: Dictionary, bone: String, part_name: String, radius: float, height: float, position: Vector3, material: Material) -> MeshInstance3D:

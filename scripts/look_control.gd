@@ -75,11 +75,20 @@ static func assist_scale(angle_deg: float, strength: float) -> float:
 	return 1.0 - ASSIST_MAX_SLOWDOWN * clampf(strength, 0.0, 1.0) * smoothstep(0.0, 1.0, closeness)
 
 
+## Largest turn (radians, about 17 degrees) a single touch-drag event may produce.
+const MAX_TOUCH_TURN := 0.3
+
+
 ## Radians to turn for a finger drag: Vector2(yaw, pitch) with the sign of the mouse path
 ## (dragging right turns right, dragging down looks down).
 static func touch_turn(relative: Vector2, speed: float, look_sensitivity: float, touch_sensitivity: float, acceleration: float, device: float, ads: float) -> Vector2:
 	var gain := look_sensitivity * clampf(touch_sensitivity, MIN_TOUCH_SENSITIVITY, MAX_TOUCH_SENSITIVITY) * device * touch_gain(speed, acceleration) * ads
-	return Vector2(-relative.x, -relative.y) * gain
+	var turn := Vector2(-relative.x, -relative.y) * gain
+	# One drag event never turns the view further than this: a stray event (a finger that slid across a
+	# button edge, a driver hiccup with a huge delta) must not snap the camera.
+	if turn.length() > MAX_TOUCH_TURN:
+		turn = turn.normalized() * MAX_TOUCH_TURN
+	return turn
 
 
 ## A gyro rate with the noise floor removed. The rate eases in from the edge of the deadzone, so a

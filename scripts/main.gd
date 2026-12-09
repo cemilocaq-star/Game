@@ -1178,7 +1178,8 @@ func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_nam
 	kill_feed_container.add_child(entry)
 	# queue_free() keeps the child in the tree until the end of the frame, so the
 	# loop must detach it first or the child count never drops and it never ends.
-	while kill_feed_container.get_child_count() > 5:
+	var keep_rows := GAME_HUD.TOUCH_KILL_FEED_ROWS if is_instance_valid(_ui_root) and _ui_root.is_touch else 5
+	while kill_feed_container.get_child_count() > keep_rows:
 		var oldest: Node = kill_feed_container.get_child(0)
 		kill_feed_container.remove_child(oldest)
 		oldest.queue_free()
@@ -2246,12 +2247,13 @@ func _build_touch_controls(root: Control) -> void:
 	var m: float = maxf(_ui_root.touch_target, 56.0) if is_instance_valid(_ui_root) else 64.0
 	var primary := m * 1.2
 	var fire_size := m * 1.6
-	var gap := 8.0
-	var edge := 16.0
+	var gap := GAME_HUD.TOUCH_GAP
+	var edge := GAME_HUD.TOUCH_EDGE
 	var joystick := MobileJoystick.new()
 	joystick.name = "StandoffStyleMovementJoystick"
-	var stick := m * 2.6
-	GAME_HUD.place(joystick, 0.0, 1.0, 20.0, -(stick + 20.0), stick, stick)
+	# Never smaller than the joystick's own minimum size, or it would grow past the bottom edge.
+	var stick := maxf(m * 2.6, GAME_HUD.TOUCH_JOYSTICK_MIN)
+	GAME_HUD.place(joystick, 0.0, 1.0, edge, -(stick + edge), stick, stick)
 	joystick.vector_changed.connect(_set_mobile_move_input)
 	root.add_child(joystick)
 
@@ -2272,13 +2274,10 @@ func _build_touch_controls(root: Control) -> void:
 	_touch_use_button = use_button
 	# Two small switches in the top-right corner, under the system icons.
 	var row_top := m + 26.0
-	var row_x := 12.0
+	var row_x := edge
 	_add_touch_button(root, "weapon_next", "weapon_next", "Swap", Vector2(row_x, row_top), Vector2(m, m), false, UI_THEME.ACCENT, true)
 	row_x += m + gap
 	_build_emote_wheel(root, Vector2(row_x, row_top), m)
-	if is_instance_valid(kill_feed_container):
-		GAME_HUD.place(kill_feed_container, 1.0, 0.0, -352.0, row_top + m + 8.0, 340.0, 4.0 * 24.0)
-		kill_feed_container.clip_contents = true
 	_enable_multitouch(root)
 
 ## Every HUD button reads its own finger, so a thumb on the stick never blocks the other buttons.
