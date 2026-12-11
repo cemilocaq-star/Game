@@ -1,69 +1,67 @@
 extends RefCounted
-## Modern soldier bodies for the skeletal avatar. The skeleton and every animation clip stay the KayKit Rogue
-## rig (CC0, see assets/characters/kaykit/CREDITS.md); the fantasy meshes that came with it are removed and
-## replaced by parts built here from primitive meshes and pinned to the bones with BoneAttachment3D, so every
-## clip (run, strafe, aim, reload, emotes, death) drives the new bodies without any retargeting.
+## Builds the six soldier characters on the KayKit Rogue skeleton (CC0, see assets/characters/kaykit/CREDITS.md).
+## The skeleton and all 76 animation clips are the file's own; its fantasy meshes are removed and replaced by ONE
+## skinned mesh per look (soldier_looks.gd builds it with soldier_mesh_kit.gd: UVs, normals, tangents, skin
+## weights), textured from a per-look PBR atlas (soldier_textures.gd, baked to assets/characters/soldier/).
+## The face (eyes, brows, lids, mouth) stays a set of small separate parts on the head bone, because face_rig.gd
+## moves them every frame.
 ##
 ## Six looks, one per outfit (see STYLES): operator, runner scout, neon ranger, ghost ops, iron vanguard and
-## web sentinel. The team colour appears on the arm bands, the chest stripe and the backpack flag.
-##
-## Bone frames: Y runs along the bone (towards its child), so a limb part is a capsule from the bone origin
-## to `length` along +Y. The torso, hips and head bones keep the file's frame: +Y up, +Z to the front of the
-## figure (the avatar later turns the model half a circle so it faces -Z like everything else).
+## web sentinel. The team colour appears on the arm bands, the chest stripe, the pack flag and the helmet crest
+## (one team-coloured surface per soldier, see `set_team_color`).
 
 const FACE := preload("res://scripts/face_expression.gd")
+const KIT := preload("res://scripts/soldier_mesh_kit.gd")
+const LOOKS_BUILDER := preload("res://scripts/soldier_looks.gd")
+const TEXTURES := preload("res://scripts/soldier_textures.gd")
 const LOOKS := ["operator", "scout", "neon", "ghost", "vanguard", "sentinel"]
 const OUTFIT_LOOKS := {
 	"outfit_default": "operator", "outfit_runner": "scout", "outfit_neon": "neon",
 	"outfit_ghost_ops": "ghost", "outfit_iron_vanguard": "vanguard", "outfit_web_sentinel": "sentinel",
 }
+const TEXTURE_DIR := "res://assets/characters/soldier/"
 
 ## Per-look colours and gear. helmet: helmet | cap | hood | visor | heavy | mask. A null-ish colour (alpha 0) means "absent".
 const STYLES := {
 	"operator": {
 		"shirt": Color("#58634A"), "pants": Color("#4A4F3C"), "vest": Color("#2F352B"), "boot": Color("#1D1B18"),
 		"glove": Color("#1E2024"), "skin": Color("#D8A883"), "helmet": "helmet", "helmet_color": Color("#3F4636"),
-		"goggle": Color("#1A1D22"), "glow": false, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.32, "bulk": 1.0,
+		"goggle": Color("#1A1D22"), "glow": false, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.32, "bulk": 1.0, "trim": Color("#8A7B58"), "hair": Color("#3A2A1E"),
 	},
 	"scout": {
 		"shirt": Color("#B9BEC4"), "pants": Color("#2E3440"), "vest": Color(0, 0, 0, 0), "boot": Color("#E8E8E4"),
 		"glove": Color("#2A2E36"), "skin": Color("#C98E68"), "helmet": "cap", "helmet_color": Color("#1F242C"),
-		"goggle": Color("#E5B646"), "glow": false, "pack": false, "pads": false, "shoulder": 0.0, "headset": true, "head": 1.38, "bulk": 0.88,
+		"goggle": Color("#E5B646"), "glow": false, "pack": false, "pads": false, "shoulder": 0.0, "headset": true, "head": 1.38, "bulk": 0.88, "trim": Color("#E5B646"), "hair": Color("#8A4A1E"),
 	},
 	"neon": {
 		"shirt": Color("#16181F"), "pants": Color("#101218"), "vest": Color("#23262F"), "boot": Color("#0B0C10"),
 		"glove": Color("#16181F"), "skin": Color("#D1A07C"), "helmet": "visor", "helmet_color": Color("#1A1D26"),
-		"goggle": Color("#33E8FF"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": false, "head": 1.3, "bulk": 0.96,
+		"goggle": Color("#33E8FF"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": false, "head": 1.3, "bulk": 0.96, "trim": Color("#1C8FA6"), "hair": Color("#101218"),
 	},
 	"ghost": {
 		"shirt": Color("#32363D"), "pants": Color("#2A2D33"), "vest": Color("#1B1D22"), "boot": Color("#15161A"),
 		"glove": Color("#15161A"), "skin": Color("#B98E70"), "helmet": "mask", "helmet_color": Color("#202329"),
-		"goggle": Color("#58FF7A"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.26, "bulk": 0.92,
+		"goggle": Color("#58FF7A"), "glow": true, "pack": true, "pads": true, "shoulder": 0.0, "headset": true, "head": 1.26, "bulk": 0.92, "trim": Color("#2A2D33"), "hair": Color("#15161A"),
 	},
 	"vanguard": {
 		"shirt": Color("#4B5360"), "pants": Color("#3C424D"), "vest": Color("#6C7280"), "boot": Color("#22252B"),
 		"glove": Color("#22252B"), "skin": Color("#C69471"), "helmet": "heavy", "helmet_color": Color("#767C8A"),
-		"goggle": Color("#FF5B3C"), "glow": true, "pack": true, "pads": true, "shoulder": 1.0, "headset": false, "head": 1.2, "bulk": 1.14,
+		"goggle": Color("#FF5B3C"), "glow": true, "pack": true, "pads": true, "shoulder": 1.0, "headset": false, "head": 1.2, "bulk": 1.14, "trim": Color("#B8BCC6"), "hair": Color("#22252B"),
 	},
 	"sentinel": {
 		"shirt": Color("#27406B"), "pants": Color("#1D2C4A"), "vest": Color("#B33A3A"), "boot": Color("#161B28"),
 		"glove": Color("#B33A3A"), "skin": Color("#D6A57F"), "helmet": "hood", "helmet_color": Color("#27406B"),
-		"goggle": Color("#F4F6FA"), "glow": true, "pack": false, "pads": true, "shoulder": 0.6, "headset": false, "head": 1.34, "bulk": 1.04,
+		"goggle": Color("#F4F6FA"), "glow": true, "pack": false, "pads": true, "shoulder": 0.6, "headset": false, "head": 1.34, "bulk": 1.04, "trim": Color("#E9ECF2"), "hair": Color("#101218"),
 	},
 }
 
 const ATTACH_PREFIX := "Soldier_"
-## Beyond this distance (metres) a soldier's small signature parts are not drawn.
-const SIGNATURE_DRAW_DISTANCE := 26.0
+const BODY_NAME := "SoldierBody"
+const HEAD_SCALE_NODE := "HeadScale"
 
-
-static func _mesh_set(node: Node) -> Dictionary:
-	var found := {}
-	for child in node.get_children():
-		if child is MeshInstance3D:
-			found[child] = true
-		found.merge(_mesh_set(child))
-	return found
+## look -> {mesh, kinds, parts, body_tubes, triangles, vertices}; one mesh per look is shared by every soldier.
+static var _mesh_cache := {}
+static var _material_cache := {}
 
 
 static func look_for_outfit(outfit_id: String) -> String:
@@ -72,7 +70,29 @@ static func look_for_outfit(outfit_id: String) -> String:
 	return LOOKS[absi(outfit_id.hash()) % LOOKS.size()]
 
 
-## Removes the fantasy meshes from `skeleton` and builds the soldier on its bones. Returns the part count.
+## The shared geometry of a look (built once, then cached). Also what the mesh tests inspect.
+static func mesh_data(skeleton: Skeleton3D, look: String) -> Dictionary:
+	if _mesh_cache.has(look):
+		return _mesh_cache[look]
+	var kit := KIT.new()
+	LOOKS_BUILDER.build(kit, skeleton, look, STYLES[look])
+	var result: Dictionary = kit.finish()
+	result["parts"] = kit.parts
+	result["body_tubes"] = kit.body_tubes
+	result["triangles"] = kit.triangle_count()
+	result["vertices"] = kit.vertex_count()
+	_mesh_cache[look] = result
+	return result
+
+
+## Drops the cached meshes and materials (tests that change the rig or the textures).
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+	_material_cache.clear()
+
+
+## Removes the fantasy meshes from `skeleton` and builds the soldier on it. Returns the number of mesh instances
+## created (the body plus the face parts).
 static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) -> int:
 	# The Rogue file's own meshes, its cape and every held prop (crossbows, knives, the grenade) are bone
 	# attachments or skinned meshes under the skeleton; all of them go.
@@ -82,101 +102,87 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 	var look := look_for_outfit(outfit_id)
 	var style: Dictionary = STYLES[look]
 	var ctx := {"skeleton": skeleton, "style": style, "team": team_color, "look": look, "mats": {}, "team_mats": [], "count": 0, "attach": {}}
-	_hips(ctx)
-	_torso(ctx)
-	_head(ctx)
+	var data := mesh_data(skeleton, look)
+	var body := MeshInstance3D.new()
+	body.name = BODY_NAME
+	body.mesh = data.mesh
+	body.skeleton = NodePath("..")
+	body.skin = skeleton.create_skin_from_rest_transforms()
+	body.extra_cull_margin = 0.3
+	skeleton.add_child(body)
+	var kinds: Array = data.kinds
+	for surface in kinds.size():
+		match int(kinds[surface]):
+			0:
+				body.set_surface_override_material(surface, _atlas_material(look, style))
+			1:
+				body.set_surface_override_material(surface, _glow_material(look, style))
+			2:
+				body.set_surface_override_material(surface, _team_mat(ctx, 0.1, 0.5))
+	ctx.count = kinds.size()
 	_face(ctx)
-	# A bigger head reads better at a distance and suits the comic look. The whole attachment scales (headgear,
-	# face parts, headset), so the face rig keeps working in the head's own frame.
-	var head_attachment: BoneAttachment3D = (ctx.attach as Dictionary).get("head")
-	if head_attachment != null:
-		head_attachment.scale = Vector3.ONE * float(style.head)
-	for side in ["l", "r"]:
-		_arm(ctx, side)
-		_leg(ctx, side)
-	var before := _mesh_set(skeleton)
-	_signature(ctx)
-	# The small signature parts are not worth a draw call at a distance (phones draw up to 12 soldiers).
-	for part in _mesh_set(skeleton):
-		if not before.has(part):
-			(part as GeometryInstance3D).visibility_range_end = SIGNATURE_DRAW_DISTANCE
-			(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	skeleton.set_meta("team_materials", ctx.team_mats)
 	return int(ctx.count)
 
 
-# -- parts -------------------------------------------------------------------------------------------
+# -- materials -------------------------------------------------------------------------------------------
 
-static func _hips(ctx: Dictionary) -> void:
-	var s: Dictionary = ctx.style
-	_box(ctx, "hips", "Pelvis", Vector3(0.31, 0.15, 0.20), Vector3(0, 0.0, 0), _m(ctx, s.pants))
-	_box(ctx, "hips", "Belt", Vector3(0.325, 0.045, 0.215), Vector3(0, 0.085, 0), _m(ctx, Color("#1B1C1F"), 0.3, 0.6))
-	if (s.vest as Color).a > 0.0:
-		_box(ctx, "hips", "HolsterR", Vector3(0.05, 0.13, 0.09), Vector3(-0.18, -0.03, 0.0), _m(ctx, s.vest))
-
-
-static func _torso(ctx: Dictionary) -> void:
-	var s: Dictionary = ctx.style
-	var bulk := float(s.bulk)
-	var shirt := _m(ctx, s.shirt)
-	# A tapered, rounded body (wide shoulders, narrow waist) instead of two flat slabs: a ten-sided frustum
-	# per part, flattened front to back. `bulk` widens or slims the whole look so the silhouettes differ.
-	_tube(ctx, "spine", "Waist", 0.150 * bulk, 0.124 * bulk, 0.38, Vector3(0, 0.17, 0), 0.68, shirt)
-	_tube(ctx, "chest", "Chest", 0.200 * bulk, 0.158 * bulk, 0.27, Vector3(0, 0.115, 0), 0.70, shirt)
-	_cyl(ctx, "chest", "Neck", 0.052, 0.09, Vector3(0, 0.262, 0), _m(ctx, s.skin))
-	var has_vest := (s.vest as Color).a > 0.0
-	if has_vest:
-		var vest := _m(ctx, s.vest, 0.12, 0.7)
-		_tube(ctx, "chest", "Vest", 0.215 * bulk, 0.172 * bulk, 0.285, Vector3(0, 0.105, 0), 0.74, vest)
-		_box(ctx, "chest", "PlateFront", Vector3(0.25 * bulk, 0.19, 0.05), Vector3(0, 0.125, 0.14), _m(ctx, (s.vest as Color).lightened(0.12), 0.2, 0.55))
-		_box(ctx, "chest", "Pouches", Vector3(0.26 * bulk, 0.095, 0.06), Vector3(0, -0.005, 0.15), _m(ctx, (s.vest as Color).darkened(0.18)))
-		var stripe := _team_mat(ctx, 0.1, 0.5)
-		_box(ctx, "chest", "TeamStripe", Vector3(0.30 * bulk, 0.03, 0.06), Vector3(0, 0.245, 0.14), stripe)
-	else:
-		_box(ctx, "chest", "TeamChest", Vector3(0.30 * bulk, 0.04, 0.22), Vector3(0, 0.07, 0.0), _team_mat(ctx, 0.1, 0.55))
-	if bool(s.pack):
-		_box(ctx, "chest", "Backpack", Vector3(0.27 * bulk, 0.30, 0.15), Vector3(0, 0.07, -0.19), _m(ctx, (s.shirt as Color).darkened(0.25)))
-		_box(ctx, "chest", "PackFlag", Vector3(0.10, 0.07, 0.03), Vector3(0, 0.18, -0.275), _team_mat(ctx, 0.0, 0.5))
+static func _load_texture(look: String, kind: String, baked: Dictionary) -> Texture2D:
+	var path := "%s%s_%s.png" % [TEXTURE_DIR, look, kind]
+	var image: Image = null
+	if ResourceLoader.exists(path):
+		var loaded := load(path) as Texture2D
+		if loaded != null:
+			image = loaded.get_image()
+	if image == null:
+		# Not imported yet (a fresh checkout before the first editor import): bake the same texture in memory.
+		if baked.is_empty():
+			baked.merge(TEXTURES.bake(look, STYLES[look]))
+		image = baked[kind]
+	# The fine weave, camo and plate patterns shimmer without mipmaps, and the import of these PNGs has none.
+	if image.is_compressed():
+		image.decompress()
+	if not image.has_mipmaps():
+		image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
-static func _head(ctx: Dictionary) -> void:
-	var s: Dictionary = ctx.style
-	var skin := _m(ctx, s.skin, 0.0, 0.8)
-	var helmet_color: Color = s.helmet_color
-	var mode: String = s.helmet
-	var goggles := _glow_mat(ctx, s.goggle, 1.8) if bool(s.glow) else _m(ctx, s.goggle, 0.35, 0.25)
-	# The head: skin everywhere except what the headgear hides.
-	var covered := mode == "mask" or mode == "heavy"
-	_ball(ctx, "head", "Head", 0.094, Vector3(0.96, 1.1, 1.0), Vector3(0, 0.115, 0.012), _m(ctx, helmet_color.darkened(0.15)) if covered else skin)
-	match mode:
-		"helmet":
-			_ball(ctx, "head", "Helmet", 0.112, Vector3(1.06, 0.84, 1.12), Vector3(0, 0.16, 0.0), _m(ctx, helmet_color, 0.1, 0.7))
-			_box(ctx, "head", "HelmetBrim", Vector3(0.20, 0.02, 0.07), Vector3(0, 0.135, 0.105), _m(ctx, helmet_color.darkened(0.2)))
-			_box(ctx, "head", "Goggles", Vector3(0.20, 0.045, 0.05), Vector3(0, 0.125, 0.10), goggles)
-		"cap":
-			_ball(ctx, "head", "Cap", 0.103, Vector3(1.04, 0.62, 1.06), Vector3(0, 0.17, 0.0), _m(ctx, helmet_color))
-			_box(ctx, "head", "CapBill", Vector3(0.16, 0.015, 0.09), Vector3(0, 0.15, 0.115), _m(ctx, helmet_color.lightened(0.08)))
-			_box(ctx, "head", "Shades", Vector3(0.19, 0.035, 0.04), Vector3(0, 0.115, 0.10), goggles)
-		"visor":
-			_ball(ctx, "head", "Helmet", 0.115, Vector3(1.06, 0.95, 1.12), Vector3(0, 0.145, 0.0), _m(ctx, helmet_color, 0.45, 0.35))
-			_box(ctx, "head", "Visor", Vector3(0.205, 0.075, 0.06), Vector3(0, 0.125, 0.095), goggles)
-			_box(ctx, "head", "VisorTrim", Vector3(0.215, 0.018, 0.07), Vector3(0, 0.17, 0.095), _team_mat(ctx, 0.2, 0.4))
-		"mask":
-			_ball(ctx, "head", "Hood", 0.114, Vector3(1.04, 1.0, 1.12), Vector3(0, 0.135, -0.005), _m(ctx, helmet_color))
-			_box(ctx, "head", "NightVision", Vector3(0.20, 0.05, 0.05), Vector3(0, 0.125, 0.105), goggles)
-			_cyl(ctx, "head", "NvTube", 0.024, 0.07, Vector3(0, 0.125, 0.15), _m(ctx, Color("#101114"))).rotation.x = PI * 0.5
-		"heavy":
-			_ball(ctx, "head", "Helmet", 0.125, Vector3(1.08, 1.0, 1.14), Vector3(0, 0.145, 0.0), _m(ctx, helmet_color, 0.5, 0.35))
-			_box(ctx, "head", "TVisor", Vector3(0.20, 0.06, 0.06), Vector3(0, 0.135, 0.115), goggles)
-			_box(ctx, "head", "VisorStem", Vector3(0.05, 0.12, 0.05), Vector3(0, 0.085, 0.115), goggles)
-			_box(ctx, "head", "Crest", Vector3(0.03, 0.05, 0.2), Vector3(0, 0.255, -0.01), _team_mat(ctx, 0.3, 0.4))
-		"hood":
-			_ball(ctx, "head", "Hood", 0.118, Vector3(1.05, 1.0, 1.12), Vector3(0, 0.14, -0.015), _m(ctx, helmet_color))
-			_box(ctx, "head", "Mask", Vector3(0.17, 0.09, 0.05), Vector3(0, 0.085, 0.085), _m(ctx, Color("#E9ECF2"), 0.0, 0.5))
-			_box(ctx, "head", "Eyes", Vector3(0.18, 0.035, 0.045), Vector3(0, 0.14, 0.095), goggles)
-	if bool(s.headset):
-		for side in [-1.0, 1.0]:
-			_cyl(ctx, "head", "Ear%s" % ("L" if side > 0.0 else "R"), 0.032, 0.035, Vector3(side * 0.108, 0.115, 0.0), _m(ctx, Color("#1C1D20"))).rotation.z = PI * 0.5
+## The PBR atlas material of a look, shared by all its soldiers: albedo, normal and roughness/metallic maps.
+static func _atlas_material(look: String, style: Dictionary) -> StandardMaterial3D:
+	var key := "atlas|" + look
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var baked := {}
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _load_texture(look, "albedo", baked)
+	material.normal_enabled = true
+	material.normal_texture = _load_texture(look, "normal", baked)
+	material.normal_scale = 0.9
+	var rm := _load_texture(look, "rm", baked)
+	material.roughness = 1.0
+	material.roughness_texture = rm
+	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	material.metallic = 1.0
+	material.metallic_texture = rm
+	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	material.metallic_specular = 0.5
+	_material_cache[key] = material
+	return material
+
+
+static func _glow_material(look: String, style: Dictionary) -> StandardMaterial3D:
+	var key := "glow|" + look
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var color: Color = style.goggle
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color.darkened(0.25)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 1.3
+	material.roughness = 0.3
+	_material_cache[key] = material
+	return material
 
 
 ## Z (forward) of the eyes and of the brows per look: the eyes sit on the goggles / visor / mask strip, the brows
@@ -227,11 +233,11 @@ static func _face(ctx: Dictionary) -> void:
 		_face_part(brow_part)
 	if masked:
 		return
-	_face_part(_ball(ctx, "head", "FaceMouth", 0.026, Vector3(1.5, 0.45, 0.4), Vector3(0.0, 0.07, 0.096), _m(ctx, Color("#4A262E"), 0.0, 0.7)))
-	_face_part(_ball(ctx, "head", "FaceTongue", 0.014, Vector3(1.3, 0.6, 0.5), Vector3(0.0, 0.062, 0.1), _m(ctx, Color("#F18A9D"), 0.0, 0.6))).visible = false
+	_face_part(_ball(ctx, "head", "FaceMouth", 0.026, Vector3(1.5, 0.45, 0.4), Vector3(0.0, 0.07, 0.113), _m(ctx, Color("#4A262E"), 0.0, 0.7)))
+	_face_part(_ball(ctx, "head", "FaceTongue", 0.014, Vector3(1.3, 0.6, 0.5), Vector3(0.0, 0.062, 0.117), _m(ctx, Color("#F18A9D"), 0.0, 0.6))).visible = false
 	var smile_material := _m(ctx, Color("#2B1318"), 0.0, 0.7)
 	smile_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_face_part(_put(ctx, "head", "FaceSmile", ArrayMesh.new(), Vector3(0.0, 0.074, 0.098), smile_material))
+	_face_part(_put(ctx, "head", "FaceSmile", ArrayMesh.new(), Vector3(0.0, 0.074, 0.115), smile_material))
 
 
 static func _face_part(instance: MeshInstance3D) -> MeshInstance3D:
@@ -249,95 +255,9 @@ static func _cross_mesh() -> Mesh:
 	return surface.commit()
 
 
-static func _arm(ctx: Dictionary, side: String) -> void:
-	var s: Dictionary = ctx.style
-	var sleeve := _m(ctx, s.shirt)
-	var up := "upperarm." + side
-	var low := "lowerarm." + side
-	var wrist := "wrist." + side
-	_capsule(ctx, up, "Upper_" + side, 0.056, 0.26, Vector3(0, 0.121, 0), sleeve)
-	_cyl(ctx, up, "Band_" + side, 0.063, 0.045, Vector3(0, 0.14, 0), _team_mat(ctx, 0.1, 0.5))
-	if float(s.shoulder) > 0.0 or bool(s.pads):
-		var size := 0.07 + float(s.shoulder) * 0.04
-		_ball(ctx, up, "Shoulder_" + side, size, Vector3(1.0, 0.9, 1.0), Vector3(0, 0.012, 0), _m(ctx, (s.vest as Color) if (s.vest as Color).a > 0.0 else (s.shirt as Color).lightened(0.1), 0.25, 0.55))
-	_capsule(ctx, low, "Fore_" + side, 0.048, 0.27, Vector3(0, 0.13, 0), sleeve)
-	if bool(s.pads):
-		_ball(ctx, low, "Elbow_" + side, 0.056, Vector3(1.0, 0.8, 1.0), Vector3(0, 0.0, 0), _m(ctx, (s.glove as Color), 0.2, 0.6))
-	_ball(ctx, wrist, "Glove_" + side, 0.056, Vector3(0.95, 1.35, 0.85), Vector3(0, 0.05, 0), _m(ctx, s.glove, 0.1, 0.75))
 
 
-static func _leg(ctx: Dictionary, side: String) -> void:
-	var s: Dictionary = ctx.style
-	var pants := _m(ctx, s.pants)
-	var up := "upperleg." + side
-	var low := "lowerleg." + side
-	var foot := "foot." + side
-	_capsule(ctx, up, "Thigh_" + side, 0.083, 0.25, Vector3(0, 0.113, 0), pants)
-	_capsule(ctx, low, "Shin_" + side, 0.064, 0.165, Vector3(0, 0.078, 0), pants)
-	if bool(s.pads):
-		_ball(ctx, low, "Knee_" + side, 0.07, Vector3(1.0, 0.8, 1.0), Vector3(0, 0.0, 0), _m(ctx, (s.glove as Color), 0.2, 0.6))
-	_capsule(ctx, foot, "Boot_" + side, 0.062, 0.33, Vector3(0, 0.15, 0), _m(ctx, s.boot, 0.1, 0.7))
-	_ball(ctx, foot, "Heel_" + side, 0.066, Vector3.ONE, Vector3(0, 0.0, 0), _m(ctx, s.boot, 0.1, 0.7))
-
-
-## What makes each look its own character and not a recolour: a few extra parts of its own (a scarf, a cape, a
-## glowing core, pauldrons ...). Limbs only get rings and wraps that sit centred on the bone, so they look right
-## on both sides whatever the bone's local axes are; the torso, hips and head use their own known directions.
-static func _signature(ctx: Dictionary) -> void:
-	var s: Dictionary = ctx.style
-	var accent: Color = s.goggle
-	match String(ctx.look):
-		"operator":
-			# Radio on the chest, a bedroll across the top of the pack and tan wraps on the thighs: a field soldier.
-			_box(ctx, "chest", "Radio", Vector3(0.07, 0.11, 0.045), Vector3(0.115, 0.17, 0.17), _m(ctx, Color("#23262B"), 0.3, 0.5))
-			_cyl(ctx, "chest", "RadioAntenna", 0.008, 0.12, Vector3(0.125, 0.285, 0.17), _m(ctx, Color("#15161A")))
-			_cyl(ctx, "chest", "Bedroll", 0.05, 0.31, Vector3(0, 0.235, -0.19), _m(ctx, Color("#8A7B58"))).rotation.z = PI * 0.5
-			for side in ["l", "r"]:
-				_cyl(ctx, "upperleg." + side, "ThighWrap_" + side, 0.09, 0.05, Vector3(0, 0.15, 0), _m(ctx, Color("#8A7B58")))
-		"scout":
-			# Scarf with a tail, sports-sock stripes and wristbands: a quick, light runner.
-			var scarf := _m(ctx, accent, 0.0, 0.7)
-			_cyl(ctx, "chest", "ScarfRing", 0.078, 0.05, Vector3(0, 0.245, 0.0), scarf)
-			_box(ctx, "chest", "ScarfTail", Vector3(0.07, 0.30, 0.018), Vector3(0.05, 0.085, -0.115), scarf).rotation.z = -0.12
-			for side in ["l", "r"]:
-				_cyl(ctx, "lowerleg." + side, "SockStripe_" + side, 0.07, 0.03, Vector3(0, 0.1, 0), scarf)
-				_cyl(ctx, "wrist." + side, "Wristband_" + side, 0.053, 0.035, Vector3(0, 0.0, 0), scarf)
-		"neon":
-			# A glowing core, spine light and glow rings on the limbs.
-			var glow := _glow_mat(ctx, accent, 2.2)
-			_cyl(ctx, "chest", "Core", 0.05, 0.022, Vector3(0, 0.125, 0.178), glow).rotation.x = PI * 0.5
-			_box(ctx, "chest", "SpineLight", Vector3(0.028, 0.28, 0.02), Vector3(0, 0.07, -0.278), glow)
-			for side in ["l", "r"]:
-				_cyl(ctx, "lowerarm." + side, "ForearmGlow_" + side, 0.052, 0.022, Vector3(0, 0.14, 0), glow)
-				_cyl(ctx, "upperleg." + side, "ThighGlow_" + side, 0.088, 0.022, Vector3(0, 0.14, 0), glow)
-		"ghost":
-			# Cross-chest strap with a buckle, a neck gaiter and a throat mic: a quiet operator.
-			var strap := _m(ctx, Color("#101114"), 0.2, 0.6)
-			_box(ctx, "chest", "Strap", Vector3(0.065, 0.40, 0.02), Vector3(0.02, 0.12, 0.2), strap).rotation.z = 0.5
-			_box(ctx, "chest", "Buckle", Vector3(0.05, 0.04, 0.03), Vector3(-0.015, 0.12, 0.21), _m(ctx, Color("#9AA0A8"), 0.7, 0.3))
-			_cyl(ctx, "chest", "Gaiter", 0.075, 0.06, Vector3(0, 0.25, 0.0), _m(ctx, (s.helmet_color as Color).lightened(0.05)))
-			_box(ctx, "chest", "ThroatMic", Vector3(0.04, 0.025, 0.03), Vector3(0.0, 0.235, 0.085), _glow_mat(ctx, accent, 1.6))
-			for side in ["l", "r"]:
-				_cyl(ctx, "upperleg." + side, "LegStrap_" + side, 0.088, 0.035, Vector3(0, 0.16, 0), strap)
-		"vanguard":
-			# Heavy plate: big pauldrons, a chest plate, a gorget and shin guards: a tank.
-			var plate := _m(ctx, s.vest, 0.5, 0.4)
-			_box(ctx, "chest", "ChestPlate", Vector3(0.30, 0.20, 0.05), Vector3(0, 0.13, 0.178), _m(ctx, (s.vest as Color).lightened(0.1), 0.55, 0.38))
-			_cyl(ctx, "chest", "Gorget", 0.095, 0.06, Vector3(0, 0.245, 0.0), plate)
-			for side in ["l", "r"]:
-				_ball(ctx, "upperarm." + side, "Pauldron_" + side, 0.115, Vector3(1.0, 0.6, 1.1), Vector3(0, 0.045, 0), plate)
-				_capsule(ctx, "lowerleg." + side, "ShinGuard_" + side, 0.076, 0.14, Vector3(0, 0.08, 0), plate)
-		"sentinel":
-			# A cape, a red sash and a web mark on the chest: a hooded guardian.
-			var cape := _m(ctx, (s.shirt as Color).darkened(0.15), 0.0, 0.85)
-			_box(ctx, "chest", "Cape", Vector3(0.34, 0.46, 0.025), Vector3(0, -0.01, -0.165), cape).rotation.x = 0.1
-			_box(ctx, "hips", "Sash", Vector3(0.36, 0.06, 0.235), Vector3(0, 0.04, 0.0), _m(ctx, s.vest, 0.0, 0.7)).rotation.z = 0.14
-			var web := _glow_mat(ctx, accent, 1.4)
-			_box(ctx, "chest", "WebA", Vector3(0.20, 0.016, 0.012), Vector3(0, 0.13, 0.172), web).rotation.z = 0.8
-			_box(ctx, "chest", "WebB", Vector3(0.20, 0.016, 0.012), Vector3(0, 0.13, 0.172), web).rotation.z = -0.8
-
-
-# -- primitives --------------------------------------------------------------------------------------
+# -- face parts and helpers ---------------------------------------------------------------------------
 
 static func _attachment(ctx: Dictionary, bone: String) -> BoneAttachment3D:
 	var cache: Dictionary = ctx.attach
@@ -351,6 +271,22 @@ static func _attachment(ctx: Dictionary, bone: String) -> BoneAttachment3D:
 	return attachment
 
 
+## Where parts of `bone` are parented. A BoneAttachment3D overwrites its own transform (scale included) from the
+## bone pose on every animation update, so the head's size lives on a plain child node under it: the face parts
+## are built in the head's own frame and the skinned head mesh was built at the same scale.
+static func _mount(ctx: Dictionary, bone: String) -> Node3D:
+	var attachment := _attachment(ctx, bone)
+	if bone != "head":
+		return attachment
+	var scaler := attachment.get_node_or_null(HEAD_SCALE_NODE) as Node3D
+	if scaler == null:
+		scaler = Node3D.new()
+		scaler.name = HEAD_SCALE_NODE
+		scaler.scale = Vector3.ONE * float((ctx.style as Dictionary).head)
+		attachment.add_child(scaler)
+	return scaler
+
+
 static func _put(ctx: Dictionary, bone: String, part_name: String, mesh: Mesh, position: Vector3, material: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name = part_name
@@ -358,15 +294,11 @@ static func _put(ctx: Dictionary, bone: String, part_name: String, mesh: Mesh, p
 	instance.position = position
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_attachment(ctx, bone).add_child(instance)
+	_mount(ctx, bone).add_child(instance)
 	ctx.count = int(ctx.count) + 1
 	return instance
 
 
-static func _box(ctx: Dictionary, bone: String, part_name: String, size: Vector3, position: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return _put(ctx, bone, part_name, mesh, position, material)
 
 
 static func _ball(ctx: Dictionary, bone: String, part_name: String, radius: float, scale_value: Vector3, position: Vector3, material: Material) -> MeshInstance3D:
@@ -390,26 +322,8 @@ static func _capsule(ctx: Dictionary, bone: String, part_name: String, radius: f
 
 
 ## A frustum (wider at the top by default) flattened front to back by `depth_scale`.
-static func _tube(ctx: Dictionary, bone: String, part_name: String, top_radius: float, bottom_radius: float, height: float, position: Vector3, depth_scale: float, material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top_radius
-	mesh.bottom_radius = bottom_radius
-	mesh.height = height
-	mesh.radial_segments = 10
-	mesh.rings = 1
-	var instance := _put(ctx, bone, part_name, mesh, position, material)
-	instance.scale = Vector3(1.0, 1.0, depth_scale)
-	return instance
 
 
-static func _cyl(ctx: Dictionary, bone: String, part_name: String, radius: float, height: float, position: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 12
-	mesh.rings = 1
-	return _put(ctx, bone, part_name, mesh, position, material)
 
 
 static func _m(ctx: Dictionary, color: Color, metallic: float = 0.04, roughness: float = 0.82) -> StandardMaterial3D:
@@ -421,21 +335,6 @@ static func _m(ctx: Dictionary, color: Color, metallic: float = 0.04, roughness:
 	material.albedo_color = Color(color.r, color.g, color.b, 1.0)
 	material.metallic = metallic
 	material.roughness = roughness
-	cache[key] = material
-	return material
-
-
-static func _glow_mat(ctx: Dictionary, color: Color, energy: float) -> StandardMaterial3D:
-	var key := "glow|%s|%.1f" % [color.to_html(), energy]
-	var cache: Dictionary = ctx.mats
-	if cache.has(key):
-		return cache[key]
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color.darkened(0.25)
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = energy
-	material.roughness = 0.3
 	cache[key] = material
 	return material
 

@@ -137,3 +137,68 @@ Failing tests: none. CI (`.github/workflows/godot-ci.yml`) now also runs the six
 Changed: `scripts/soldier_builder.gd`, `scripts/player.gd`, `scripts/look_control.gd`, `scripts/main.gd`, `scripts/ui/game_hud.gd`, `tests/test_look_control.gd` (one assertion now needs several events to reach the pitch limit because one event is capped), `.github/workflows/godot-ci.yml`.
 Also changed: `scripts/skeletal_avatar.gd`, `scripts/ui/icon_button.gd`, `tests/test_skeletal_avatar.gd` (sway tolerance).
 New: `scripts/camera_feel.gd`, `tests/test_avatar_transitions.gd`, `tests/test_touch_buttons.gd`, `tests/test_camera_feel.gd`, `tests/test_soldier_silhouettes.gd`, `tests/test_touch_layout.gd`, `tests/test_touch_look.gd`, `tools/qa/touch_layout_probe.gd`, `tools/qa/audit_touch_layout.gd`, `tools/qa/record_camera_run.gd`, `tools/qa/bench_camera_feel.gd`, `tools/qa/measure_soldier_cost.gd`, evidence under `docs/qa/quality-overhaul/{characters,camera,mobile,video}`.
+
+---
+
+# Round 3 — Character model rework (skinned meshes, PBR atlas)
+
+The six characters were rebuilt. Before this round each soldier was about 47 primitive parts (boxes, capsules,
+spheres) bolted to bones; the torso floated above the pelvis, clothing had no volume and gear was a handful of
+slabs. Now each soldier is **one continuous skinned mesh** with real UVs, normals, tangents and a PBR material.
+
+## IMPLEMENTED
+- `scripts/soldier_mesh_kit.gd` — procedural mesh kit: super-elliptic tubes with smooth normals, boxes, ellipsoids,
+  cones, ribbons; per-vertex 4-bone skin weights (smooth chains for body parts, single-bone for rigid gear);
+  tangents; atlas UVs inset per material cell; 2–3 surfaces (main PBR, glow, team colour).
+- `scripts/soldier_looks.gd` — geometry of the six looks (body proportions, sleeves, trousers, boots, gloves and
+  per-character gear). Every accessory is real geometry: helmets, goggles, headsets, hoods, masks, scarf, bags,
+  plate carriers, pouches, packs, holsters, pauldrons with spikes, capes, bracers, glow visors.
+- `scripts/soldier_textures.gd` + `tools/art/bake_soldier_textures.gd` — procedural PBR maps per look
+  (albedo/normal 256², roughness-metal-cavity 128², 14 material cells in a 4×4 atlas); baked PNGs are committed in
+  `assets/characters/soldier/`; a runtime bake is the fallback before the first import. Mipmaps are generated at load.
+- `scripts/soldier_builder.gd` rewritten on top of the kit (same public API). Head scale lives on a plain `HeadScale`
+  node under the head attachment (a BoneAttachment3D overwrites its own scale every frame; the old head scale was
+  silently lost — fixed).
+- Face system kept (eyes, brows, mouth, blink, gaze, state expressions); parts re-seated in front of the new skin.
+- Silhouettes: operator (tactical, helmet+NVG+plate carrier+backpack), scout (cap, ponytail, shades, striped jersey,
+  shorts, messenger bag), neon (visor helmet, glowing cuirass core, battery pack, glow rings), ghost (closed hood,
+  balaclava, flipped-up NV binoculars, chest straps, drop holsters), vanguard (broad iron knight: dome helmet, T visor,
+  pauldrons with spikes, tassets, greaves), sentinel (open hood, white spider mask, cape, red harness, web shooters).
+- Fixes found by the new test: boot collar was narrower than the leg (leg poked through), vanguard belt was
+  narrower than its waist (belt now follows the look's waist), operator holster was buried in the thigh (now on the
+  outside, bound to the upper leg), cuff/thumb/sole/instep were bound across joints (now rigid on one bone).
+- `tests/test_soldier_meshes.gd` (312 checks) replaces `test_soldier_silhouettes.gd`; CI workflow updated.
+
+## VERIFIED (headless engine, software renderer, on the dev machine)
+- `test_soldier_meshes`: 312 checks pass. Per look: triangle/vertex/surface budgets, finite data, unit normals,
+  weights sum to 1 on valid bones, UVs inside their atlas cell, winding (<0.5 % inverted), few degenerate triangles,
+  every gear part emerges from the body (none buried), face parts in front of the skin, skin edge stretch inside
+  0.4–2.6× over 9 clips (Idle, Running_A, Aiming, Reload, Jump, Death, Cheer, Throw, Sit), forearms stay out of
+  the torso, silhouettes pairwise different, textures exist and carry normal/roughness/metal data.
+- Full regression `tools/qa/run_regression.py`: 84 tasks, 0 failing. Engine-error counts unchanged from the
+  earlier baseline (mobile_joystick 6, room_lifecycle 2, server_list 1, vote_panel 1, weapon_skins 6; pre-existing).
+- Touch layout test (1024 checks, four aspect ratios) passes. The layout audit still lists GrenadeButton inside
+  WeaponCard: that is the grenade slot drawn in the weapon card, a deliberate tap target, excluded by the test.
+- Renders (software GL): `docs/qa/character-rework/{before,after}_<look>_{front,three_quarter,side,back,face,gameplay,sheet}.png`.
+  Mobile layout renders: `docs/qa/character-rework/mobile/touch_*.png`.
+
+## Performance (software renderer; NOT device numbers)
+| | c884c49 (primitives) | this round |
+|---|---|---|
+| 12 soldiers at 6 m, draw calls | 634 | 158 |
+| primitives | 161,582 | 139,238 |
+| triangles per soldier | n/a (47 parts) | 4,508–5,628 |
+| mesh+texture first build per look (headless, dev PC) | n/a | 28–94 ms, repeat build 4–6 ms |
+Texture memory: 6 looks × (256² albedo + 256² normal + 128² rm, mipmapped, uncompressed) ≈ 4 MB if all looks load.
+
+## NOT VERIFIED
+- Anything on a real Android device: frame time, memory, thermals, first-spawn hitch, multitouch feel, thumb reach,
+  notch/cutout behaviour. Draw-call counts above are not frame rates.
+- VRAM texture compression is not enabled (textures import lossless); not measured on a device.
+- The meshes are procedural, not hand-modelled in a DCC tool (no Blender here); the look is stylised low-poly but
+  an artist pass would still improve hands, fine fabric detail and the knit/rib texture (rib cells alias into
+  horizontal bands on tubes with stretched UVs).
+- Camera and mobile controls were not changed in this round (stage-2 code and evidence stay: `docs/qa/quality-overhaul/`;
+  their tests pass). No new camera video was recorded.
+- Face expressions were not re-captured per game state in this round; `test_face_expression`/`test_face_sync`
+  (state mapping) pass, and close-ups are in `after_<look>_face.png`.

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const AVATAR := preload("res://scripts/skeletal_avatar.gd")
+const SOLDIER := preload("res://scripts/soldier_builder.gd")
 const REMOTE := preload("res://scripts/oxenwar_remote_player.gd")
 const CATALOG := preload("res://scripts/emote_catalog.gd")
 const PLAYER := preload("res://scripts/player.gd")
@@ -80,32 +81,30 @@ func _check_model(model_name: String) -> void:
 	var mats: Array = avatar.skeleton.get_meta("team_materials")
 	_check(not mats.is_empty() and (mats[0] as StandardMaterial3D).albedo_color.is_equal_approx(Color("#12AB34")), "%s team colour recolours the soldier parts" % model_name)
 	_check(avatar.lower != null and avatar.lower.has_animation("Running_A") and avatar.lower.has_animation("Death_A"), "%s has the shared clips" % model_name)
-	# The soldier body: parts pinned to the bones, the old fantasy meshes gone, and the parts really follow the animation.
+	# The soldier body: one skinned mesh on the skeleton (no leftover fantasy meshes), face parts on the head, and
+	# the skin really follows the animation.
 	await process_frame
-	var attachments := avatar.skeleton.find_children("Soldier_*", "BoneAttachment3D", false, false)
-	var parts := 0
-	for attachment in attachments:
-		parts += (attachment as Node).find_children("*", "MeshInstance3D", false, false).size()
-	_check(attachments.size() >= 14 and parts >= 28, "%s soldier body has %d parts on %d bones" % [model_name, parts, attachments.size()])
+	var body := avatar.skeleton.get_node_or_null(SOLDIER.BODY_NAME) as MeshInstance3D
+	_check(body != null and body.skin != null and body.mesh != null and body.mesh.get_surface_count() >= 2 and body.mesh.get_surface_count() <= 3, "%s soldier body is one skinned mesh with %d surfaces" % [model_name, body.mesh.get_surface_count() if body != null else 0])
 	var stray := 0
 	for child in avatar.skeleton.get_children():
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and child != body:
 			stray += 1
 	_check(stray == 0, "%s keeps no leftover fantasy mesh (%d)" % [model_name, stray])
-	var boot := avatar.skeleton.find_child("Boot_r", true, false) as Node3D
-	_check(boot != null, "%s has boots" % model_name)
-	if boot != null:
+	var foot := avatar.skeleton.find_bone("foot.r")
+	_check(foot >= 0, "%s has a right foot bone" % model_name)
+	if foot >= 0:
 		avatar.play_base("Running_A", 1.0, true)
 		var reach := 0.0
 		var samples: Array[Vector3] = []
 		for t in [0.0, 0.15, 0.3, 0.45, 0.6, 0.75]:
 			avatar.lower.seek(t, true)
 			await process_frame
-			samples.append(boot.global_position)
+			samples.append(avatar.skeleton.get_bone_global_pose(foot).origin)
 		for first_pos in samples:
 			for second_pos in samples:
 				reach = maxf(reach, first_pos.distance_to(second_pos))
-		_check(reach > 0.15, "%s boot follows the run clip (%.2f m stride)" % [model_name, reach])
+		_check(reach > 0.15, "%s foot follows the run clip (%.2f m stride)" % [model_name, reach])
 	_check(avatar.lower.get_animation("Idle").loop_mode == Animation.LOOP_LINEAR, "%s Idle loops" % model_name)
 	var upper_clip := avatar.upper.get_animation("2H_Ranged_Aiming")
 	var full_clip := avatar.lower.get_animation("2H_Ranged_Aiming")

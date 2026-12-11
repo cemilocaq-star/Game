@@ -336,8 +336,8 @@ jobs:
       - name: "Test camera feel (smooth FOV, limits, frame-rate independence, respawn reset)"
         run: timeout 90s godot --headless --path . --script tests/test_camera_feel.gd
 
-      - name: "Test soldier silhouettes (proportions, tapered torso, budget)"
-        run: timeout 90s godot --headless --path . --script tests/test_soldier_silhouettes.gd
+      - name: "Test soldier meshes (skinned geometry, normals, UVs, weights, gear clearance, face, skin in animation, PBR textures)"
+        run: timeout 300s godot --headless --path . --script tests/test_soldier_meshes.gd
 
       - name: "Test phone layout (four aspect ratios, edges, gaps, HUD overlap)"
         run: timeout 150s godot --headless --path . --script tests/test_touch_layout.gd
