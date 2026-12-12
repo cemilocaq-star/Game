@@ -127,24 +127,18 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 
 # -- materials -------------------------------------------------------------------------------------------
 
+## The imported texture as it is (VRAM-compressed, with mipmaps: see the committed .import files). Reading it back
+## into an ImageTexture would upload it uncompressed again.
 static func _load_texture(look: String, kind: String, baked: Dictionary) -> Texture2D:
 	var path := "%s%s_%s.png" % [TEXTURE_DIR, look, kind]
-	var image: Image = null
 	if ResourceLoader.exists(path):
 		var loaded := load(path) as Texture2D
 		if loaded != null:
-			image = loaded.get_image()
-	if image == null:
-		# Not imported yet (a fresh checkout before the first editor import): bake the same texture in memory.
-		if baked.is_empty():
-			baked.merge(TEXTURES.bake(look, STYLES[look]))
-		image = baked[kind]
-	# The fine weave, camo and plate patterns shimmer without mipmaps, and the import of these PNGs has none.
-	if image.is_compressed():
-		image.decompress()
-	if not image.has_mipmaps():
-		image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+			return loaded
+	# Not imported yet (a fresh checkout before the first editor import): bake the same texture in memory.
+	if baked.is_empty():
+		baked.merge(TEXTURES.bake(look, STYLES[look]))
+	return ImageTexture.create_from_image(baked[kind])
 
 
 ## The PBR atlas material of a look, shared by all its soldiers: albedo, normal and roughness/metallic maps.
@@ -166,6 +160,11 @@ static func _atlas_material(look: String, style: Dictionary) -> StandardMaterial
 	material.metallic_texture = rm
 	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	material.metallic_specular = 0.5
+	material.ao_enabled = true
+	material.ao_texture = rm
+	material.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	material.ao_light_affect = 0.35
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_material_cache[key] = material
 	return material
 

@@ -24,7 +24,9 @@ static func measure(tree: SceneTree, aspect: float, safe_inset: Vector2 = Vector
 	ensure_actions()
 	OS.set_environment("OXENWAR_FORCE_TOUCH", "1")
 	var window := Vector2(roundf(PHONE_HEIGHT * aspect), PHONE_HEIGHT)
-	var logical := Vector2(roundf(720.0 * aspect), 720.0)
+	# project.godot: canvas_items stretch, aspect "expand", base 1280x720 -> a screen wider than 16:9 keeps 720 logical
+	# px of height and gains width; a narrower one (4:3, 3:2 tablets and foldables) keeps 1280 px of width and gains height.
+	var logical := Vector2(roundf(maxf(1280.0, 720.0 * aspect)), roundf(maxf(720.0, 1280.0 / aspect)))
 	tree.root.size = Vector2i(window)
 	var harness := Node3D.new()
 	harness.set_script(MAIN_SCRIPT)
@@ -52,6 +54,22 @@ static func measure(tree: SceneTree, aspect: float, safe_inset: Vector2 = Vector
 		var scale_factor := content.get_global_transform_with_canvas().get_scale()
 		touch.append({"name": "GrenadeButton", "rect": Rect2((grenade.get_global_rect().position - content.get_global_rect().position) / scale_factor, grenade.get_global_rect().size / scale_factor)})
 	return {"view": Rect2(Vector2.ZERO, content.size), "ui_scale": ui_root.ui_scale, "touch": touch, "hud": hud, "harness": harness, "player": player, "ui_root": ui_root}
+
+
+## The start-up screens (account / guest menu and the lobby panel) cover the HUD before a match begins. Screenshots
+## hide them so they show what a player sees while playing. Measurements are not affected.
+static func hide_start_screens(tree: SceneTree, harness: Node) -> void:
+	var lobby_panel = harness.get("lobby_panel")
+	if lobby_panel != null:
+		lobby_panel.visible = false
+	var stack: Array[Node] = [tree.root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		var script: Script = node.get_script()
+		if script != null and String(script.resource_path).ends_with("oxenwar_menu.gd"):
+			node.set("visible", false)
+			continue
+		stack.append_array(node.get_children())
 
 
 static func gap(a: Rect2, b: Rect2) -> float:

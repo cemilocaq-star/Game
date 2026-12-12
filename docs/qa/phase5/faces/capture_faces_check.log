@@ -1,0 +1,17 @@
+FACECHECK outfit_default least different expressions neutral/run diff=0.0854
+FACECHECK outfit_runner least different expressions focus/sad diff=0.0896
+FACECHECK outfit_neon least different expressions neutral/run diff=0.0902
+FACECHECK outfit_ghost_ops least different expressions surprise/fall diff=0.0638
+FACECHECK outfit_iron_vanguard least different expressions focus/sad diff=0.0705
+FACECHECK outfit_web_sentinel least different expressions hurt/land diff=0.0582
+FACECHECK expression neutral least different looks diff=0.1877
+FACECHECK expression cheer least different looks diff=0.1911
+FACECHECK expression hurt least different looks diff=0.1846
+FACECHECK expression focus least different looks diff=0.1820
+FACECHECK expression surprise least different looks diff=0.1171
+FACECHECK expression fall least different looks diff=0.1246
+FACECHECK expression sad least different looks diff=0.1865
+FACECHECK expression dead least different looks diff=0.1833
+FACECHECK expression run least different looks diff=0.1895
+FACECHECK expression jump least different looks diff=0.1739
+FACECHECK expression land least different looks diff=0.1959

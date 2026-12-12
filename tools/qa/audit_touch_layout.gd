@@ -6,7 +6,9 @@ extends SceneTree
 ##   OXENWAR_CAPTURE_DIR=<dir> xvfb-run -a godot --path . --rendering-driver opengl3 --script tools/qa/audit_touch_layout.gd
 
 const PROBE := preload("res://tools/qa/touch_layout_probe.gd")
-const RATIOS := {"16:9": 16.0 / 9.0, "18:9": 2.0, "19.5:9": 19.5 / 9.0, "20:9": 20.0 / 9.0}
+const RATIOS := {"4:3": 4.0 / 3.0, "3:2": 1.5, "16:9": 16.0 / 9.0, "18:9": 2.0, "19.5:9": 19.5 / 9.0, "20:9": 20.0 / 9.0, "21:9": 21.0 / 9.0}
+## The grenade chip is a child of the weapon card by design (a tap target inside the card), not a collision.
+const INTENDED := [["GrenadeButton", "WeaponCard"]]
 
 
 func _initialize() -> void:
@@ -15,7 +17,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := OS.get_environment("OXENWAR_CAPTURE_DIR")
+	var only := OS.get_environment("OXENWAR_RATIOS")  # e.g. "3:2,4:3"; empty = all
 	for label in RATIOS.keys():
+		if only != "" and not (label in only.split(",")):
+			continue
 		var result: Dictionary = await PROBE.measure(self, RATIOS[label])
 		var view: Rect2 = result.view
 		var touch: Array = result.touch
@@ -34,12 +39,19 @@ func _run() -> void:
 					print("  OVERLAP touch/touch: ", touch[i].name, " x ", touch[j].name)
 		for item in touch:
 			for h in hud:
+				if [item.name, h.name] in INTENDED:
+					continue
 				if (item.rect as Rect2).intersects(h.rect):
 					problems += 1
 					print("  OVERLAP touch/hud: ", item.name, " x ", h.name)
 		print("  SUMMARY ", label, " overlaps=", problems, " min_gap_between_touch=%.1f" % min_gap)
 		if out != "":
 			DirAccess.make_dir_recursive_absolute(out)
+			# The menu and lobby panel open over the screen at start-up; in a match they are closed. Hide it so the PNG shows
+			# the layout a player sees while playing (measurements above are unaffected: it is not a touch control).
+			PROBE.hide_start_screens(self, result.harness)
+			for i in range(3):
+				await process_frame
 			root.get_texture().get_image().save_png("%s/touch_%s.png" % [out, label.replace(":", "x")])
 			if label == "19.5:9":
 				# The same screen with the Fire thumb down and too little stamina for Slide and Jump.

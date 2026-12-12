@@ -249,7 +249,8 @@ static func _leg(x: Dictionary) -> void:
 	var weights := _leg_weights(x)
 	var look := String(x.look)
 	var pants_mat := C.PANTS
-	var path := v3([Vector3(0.171, 0.585, 0.0), Vector3(0.171, 0.5, 0.0), Vector3(0.171, 0.41, 0.004), Vector3(0.171, 0.33, 0.008),
+	# The thigh starts under the pelvis and reaches the bone line by the knee, so the hips are not wider than the waist.
+	var path := v3([Vector3(0.118, 0.585, 0.0), Vector3(0.14, 0.5, 0.0), Vector3(0.158, 0.41, 0.004), Vector3(0.171, 0.33, 0.008),
 		Vector3(0.171, 0.292, 0.008), Vector3(0.171, 0.22, -0.006), Vector3(0.171, 0.16, -0.017)])
 	var depth := pf([0.086, 0.092, 0.082, 0.07, 0.066, 0.066, 0.052])
 	var wide := depth.duplicate()
@@ -289,18 +290,28 @@ static func _boot(x: Dictionary, k: float, weights: Callable) -> void:
 			tall = -0.04
 			bulk = 1.06
 	var collar_top := 0.215 + tall
-	var path := v3([Vector3(0.171, collar_top, -0.004), Vector3(0.171, 0.165, -0.018), Vector3(0.171, 0.105, 0.012), Vector3(0.171, 0.055, 0.075), Vector3(0.171, 0.036, 0.15)])
 	# The collar is always wider than the trouser leg that goes into it.
 	var leg_wide := 0.066 * k * 1.05 * 1.1
-	var half_width := pf([maxf(0.064 * bulk, leg_wide), maxf(0.066 * bulk, leg_wide), 0.066 * bulk, 0.064 * bulk, 0.05 * bulk])
-	var half_height := pf([maxf(0.07 * bulk * (1.0 if look != "scout" else 0.92), leg_wide), maxf(0.07 * bulk, leg_wide), 0.056 * bulk, 0.04 * bulk, 0.032 * bulk])
 	var foot := bone(x, "foot." + String(x.side))
-	# A longer blend at the ankle than the shin has, and a rigid sole: the shoe folds instead of crumpling.
+	# A longer blend at the ankle than the shin has, and a rigid foot: the shoe folds instead of crumpling.
 	var ankle := KIT.w_chain([bone(x, "lowerleg." + String(x.side)), foot], [rest(x, "foot." + String(x.side))], rest(x, "lowerleg." + String(x.side)), 0.07)
-	# fwd = X so `ra` is the width; `rb` then follows the (bent) foot path's up/down direction.
-	kit.tube(path, half_width, half_height, {"mat": C.RUBBER if look != "operator" and look != "ghost" else C.PANTS, "bind": ankle, "n": 2.8, "seg": 10, "fwd": Vector3.RIGHT, "cap0": "flat", "cap1": "dome", "name": "Boot"})
-	# Sole: a flat rounded slab under the foot.
-	kit.box(Vector3(0.171, 0.015, 0.056), Vector3(0.122 * bulk, 0.03, 0.235 * bulk), Basis.IDENTITY, {"mat": C.DARK, "bind": KIT.w_bone(foot), "n": 4.0, "bevel": 0.5, "name": "Sole"})
+	var boot_mat: int = C.RUBBER if look != "operator" and look != "ghost" else C.PANTS
+	# Ankle shaft straight down into the shoe.
+	var shaft := v3([Vector3(0.171, collar_top, -0.004), Vector3(0.171, 0.15, -0.016), Vector3(0.171, 0.07, -0.004)])
+	var shaft_wide := pf([maxf(0.064 * bulk, leg_wide), maxf(0.064 * bulk, leg_wide * 0.97), 0.062 * bulk])
+	var shaft_deep := pf([maxf(0.07 * bulk * (1.0 if look != "scout" else 0.92), leg_wide), maxf(0.068 * bulk, leg_wide * 0.97), 0.064 * bulk])
+	kit.tube(shaft, shaft_wide, shaft_deep, {"mat": boot_mat, "bind": ankle, "n": 2.6, "seg": 10, "fwd": Vector3.RIGHT, "cap0": "flat", "cap1": "dome", "name": "Boot"})
+	# The shoe itself lies along the ground, heel to toe, and sits down into the sole.
+	var length := 0.9 + 0.1 * bulk
+	var shoe := v3([Vector3(0.171, 0.062, -0.056 * length), Vector3(0.171, 0.064, -0.02), Vector3(0.171, 0.058, 0.055), Vector3(0.171, 0.047, 0.115 * length), Vector3(0.171, 0.041, 0.148 * length)])
+	var shoe_wide := pf([0.048 * bulk, 0.064 * bulk, 0.062 * bulk, 0.06 * bulk, 0.045 * bulk])
+	var shoe_high := pf([0.044 * bulk, 0.05 * bulk, 0.046 * bulk, 0.033 * bulk, 0.026 * bulk])
+	kit.tube(shoe, shoe_wide, shoe_high, {"mat": boot_mat, "bind": KIT.w_bone(foot), "n": 2.8, "seg": 10, "fwd": Vector3.RIGHT, "cap0": "dome", "cap1": "dome", "name": "Shoe"})
+	# Sole: the same outline as the shoe, a little wider, flat underneath.
+	var sole := v3([Vector3(0.171, 0.015, -0.064 * length), Vector3(0.171, 0.015, -0.025), Vector3(0.171, 0.015, 0.055), Vector3(0.171, 0.015, 0.125 * length), Vector3(0.171, 0.015, 0.162 * length)])
+	var sole_wide := pf([0.044 * bulk, 0.066 * bulk, 0.064 * bulk, 0.062 * bulk, 0.042 * bulk])
+	var sole_high := pf([0.015, 0.015, 0.015, 0.015, 0.015])
+	kit.tube(sole, sole_wide, sole_high, {"mat": C.DARK, "bind": KIT.w_bone(foot), "n": 3.5, "seg": 10, "fwd": Vector3.RIGHT, "name": "Sole"})
 	if look == "operator" or look == "ghost" or look == "sentinel" or look == "vanguard":
 		# Laced tongue / strap on the instep.
 		kit.box(Vector3(0.171, 0.118, 0.052), Vector3(0.07 * bulk, 0.03, 0.09), Basis.from_euler(Vector3(-0.5, 0, 0)), {"mat": C.WEBBING, "bind": KIT.w_bone(foot), "n": 4.0, "name": "Instep"})
@@ -352,7 +363,8 @@ static func _gear_head_scout(x: Dictionary) -> void:
 	var crown := _rows([[0.138, 0.108, 0.115, 0.004], [0.175, 0.104, 0.111, 0.004], [0.208, 0.082, 0.089, 0.004], [0.234, 0.034, 0.038, 0.004]])
 	kit.tube(crown[0], crown[1], crown[2], {"mat": C.SHELL, "bind": head, "n": 2.3, "seg": 14, "cap0": "flat", "cap1": "dome", "name": "Cap"})
 	kit.tube(v3([Vector3(0, 0.14, 0.004), Vector3(0, 0.158, 0.004)]), pf([0.115, 0.115]), pf([0.109, 0.109]), {"mat": C.TRIM, "bind": head, "n": 2.3, "seg": 14, "cap0": "none", "cap1": "none", "name": "CapBand"})
-	kit.box(Vector3(0, 0.155, 0.135), Vector3(0.15, 0.012, 0.095), Basis.from_euler(Vector3(0.18, 0, 0)), {"mat": C.SHELL, "bind": head, "n": 4.0, "bevel": 0.5, "name": "CapBill"})
+	# High enough to clear the eyes and the brows under it.
+	kit.box(Vector3(0, 0.204, 0.118), Vector3(0.15, 0.012, 0.085), Basis.from_euler(Vector3(-0.2, 0, 0)), {"mat": C.SHELL, "bind": head, "n": 4.0, "bevel": 0.5, "name": "CapBill"})
 	# Wrap-around shades with temple arms.
 	kit.ribbon(v3([Vector3(-0.098, 0.128, 0.052), Vector3(-0.07, 0.128, 0.104), Vector3(0, 0.128, 0.118), Vector3(0.07, 0.128, 0.104), Vector3(0.098, 0.128, 0.052)]), 0.05, 0.02, Vector3(0, 0, 1), {"mat": C.LENS, "bind": head, "n": 3.0, "name": "Shades"})
 	for s in [-1.0, 1.0]:
@@ -456,6 +468,17 @@ static func _torso_extent(x: Dictionary, y: float) -> Vector2:
 	return Vector2(float(last[1]), float(last[2]))
 
 
+## The team stripe: a band lying on the chest, following its curve `lift` metres proud of the torso surface.
+static func _chest_band(x: Dictionary, y: float, lift: float, height: float) -> void:
+	var half := _torso_extent(x, y)
+	var exponent := float(x.spec.n)
+	var path: Array = []
+	for step: float in [-0.74, -0.45, 0.0, 0.45, 0.74]:
+		var depth := half.y * pow(1.0 - pow(absf(step), exponent), 1.0 / exponent)
+		path.append(Vector3(step * half.x, y, depth + lift))
+	x.kit.ribbon(v3(path), height, 0.012, Vector3(0, 0, 1), {"mat": TEAM, "bind": bone(x, "chest"), "n": 3.0, "name": "TeamStripe"})
+
+
 static func _belt(x: Dictionary, mat: int = C.WEBBING) -> void:
 	var kit = x.kit
 	# The belt follows the waist of the look it is on, so a broad build gets a broad belt.
@@ -475,7 +498,7 @@ static func _gear_operator(x: Dictionary) -> void:
 	kit.box(Vector3(0, 0.93, 0.158), Vector3(0.27, 0.2, 0.04), Basis.IDENTITY, {"mat": C.ARMOR, "bind": chest, "n": 4.5, "name": "PlateFront"})
 	for px in [-0.085, 0.0, 0.085]:
 		kit.box(Vector3(px, 0.76, 0.17), Vector3(0.07, 0.085, 0.045), Basis.IDENTITY, {"mat": C.CANVAS, "bind": chest, "n": 4.0, "name": "MagPouch"})
-	kit.box(Vector3(0, 1.06, 0.15), Vector3(0.3, 0.032, 0.03), Basis.IDENTITY, {"mat": TEAM, "bind": chest, "n": 4.0, "name": "TeamStripe"})
+	_chest_band(x, 1.06, 0.018, 0.032)
 	for s in [-1.0, 1.0]:
 		kit.ribbon(v3([Vector3(s * 0.09, 1.0, 0.145), Vector3(s * 0.1, 1.15, 0.05), Vector3(s * 0.1, 1.15, -0.06), Vector3(s * 0.09, 1.0, -0.14)]), 0.05, 0.016, Vector3(0, 1, 0), {"mat": C.WEBBING, "bind": chest, "name": "ShoulderStrap"})
 	# Backpack with a bedroll, and a small team flag.
@@ -543,7 +566,7 @@ static func _gear_neon(x: Dictionary) -> void:
 	kit.box(Vector3(0, 1.0, -0.19), Vector3(0.22, 0.3, 0.1), Basis.IDENTITY, {"mat": C.ARMOR, "bind": chest, "n": 3.5, "bevel": 0.45, "name": "Battery"})
 	for px in [-0.06, 0.06]:
 		kit.box(Vector3(px, 1.0, -0.245), Vector3(0.016, 0.24, 0.014), Basis.IDENTITY, {"mat": GLOW, "bind": chest, "name": "SpineLight"})
-	kit.box(Vector3(0, 1.1, 0.145), Vector3(0.3, 0.014, 0.02), Basis.IDENTITY, {"mat": TEAM, "bind": chest, "name": "TeamStripe"})
+	_chest_band(x, 1.095, 0.014, 0.018)
 	_belt(x, C.ARMOR)
 	kit.box(Vector3(0, 0.565, 0.146), Vector3(0.1, 0.016, 0.012), Basis.IDENTITY, {"mat": GLOW, "bind": hips, "name": "BeltGlow"})
 
@@ -581,7 +604,7 @@ static func _gear_ghost(x: Dictionary) -> void:
 	_belt(x)
 	for px in [-0.12, 0.0, 0.12]:
 		kit.box(Vector3(px, 0.545, 0.14), Vector3(0.06, 0.07, 0.04), Basis.IDENTITY, {"mat": C.DARK, "bind": hips, "n": 4.0, "name": "BeltPouch"})
-	kit.box(Vector3(0, 1.1, 0.145), Vector3(0.3, 0.014, 0.02), Basis.IDENTITY, {"mat": TEAM, "bind": chest, "name": "TeamStripe"})
+	_chest_band(x, 1.095, 0.014, 0.018)
 
 
 static func _gear_side_ghost(x: Dictionary) -> void:
@@ -609,7 +632,7 @@ static func _gear_vanguard(x: Dictionary) -> void:
 	# Heavy plate: breastplate with rivets and a team stripe, gorget, power cell on the back, belt tassets.
 	_vest(x, C.ARMOR, 0.016, 0.76, 1.13, "Cuirass")
 	kit.box(Vector3(0, 0.95, 0.176), Vector3(0.36, 0.26, 0.06), Basis.IDENTITY, {"mat": C.ARMOR, "bind": chest, "n": 3.2, "bevel": 0.3, "name": "Breastplate"})
-	kit.box(Vector3(0, 1.1, 0.18), Vector3(0.36, 0.03, 0.05), Basis.IDENTITY, {"mat": TEAM, "bind": chest, "name": "TeamStripe"})
+	_chest_band(x, 1.1, 0.022, 0.03)
 	kit.tube(v3([Vector3(0, 1.145, 0.0), Vector3(0, 1.215, 0.0)]), pf([0.118, 0.118]), pf([0.14, 0.14]), {"mat": C.ARMOR, "bind": KIT.w_bone(chest), "n": 2.6, "seg": 14, "cap0": "none", "cap1": "none", "name": "Gorget"})
 	kit.box(Vector3(0, 0.98, -0.22), Vector3(0.3, 0.38, 0.14), Basis.IDENTITY, {"mat": C.ARMOR, "bind": chest, "n": 3.5, "bevel": 0.3, "name": "PowerCell"})
 	kit.box(Vector3(0, 1.02, -0.3), Vector3(0.14, 0.2, 0.03), Basis.IDENTITY, {"mat": GLOW, "bind": chest, "name": "CellGlow"})
@@ -653,7 +676,7 @@ static func _gear_sentinel(x: Dictionary) -> void:
 	kit.tube(v3([Vector3(0, 0.95, 0.166), Vector3(0, 0.95, 0.176)]), pf([0.07, 0.07]), pf([0.07, 0.07]), {"mat": GLOW, "bind": chest, "seg": 16, "fwd": Vector3.UP, "cap0": "none", "cap1": "none", "name": "WebRing"})
 	for angle in [0.8, -0.8]:
 		kit.box(Vector3(0, 0.95, 0.172), Vector3(0.2, 0.012, 0.012), Basis.from_euler(Vector3(0, 0, angle)), {"mat": GLOW, "bind": chest, "name": "WebLine"})
-	kit.box(Vector3(0, 1.1, 0.14), Vector3(0.28, 0.026, 0.026), Basis.IDENTITY, {"mat": TEAM, "bind": chest, "name": "TeamStripe"})
+	_chest_band(x, 1.095, 0.012, 0.026)
 
 
 static func _gear_side_sentinel(x: Dictionary) -> void:

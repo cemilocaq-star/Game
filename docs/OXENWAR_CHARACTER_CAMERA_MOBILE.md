@@ -202,3 +202,9 @@ Texture memory: 6 looks × (256² albedo + 256² normal + 128² rm, mipmapped, u
   their tests pass). No new camera video was recorded.
 - Face expressions were not re-captured per game state in this round; `test_face_expression`/`test_face_sync`
   (state mapping) pass, and close-ups are in `after_<look>_face.png`.
+
+## Phase 5 — texture quality, camera continuity, touch layout on 7 ratios
+
+Seamless metric-UV textures with VRAM compression (committed `.import` files), a camera that no longer snaps on sprint-jump, death
+and respawn (before/after video and traces), a narrower phone weapon card with a strict 12-unit clearance test on 4:3 to 21:9, and
+repaired QA capture tools. Details, numbers, evidence and the NOT VERIFIED list: `docs/qa/phase5/README.md`.

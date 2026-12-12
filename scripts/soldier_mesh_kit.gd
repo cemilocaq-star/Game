@@ -16,8 +16,13 @@ const TEAM := 15
 ## Atlas material cells, row-major in a 4x4 grid (see soldier_textures.gd for what each one looks like).
 enum Cell { CLOTH, PANTS, ARMOR, RUBBER, GLOVE, SKIN, METAL, WEBBING, SHELL, LENS, TRIM, CANVAS, DARK, HAIR }
 const GRID := 4
-## UV inset per cell edge, so mip filtering does not pull a neighbour's colour in (3 px of a 256 px atlas).
-const UV_INSET := 0.012
+## Gutter per cell edge in UV units (8 px of the 512 px atlas). The gutter holds the wrapped copy of the cell's
+## pattern, so the inner square tiles seamlessly and mip filtering never pulls a neighbour's colour in.
+const UV_INSET := 8.0 / 512.0
+## Metres of surface covered by one whole cell. UVs follow the real size of a part, so the pattern has the same
+## scale on a headset cup as on a torso (parts used to get the whole cell each, which squeezed the pattern on
+## small tubes into bands).
+const TILE := 0.45
 
 ## Local-to-model transform applied to everything built while it is set (the head is built in its own frame and
 ## scaled; mirrored limbs use a negative X scale).
@@ -156,6 +161,8 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 	var points: Array = []
 	var ring_centers_model: Array[Vector3] = []
 	var tangent_model: Array[Vector3] = []
+	var axis_a_model: Array[Vector3] = []
+	var axis_b_model: Array[Vector3] = []
 	for i in rings:
 		var t: Vector3 = (c[mini(i + 1, rings - 1)] - c[maxi(i - 1, 0)]).normalized()
 		var axis_a := fwd - t * fwd.dot(t)
@@ -171,6 +178,8 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 		points.append(row)
 		ring_centers_model.append(frame * c[i])
 		tangent_model.append((frame.basis * t).normalized())
+		axis_a_model.append((frame.basis * axis_a).normalized())
+		axis_b_model.append((frame.basis * axis_b).normalized())
 
 	# Orientation: which index order faces outwards. Godot draws clockwise triangles as front faces.
 	var widest := 0
@@ -187,12 +196,24 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 	outward -= tangent_model[probe_i] * outward.dot(tangent_model[probe_i])
 	var ccw_from_outside := geometric.dot(outward) > 0.0
 	var smooth_normals := PackedVector3Array()
+	var columns := _u_columns(points, seg)
+	var strips := _v_strips(points, seg)
+	# The strips may hold rings added at a tile boundary, so the grid is walked through them.
+	var rows: Array = []
+	var strip_ranges: Array = []
+	for strip: Dictionary in strips:
+		var first_row := rows.size()
+		if not rows.is_empty():
+			first_row -= 1
+		for k in range(0 if rows.is_empty() else 1, (strip.rows as Array).size()):
+			rows.append(strip.rows[k])
+		strip_ranges.append([first_row, rows.size() - 1])
 	if not flat:
 		# Area-weighted vertex normals over the grid, with the seam wrapped (one flat array: ring * seg + column).
-		smooth_normals.resize(rings * seg)
-		for i in rings - 1:
-			var row0: PackedVector3Array = points[i]
-			var row1: PackedVector3Array = points[i + 1]
+		smooth_normals.resize(rows.size() * seg)
+		for i in rows.size() - 1:
+			var row0: PackedVector3Array = rows[i]
+			var row1: PackedVector3Array = rows[i + 1]
 			for j in seg:
 				var j2 := (j + 1) % seg
 				var q00 := row0[j]
@@ -210,51 +231,52 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 				smooth_normals[(i + 1) * seg + j2] += face
 
 	var first_vertex: int = surface.v.size()
-	var tex_vertices: Array = []
-	# Smooth grid vertices (seg + 1 columns so the UV seam is clean).
-	var grid_index: Array = []
-	for i in rings:
-		var row_ids := PackedInt32Array()
-		for j in seg + 1:
-			var p: Vector3 = (points[i] as PackedVector3Array)[j % seg]
-			var normal := Vector3.UP
+	for strip_index in strips.size():
+		var strip: Dictionary = strips[strip_index]
+		var first_row: int = strip_ranges[strip_index][0]
+		var last_row: int = strip_ranges[strip_index][1]
+		var v_values: PackedFloat32Array = strip.v
+		for block: Dictionary in columns:
+			var from: int = block.from
+			var to: int = block.to
+			# One grid of its own per tile block: the vertices on a tile boundary exist twice, with u / v 1 and 0.
+			var grid_index: Array = []
 			if not flat:
-				normal = smooth_normals[i * seg + (j % seg)].normalized()
-			var uv := rect.position + Vector2(rect.size.x * float(j) / float(seg), rect.size.y * float(i) / float(maxi(rings - 1, 1)))
-			row_ids.append(_vertex(surface, p, normal, uv, bind, mat))
-		grid_index.append(row_ids)
-	if flat:
-		# Faceted: every triangle gets its own vertices and its face normal (grid vertices above stay unused,
-		# so drop them again).
-		_truncate(surface, first_vertex)
-		for i in rings - 1:
-			for j in seg:
-				var j2 := j + 1
-				var quad := [[i, j], [i + 1, j], [i + 1, j2], [i, j2]]
-				for tri in [[0, 1, 2], [0, 2, 3]]:
-					var verts: Array[Vector3] = []
-					for k: int in tri:
-						verts.append((points[quad[k][0]] as PackedVector3Array)[quad[k][1] % seg])
-					var normal := (verts[1] - verts[0]).cross(verts[2] - verts[0])
-					if not ccw_from_outside:
-						normal = -normal
-					if normal.length() < 1e-9:
-						continue
-					normal = normal.normalized()
-					var ids: Array[int] = []
-					for k: int in tri:
-						var uv := rect.position + Vector2(rect.size.x * float(quad[k][1]) / float(seg), rect.size.y * float(quad[k][0]) / float(maxi(rings - 1, 1)))
-						ids.append(_vertex(surface, (points[quad[k][0]] as PackedVector3Array)[quad[k][1] % seg], normal, uv, bind, mat))
-					_triangle(surface, ids[0], ids[1], ids[2], ccw_from_outside)
-	else:
-		for i in rings - 1:
-			var ids0: PackedInt32Array = grid_index[i]
-			var ids1: PackedInt32Array = grid_index[i + 1]
-			for j in seg:
-				if _is_degenerate(surface, ids0[j], ids0[j + 1], ids1[j]) and _is_degenerate(surface, ids0[j + 1], ids1[j + 1], ids1[j]):
-					continue
-				_triangle(surface, ids0[j], ids1[j], ids0[j + 1], ccw_from_outside)
-				_triangle(surface, ids0[j + 1], ids1[j], ids1[j + 1], ccw_from_outside)
+				for i in range(first_row, last_row + 1):
+					var row_ids := PackedInt32Array()
+					for j in range(from, to + 1):
+						var p: Vector3 = (rows[i] as PackedVector3Array)[j % seg]
+						var uv := rect.position + rect.size * Vector2(float(block.span) * float(j - from) / float(to - from), v_values[i - first_row])
+						row_ids.append(_vertex(surface, p, smooth_normals[i * seg + (j % seg)].normalized(), uv, bind, mat))
+					grid_index.append(row_ids)
+				for r in last_row - first_row:
+					var ids0: PackedInt32Array = grid_index[r]
+					var ids1: PackedInt32Array = grid_index[r + 1]
+					for c_index in to - from:
+						if _is_degenerate(surface, ids0[c_index], ids0[c_index + 1], ids1[c_index]) and _is_degenerate(surface, ids0[c_index + 1], ids1[c_index + 1], ids1[c_index]):
+							continue
+						_triangle(surface, ids0[c_index], ids1[c_index], ids0[c_index + 1], ccw_from_outside)
+						_triangle(surface, ids0[c_index + 1], ids1[c_index], ids1[c_index + 1], ccw_from_outside)
+				continue
+			# Faceted: every triangle gets its own vertices and its face normal.
+			for i in range(first_row, last_row):
+				for j in range(from, to):
+					var quad := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
+					for tri in [[0, 1, 2], [0, 2, 3]]:
+						var verts: Array[Vector3] = []
+						for k: int in tri:
+							verts.append((rows[quad[k][0]] as PackedVector3Array)[quad[k][1] % seg])
+						var normal := (verts[1] - verts[0]).cross(verts[2] - verts[0])
+						if not ccw_from_outside:
+							normal = -normal
+						if normal.length() < 1e-9:
+							continue
+						normal = normal.normalized()
+						var ids: Array[int] = []
+						for k: int in tri:
+							var uv := rect.position + rect.size * Vector2(float(block.span) * float(quad[k][1] - from) / float(to - from), v_values[int(quad[k][0]) - first_row])
+							ids.append(_vertex(surface, (rows[quad[k][0]] as PackedVector3Array)[quad[k][1] % seg], normal, uv, bind, mat))
+						_triangle(surface, ids[0], ids[1], ids[2], ccw_from_outside)
 
 	var shell_end: int = surface.v.size()
 	# End caps: a fan around the ring centre, with a flat normal along the tube axis.
@@ -268,7 +290,10 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 		var centre_id := _vertex(surface, ring_centers_model[ring], outward_axis, rect.position + rect.size * 0.5, bind, mat)
 		var ids := PackedInt32Array()
 		for j in seg:
-			ids.append(_vertex(surface, row[j], outward_axis, rect.position + rect.size * (Vector2(0.5, 0.5) + Vector2(cos(TAU * j / seg), sin(TAU * j / seg)) * 0.4), bind, mat))
+			# Flat projection at the same scale as the shell, so a plate or pouch front is not distorted.
+			var local := row[j] - ring_centers_model[ring]
+			var flat_uv := Vector2(0.5, 0.5) + Vector2(local.dot(axis_b_model[ring]), local.dot(axis_a_model[ring])) / TILE
+			ids.append(_vertex(surface, row[j], outward_axis, rect.position + rect.size * flat_uv.clamp(Vector2.ZERO, Vector2.ONE), bind, mat))
 		for j in seg:
 			var tri_ccw := _cap_ccw(ring_centers_model[ring], row[j], row[(j + 1) % seg], outward_axis)
 			_triangle(surface, centre_id, ids[j], ids[(j + 1) % seg], tri_ccw)
@@ -290,6 +315,71 @@ func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32
 			"fwd": (frame.basis * fwd).normalized()})
 
 
+## Splits the ring of a tube into tile blocks: [{from, to, span}] in segment columns; u runs 0..span in each.
+static func _u_columns(points: Array, seg: int) -> Array:
+	var widest := 0.0
+	for row: PackedVector3Array in points:
+		var length := 0.0
+		for j in seg:
+			length += row[j].distance_to(row[(j + 1) % seg])
+		widest = maxf(widest, length)
+	var count := clampi(roundi(widest / TILE), 1, seg / 2)
+	var span := minf(widest / TILE, 1.0) if count == 1 else 1.0
+	var blocks: Array = []
+	for m in count:
+		blocks.append({"from": roundi(float(m * seg) / float(count)), "to": roundi(float((m + 1) * seg) / float(count)), "span": span})
+	return blocks
+
+
+## Splits the length of a tube into tile strips: [{rows, v}]. Where a boundary falls between two rings, a ring is
+## interpolated there (it lies on the existing surface), so the shape does not change.
+static func _v_strips(points: Array, seg: int) -> Array:
+	var lengths := PackedFloat32Array([0.0])
+	for i in range(1, points.size()):
+		var step := 0.0
+		for j in seg:
+			step += (points[i] as PackedVector3Array)[j].distance_to((points[i - 1] as PackedVector3Array)[j])
+		lengths.append(lengths[i - 1] + step / float(seg))
+	var total := lengths[lengths.size() - 1]
+	var count := maxi(roundi(total / TILE), 1)
+	var tile := total / float(count)
+	var rows: Array = [points[0]]
+	var row_lengths := PackedFloat32Array([0.0])
+	var ends: Array[int] = []
+	var boundary := 1
+	for i in range(1, points.size()):
+		while boundary < count and lengths[i] > tile * float(boundary) + tile * 0.15:
+			var at := tile * float(boundary)
+			# An earlier ring close to the boundary already serves as it.
+			if absf(row_lengths[row_lengths.size() - 1] - at) > tile * 0.15:
+				var t := clampf((at - lengths[i - 1]) / maxf(lengths[i] - lengths[i - 1], 0.00001), 0.0, 1.0)
+				var middle := PackedVector3Array()
+				for j in seg:
+					middle.append((points[i - 1] as PackedVector3Array)[j].lerp((points[i] as PackedVector3Array)[j], t))
+				rows.append(middle)
+				row_lengths.append(at)
+			ends.append(rows.size() - 1)
+			boundary += 1
+		rows.append(points[i])
+		row_lengths.append(lengths[i])
+	ends.append(rows.size() - 1)
+	var strips: Array = []
+	var first := 0
+	var span := minf(total / TILE, 1.0) if count == 1 else 1.0
+	for end: int in ends:
+		if end <= first:
+			continue
+		var strip_rows: Array = []
+		var v := PackedFloat32Array()
+		var length := maxf(row_lengths[end] - row_lengths[first], 0.00001)
+		for k in range(first, end + 1):
+			strip_rows.append(rows[k])
+			v.append(span * (row_lengths[k] - row_lengths[first]) / length)
+		strips.append({"rows": strip_rows, "v": v})
+		first = end
+	return strips
+
+
 func _cap_ccw(centre: Vector3, p0: Vector3, p1: Vector3, outward_axis: Vector3) -> bool:
 	return (p0 - centre).cross(p1 - centre).dot(outward_axis) > 0.0
 
@@ -297,14 +387,6 @@ func _cap_ccw(centre: Vector3, p0: Vector3, p1: Vector3, outward_axis: Vector3) 
 func _is_degenerate(surface: Surf, i0: int, i1: int, i2: int) -> bool:
 	var v: PackedVector3Array = surface.v
 	return (v[i1] - v[i0]).cross(v[i2] - v[i0]).length_squared() < 1e-12
-
-
-func _truncate(surface: Surf, count: int) -> void:
-	surface.v.resize(count)
-	surface.n.resize(count)
-	surface.uv.resize(count)
-	surface.b.resize(count * 4)
-	surface.w.resize(count * 4)
 
 
 func _vertex(surface: Surf, position: Vector3, normal: Vector3, uv: Vector2, bind: Variant, mat: int) -> int:

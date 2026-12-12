@@ -1,0 +1,11 @@
+FACEPERF A_every_frame_apply_running_mix {"applies_per_soldier_per_s":60.0,"avatar_update_us_per_frame_all":815.913333333333,"face_us_per_frame_all":486.34,"face_us_per_soldier_frame":48.634,"updates_per_soldier_per_s":60.0}
+FACEPERF A_every_frame_apply_standing {"applies_per_soldier_per_s":60.0,"avatar_update_us_per_frame_all":606.788888888889,"face_us_per_frame_all":649.01,"face_us_per_soldier_frame":64.901,"updates_per_soldier_per_s":60.0}
+FACEPERF B_settled_skip_running_mix {"applies_per_soldier_per_s":27.5333333333333,"avatar_update_us_per_frame_all":589.134444444444,"face_us_per_frame_all":405.801111111111,"face_us_per_soldier_frame":40.5801111111111,"updates_per_soldier_per_s":60.0}
+FACEPERF B_settled_skip_standing {"applies_per_soldier_per_s":16.1333333333333,"avatar_update_us_per_frame_all":555.864444444444,"face_us_per_frame_all":370.878888888889,"face_us_per_soldier_frame":37.0878888888889,"updates_per_soldier_per_s":60.0}
+FACEPERF C_lod_30m {"applies_per_soldier_per_s":9.28,"avatar_update_us_per_frame_all":418.05,"face_us_per_frame_all":183.053333333333,"face_us_per_soldier_frame":18.3053333333333,"updates_per_soldier_per_s":20.0}
+FACEPERF D_lod_60m {"applies_per_soldier_per_s":3.69333333333333,"avatar_update_us_per_frame_all":219.652222222222,"face_us_per_frame_all":102.515555555556,"face_us_per_soldier_frame":10.2515555555556,"updates_per_soldier_per_s":7.53333333333333}
+FACEPERF E_lod_30m_low_quality {"applies_per_soldier_per_s":3.55333333333333,"avatar_update_us_per_frame_all":239.511111111111,"face_us_per_frame_all":96.0666666666667,"face_us_per_soldier_frame":9.60666666666667,"updates_per_soldier_per_s":7.53333333333333}
+FACEPERF F_beyond_70m_hidden {"applies_per_soldier_per_s":0.0,"avatar_update_us_per_frame_all":75.8077777777778,"face_us_per_frame_all":3.09111111111111,"face_us_per_soldier_frame":0.309111111111111,"updates_per_soldier_per_s":0.0}
+FACEPERF parts per soldier 15.8, visible 9.6
+FACEPERF render drawn {"draw_calls":132,"objects":132,"primitives":120126}
+FACEPERF render hidden {"draw_calls":36,"objects":36,"primitives":97144}

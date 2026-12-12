@@ -420,9 +420,12 @@ func _textures() -> void:
 		if albedo == null or normal == null or rm == null:
 			continue
 		_check(albedo.get_width() == TEXTURES.ALBEDO_SIZE and normal.get_width() == TEXTURES.ALBEDO_SIZE and rm.get_width() == TEXTURES.RM_SIZE, "%s textures are %d / %d px" % [look, TEXTURES.ALBEDO_SIZE, TEXTURES.RM_SIZE])
-		var albedo_image := albedo.get_image()
-		var normal_image := normal.get_image()
-		var rm_image := rm.get_image()
+		# The imported textures are VRAM-compressed (S3TC / ETC2): decompress a copy to read pixels.
+		_check(albedo.get_image().is_compressed() and normal.get_image().is_compressed() and rm.get_image().is_compressed(), "%s textures are imported VRAM-compressed" % look)
+		var albedo_image := _readable(albedo)
+		var normal_image := _readable(normal)
+		var rm_image := _readable(rm)
+		_check(albedo.get_image().has_mipmaps() and normal.get_image().has_mipmaps() and rm.get_image().has_mipmaps(), "%s textures carry mipmaps" % look)
 		albedos[look] = albedo_image
 		# Normal map: not flat (the weave / plates / rivets), unit-ish vectors.
 		var normal_variance := 0.0
@@ -454,6 +457,13 @@ func _textures() -> void:
 					difference += absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)
 					samples += 1
 			_check(difference / float(samples) > 0.12, "%s and %s textures are different (mean difference %.2f)" % [looks[i], looks[j], difference / float(samples)])
+
+
+func _readable(texture: Texture2D) -> Image:
+	var image := texture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	return image
 
 
 func _cell_mean(image: Image, cell_index: int, cell: int) -> Color:

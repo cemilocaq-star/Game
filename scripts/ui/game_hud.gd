@@ -241,28 +241,34 @@ static func build(root: Control, touch: bool, target: float, options: Dictionary
 		arrange_clock.call()
 
 	# --- bottom centre: weapon card ---------------------------------------------------------------
-	var card_width := 300.0 if touch else 384.0
+	# On a phone the card is narrower and sits closer to the bottom edge, so the Slide / Reload buttons and the joystick
+	# keep at least TOUCH_GAP from it on 4:3 .. 21:9 screens, with and without a notch (tests/test_touch_layout.gd).
+	var card_width := 282.0 if touch else 384.0
 	var card_height := 84.0
-	var card := plate(root, "WeaponCard", 0.5, 1.0, -card_width * 0.5, -(card_height + 12.0), card_width, card_height, THEME.WARM)
-	w.weapon_icon = ICONS.make("w_assault_rifle", 58.0, THEME.INK)
-	w.weapon_icon.position = Vector2(14.0, 13.0)
+	var card_bottom := 8.0 if touch else 12.0
+	var text_x := 64.0 if touch else 82.0
+	var grenade_box := Vector2(side + 6.0, side + 6.0)
+	var grenade_margin := 6.0 if touch else 10.0
+	var text_width := card_width - text_x - (grenade_box.x + grenade_margin + 2.0)
+	var card := plate(root, "WeaponCard", 0.5, 1.0, -card_width * 0.5, -(card_height + card_bottom), card_width, card_height, THEME.WARM)
+	w.weapon_icon = ICONS.make("w_assault_rifle", 50.0 if touch else 58.0, THEME.INK)
+	w.weapon_icon.position = Vector2(10.0 if touch else 14.0, 17.0 if touch else 13.0)
 	card.add_child(w.weapon_icon)
 	w.equipped_weapon_label = label(card, "ASSAULT RIFLE", THEME.SIZE_M, THEME.INK, "bold")
-	w.equipped_weapon_label.position = Vector2(82.0, 6.0)
-	w.equipped_weapon_label.size = Vector2(card_width - 82.0 - (side + 24.0), 24.0)
+	w.equipped_weapon_label.position = Vector2(text_x, 6.0)
+	w.equipped_weapon_label.size = Vector2(text_width, 24.0)
 	w.equipped_weapon_label.clip_text = true
 	w.weapon_role_label = label(card, "", THEME.SIZE_XS, THEME.WARM, "bold")
-	w.weapon_role_label.position = Vector2(82.0, 30.0)
-	w.weapon_role_label.size = Vector2(card_width - 82.0 - (side + 24.0), 18.0)
+	w.weapon_role_label.position = Vector2(text_x, 30.0)
+	w.weapon_role_label.size = Vector2(text_width, 18.0)
 	w.weapon_role_label.clip_text = true
 	w.weapon_mastery_label = label(card, "FIREARMS LEVEL 0  •  GRENADE LEVEL 0", THEME.SIZE_XS, THEME.XP, "bold")
-	w.weapon_mastery_label.position = Vector2(82.0, 52.0)
-	w.weapon_mastery_label.size = Vector2(card_width - 82.0 - (side + 24.0), 18.0)
+	w.weapon_mastery_label.position = Vector2(text_x, 52.0)
+	w.weapon_mastery_label.size = Vector2(text_width, 18.0)
 	w.weapon_mastery_label.clip_text = true
 	w.weapon_mastery_label.visible = not touch
-	var grenade_box := Vector2(side + 6.0, side + 6.0)
 	w.grenade_button = button(card, "GrenadeButton", "grenade", "", "" if touch else "G", THEME.WARM, grenade_box)
-	w.grenade_button.position = Vector2(card_width - grenade_box.x - 10.0, (card_height - grenade_box.y) * 0.5)
+	w.grenade_button.position = Vector2(card_width - grenade_box.x - grenade_margin, (card_height - grenade_box.y) * 0.5)
 
 	# --- death banner -----------------------------------------------------------------------------
 	w.death_label = label(root, "", THEME.SIZE_XL, THEME.DANGER, "bold", HORIZONTAL_ALIGNMENT_CENTER)

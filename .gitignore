@@ -4,5 +4,7 @@ build/
 
 # Godot-generated import metadata and caches (created by local runs and tests)
 *.import
+# These carry the VRAM-compression settings of the character textures.
+!assets/characters/soldier/*.import
 *.uid
 __pycache__/

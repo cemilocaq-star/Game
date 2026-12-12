@@ -1,0 +1,590 @@
+[
+  {
+    "name": "structure",
+    "exit_code": 0,
+    "seconds": 0.073,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "android_version",
+    "exit_code": 0,
+    "seconds": 0.087,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "assets",
+    "exit_code": 0,
+    "seconds": 0.091,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "proxy",
+    "exit_code": 0,
+    "seconds": 0.126,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "import",
+    "exit_code": 0,
+    "seconds": 10.251,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_avatar_transitions",
+    "exit_code": 0,
+    "seconds": 1.292,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_backend_lifecycle",
+    "exit_code": 0,
+    "seconds": 1.144,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_bomb_rush_objective",
+    "exit_code": 0,
+    "seconds": 1.27,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_camera_feel",
+    "exit_code": 0,
+    "seconds": 2.198,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_character_motion_rig",
+    "exit_code": 0,
+    "seconds": 2.328,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_competitive_hud",
+    "exit_code": 0,
+    "seconds": 1.366,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_competitive_match",
+    "exit_code": 0,
+    "seconds": 1.19,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_competitive_room",
+    "exit_code": 0,
+    "seconds": 1.199,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_counter_strafe",
+    "exit_code": 0,
+    "seconds": 1.206,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_customization_fallback",
+    "exit_code": 0,
+    "seconds": 1.219,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_directory_backoff",
+    "exit_code": 0,
+    "seconds": 1.188,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_emote_interrupt",
+    "exit_code": 0,
+    "seconds": 5.163,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_event_scheduling",
+    "exit_code": 0,
+    "seconds": 5.256,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_face_expression",
+    "exit_code": 0,
+    "seconds": 4.22,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_face_sync",
+    "exit_code": 0,
+    "seconds": 17.238,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_footsteps",
+    "exit_code": 0,
+    "seconds": 2.21,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_ghost_rig_animation",
+    "exit_code": 0,
+    "seconds": 2.391,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_guest_menu",
+    "exit_code": 0,
+    "seconds": 2.202,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_headshots",
+    "exit_code": 0,
+    "seconds": 1.188,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_hud_clock_layout",
+    "exit_code": 0,
+    "seconds": 1.176,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_input_safety",
+    "exit_code": 0,
+    "seconds": 2.201,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_integrated_polish",
+    "exit_code": 0,
+    "seconds": 2.183,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_killcam_integration",
+    "exit_code": 0,
+    "seconds": 3.205,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_lan_discovery",
+    "exit_code": 0,
+    "seconds": 3.2,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_look_control",
+    "exit_code": 0,
+    "seconds": 2.189,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_map_competitive",
+    "exit_code": 0,
+    "seconds": 26.264,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_map_flow",
+    "exit_code": 0,
+    "seconds": 41.205,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_map_flow_analysis",
+    "exit_code": 0,
+    "seconds": 4.328,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_map_vote",
+    "exit_code": 0,
+    "seconds": 1.294,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_matchmaking_logic",
+    "exit_code": 0,
+    "seconds": 1.367,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_meme_events",
+    "exit_code": 0,
+    "seconds": 2.314,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_menu_phone_layout",
+    "exit_code": 0,
+    "seconds": 3.405,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_menu_ui",
+    "exit_code": 0,
+    "seconds": 3.258,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_mobile_joystick",
+    "exit_code": 0,
+    "seconds": 3.364,
+    "script_errors": false,
+    "engine_error_count": 6
+  },
+  {
+    "name": "test_movement_physics",
+    "exit_code": 0,
+    "seconds": 3.181,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_net_guard",
+    "exit_code": 0,
+    "seconds": 1.183,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_net_sync",
+    "exit_code": 0,
+    "seconds": 1.197,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_open_host",
+    "exit_code": 0,
+    "seconds": 1.188,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_pause_menu_layout",
+    "exit_code": 0,
+    "seconds": 1.249,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_phase2_presentation",
+    "exit_code": 0,
+    "seconds": 3.186,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_phase3_presentation",
+    "exit_code": 0,
+    "seconds": 2.26,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_player_reports",
+    "exit_code": 0,
+    "seconds": 1.206,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_results_and_login_ui",
+    "exit_code": 0,
+    "seconds": 1.206,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_room_acoustics",
+    "exit_code": 0,
+    "seconds": 1.214,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_room_lifecycle",
+    "exit_code": 0,
+    "seconds": 1.232,
+    "script_errors": false,
+    "engine_error_count": 2
+  },
+  {
+    "name": "test_room_worlds",
+    "exit_code": 0,
+    "seconds": 3.211,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_scoreboard_panel",
+    "exit_code": 0,
+    "seconds": 1.174,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_server_list",
+    "exit_code": 0,
+    "seconds": 1.181,
+    "script_errors": false,
+    "engine_error_count": 1
+  },
+  {
+    "name": "test_server_spread",
+    "exit_code": 0,
+    "seconds": 2.23,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_sfx_bank",
+    "exit_code": 0,
+    "seconds": 1.254,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_shotgun_pellets",
+    "exit_code": 0,
+    "seconds": 1.221,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_skeletal_avatar",
+    "exit_code": 0,
+    "seconds": 3.3,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_skins_ui",
+    "exit_code": 0,
+    "seconds": 4.35,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_soldier_meshes",
+    "exit_code": 0,
+    "seconds": 2.207,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_sound_paths",
+    "exit_code": 0,
+    "seconds": 1.292,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_spawn_selection",
+    "exit_code": 0,
+    "seconds": 4.208,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_spectate_view",
+    "exit_code": 0,
+    "seconds": 1.201,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_spectator",
+    "exit_code": 0,
+    "seconds": 1.219,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_stamina",
+    "exit_code": 0,
+    "seconds": 23.183,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_static_world_batcher",
+    "exit_code": 0,
+    "seconds": 1.198,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_third_person_view",
+    "exit_code": 0,
+    "seconds": 2.185,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_touch_buttons",
+    "exit_code": 0,
+    "seconds": 2.194,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_touch_layout",
+    "exit_code": 0,
+    "seconds": 4.206,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_touch_look",
+    "exit_code": 0,
+    "seconds": 2.187,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_touch_multitouch",
+    "exit_code": 0,
+    "seconds": 2.198,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_ui_foundation",
+    "exit_code": 0,
+    "seconds": 1.196,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_ui_hud",
+    "exit_code": 0,
+    "seconds": 3.197,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_ui_lifecycle",
+    "exit_code": 0,
+    "seconds": 3.246,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_ui_overlays",
+    "exit_code": 0,
+    "seconds": 2.216,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_vote_panel",
+    "exit_code": 0,
+    "seconds": 4.245,
+    "script_errors": false,
+    "engine_error_count": 1
+  },
+  {
+    "name": "test_weapon_audio",
+    "exit_code": 0,
+    "seconds": 2.206,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_weapon_feel",
+    "exit_code": 0,
+    "seconds": 1.194,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_weapon_hold",
+    "exit_code": 0,
+    "seconds": 2.184,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_weapon_skins",
+    "exit_code": 0,
+    "seconds": 1.186,
+    "script_errors": false,
+    "engine_error_count": 6
+  },
+  {
+    "name": "test_weapon_view_integration",
+    "exit_code": 0,
+    "seconds": 2.189,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_weapon_viewmodel_anim",
+    "exit_code": 0,
+    "seconds": 1.18,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_weapon_visuals",
+    "exit_code": 0,
+    "seconds": 1.193,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "test_xp_awards",
+    "exit_code": 0,
+    "seconds": 1.189,
+    "script_errors": false,
+    "engine_error_count": 0
+  },
+  {
+    "name": "live_proxy",
+    "exit_code": 0,
+    "seconds": 2.497,
+    "script_errors": false,
+    "engine_error_count": 0
+  }
+]

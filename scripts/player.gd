@@ -606,7 +606,11 @@ func set_combat_dead(dead: bool) -> void:
 	if dead == is_dead:
 		return
 	is_dead = dead
-	_camera_feel.reset(_is_sliding)
+	# No hard cut of the view: dying lets the FOV and eye fade out, a respawn opens the view gently.
+	if dead:
+		_camera_feel.begin_death()
+	else:
+		_camera_feel.begin_respawn()
 	if is_instance_valid(_avatar):
 		_avatar.set_dead(dead)
 	_aim_held = false
