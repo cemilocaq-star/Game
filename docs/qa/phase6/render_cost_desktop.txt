@@ -1,0 +1,5 @@
+MEASURE plaza_west draw_calls 185 -> 193 (+8) primitives 34028 -> 55502 (+21474)
+MEASURE plaza_centre draw_calls 263 -> 289 (+26) primitives 56013 -> 98689 (+42676)
+MEASURE wall_west draw_calls 191 -> 199 (+8) primitives 34244 -> 55718 (+21474)
+MEASURE overview draw_calls 450 -> 487 (+37) primitives 68515 -> 115255 (+46740)
+MEASURE crowd figures=390 triangles_per_figure=98 density=0.8
