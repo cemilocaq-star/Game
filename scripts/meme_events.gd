@@ -1,6 +1,8 @@
 extends RefCounted
 ## Policy and deterministic transitions for the existing server room loop.
 const SUNSHINE := "SUNSHINE"
+const OX_STAMPEDE := "OX_STAMPEDE"
+const OX := preload("res://scripts/ox/ox_stampede.gd")
 const WARNING := 3.0
 const DEFINITIONS := {
 	"DUCK_PARADE": [20, 12.0, "Common"],
@@ -15,6 +17,7 @@ const DEFINITIONS := {
 	"METEOR_SHOWER": [4, 10.0, "Rare"],
 	"FREEZE_FRAME": [3, 5.0, "Rare"],
 	"REVERSE_PANIC": [3, 7.0, "Rare"],
+	"OX_STAMPEDE": [9, 8.0, "Uncommon"],
 	"DOUBLE_XP": [2, 10.0, "Legendary"],
 	SUNSHINE: [1, 15.0, "Secret"],
 }
@@ -46,6 +49,8 @@ const CONFIG := {
 	"METEOR_SHOWER": {"disruptive": true},
 	"FREEZE_FRAME": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition", "competitive"]},
 	"REVERSE_PANIC": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
+	# The herd tramples whoever stays in its avenue: not in rounds where a death decides the round.
+	"OX_STAMPEDE": {"disruptive": true, "blocked_modes": ["demolition", "competitive"]},
 	"SUNSHINE": {"disruptive": true, "min_players": 2, "blocked_modes": ["demolition", "competitive", "team_deathmatch", "king_of_the_hill"]},
 }
 
@@ -129,7 +134,7 @@ static func choose(rng: RandomNumberGenerator, previous: String, mode: String, p
 	for id: String in DEFINITIONS:
 		if id == previous or (id == SUNSHINE and (mode != "ffa" or players < 2)):
 			continue
-		if (mode == "demolition" or mode == "competitive") and id in ["FREEZE_FRAME", "REVERSE_PANIC", "BONK_MODE", "LOW_GRAVITY", "ICE_WORLD"]:
+		if (mode == "demolition" or mode == "competitive") and id in ["FREEZE_FRAME", "REVERSE_PANIC", "BONK_MODE", "LOW_GRAVITY", "ICE_WORLD", "OX_STAMPEDE"]:
 			continue
 		total += int(DEFINITIONS[id][0])
 		eligible[id] = total
@@ -165,6 +170,7 @@ static func step(room: Dictionary, delta: float, rng: RandomNumberGenerator, ali
 			room.event_left = float(settings.duration)
 			room.event_serial = int(room.get("event_serial", 0)) + 1
 			room.event_target = alive[rng.randi_range(0, alive.size() - 1)] if id == SUNSHINE else 0
+			room.event_variant = OX.pick_variant(rng) if id == OX_STAMPEDE else 0
 			room.event_warning = WARNING
 			room.event_actor = Vector3.ZERO
 			room.event_actor_ready = false

@@ -66,7 +66,7 @@ const MAX_ROOM_CODE_LENGTH := 12
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
 const SPAWN_SELECTOR := preload("res://scripts/spawn_selector.gd")
-const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP"]
+const EVENTS := ["DUCK_PARADE", "PINK_SKY", "CONFETTI_STORM", "LOW_GRAVITY", "BONK_MODE", "NPC_MODE", "DUCK_EXE", "METEOR_SHOWER", "ICE_WORLD", "FREEZE_FRAME", "DOUBLE_XP", "OX_STAMPEDE"]
 ## Server-side weapon numbers (damage, cooldown, range, pellets): the catalog is the single source of truth.
 const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
@@ -2333,6 +2333,9 @@ func _server_step_meme_event(code: String, room: Dictionary, delta: float) -> vo
 		for member in room.members.values():
 			if _server_players.has(int(member)):
 				_server_players[int(member)].apply_event(str(room.event_id))
+	if str(room.event_id) == MEME_EVENTS.OX_STAMPEDE:
+		_server_step_stampede(code, room, alive, delta)
+		return
 	if str(room.event_id) != MEME_EVENTS.SUNSHINE or bool(room.event_impact):
 		return
 	var peer := int(room.event_target)
@@ -2369,6 +2372,35 @@ func _server_step_meme_event(code: String, room: Dictionary, delta: float) -> vo
 		target.kill_streak = 0
 		room.event_impact = true
 		room.event_left = minf(float(room.event_left), 3.0)
+
+
+## OX STAMPEDE: the herd's route and timing come from ox_stampede.gd (a function of the event clock, the same one the
+## clients draw). Every step the server asks it whether the herd passed over each living player since the last step.
+## Arena events kill outright and give nobody credit.
+func _server_step_stampede(code: String, room: Dictionary, alive: Array[int], delta: float) -> void:
+	var variant := int(room.get("event_variant", 0))
+	var elapsed := float(MEME_EVENTS.config(MEME_EVENTS.OX_STAMPEDE).duration) - float(room.event_left)
+	for peer in alive:
+		var victim = _server_players[peer]
+		if MEME_EVENTS.OX.hits(variant, elapsed - delta, elapsed, victim.global_position) and _kill_ignoring_protection(victim):
+			victim.deaths += 1
+			victim.kill_streak = 0
+			victim.killer_peer = 0
+			victim.killer_weapon = "ox_stampede"
+			_broadcast_arena_kill(code, peer, "THE HERD", "OX STAMPEDE")
+
+
+## A kill-feed line for a death that nobody caused: the killer column shows `source`.
+func _broadcast_arena_kill(room_code: String, victim_peer: int, source: String, cause: String) -> void:
+	if not _rooms.has(room_code):
+		return
+	var victim_uid := str(_peer_users.get(victim_peer, ""))
+	var victim_name := str(_profiles.get(victim_uid, {}).get("display_name", "Player"))
+	var room: Dictionary = _rooms[room_code]
+	for member_uid in room.members.keys():
+		var member_peer := int(room.members[member_uid])
+		if member_peer > 0 and multiplayer.get_peers().has(member_peer):
+			rpc_id(member_peer, "_client_kill_feed", source, victim_name, cause)
 
 
 func _collection_list(player) -> Array[String]:
@@ -2460,6 +2492,9 @@ func _persist_result_values(user_id: String, session_token: String, score: int, 
 	return true
 
 func _meme_snapshot(room: Dictionary) -> Dictionary:
+	if room.get("event_id") == MEME_EVENTS.OX_STAMPEDE:
+		return {"kind": "stampede", "serial": int(room.get("event_serial", 0)), "variant": int(room.get("event_variant", 0)),
+			"elapsed": float(MEME_EVENTS.config(MEME_EVENTS.OX_STAMPEDE).duration) - float(room.event_left)}
 	if room.get("event_id") != MEME_EVENTS.SUNSHINE:
 		return {}
 	return {"serial": int(room.event_serial), "target": int(room.event_target),
