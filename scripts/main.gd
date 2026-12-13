@@ -16,7 +16,13 @@ const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const SERVER_LIST := preload("res://scripts/server_list.gd")
 const LAN_HOST := preload("res://scripts/lan_host.gd")
 const SUNSHINE_FX := preload("res://scripts/sunshine_fx.gd")
+const STAMPEDE_FX := preload("res://scripts/ox/ox_stampede_fx.gd")
+const OX_STAMPEDE := preload("res://scripts/ox/ox_stampede.gd")
+const OX_TOWN := preload("res://scripts/ox/ox_town.gd")
 var _sunshine_fx: Node3D
+var _stampede_fx: Node3D
+## Clock, bell, tower crests and tribune crowd of the Citadel (client-only decoration, see scripts/ox/ox_town.gd).
+var _town: Node3D
 var _sunshine_hit := false
 const EVENT_FX_SCRIPT = preload("res://scripts/oxenwar_event_fx.gd")
 const COMBAT_FX_SCRIPT = preload("res://scripts/combat_fx.gd")
@@ -277,6 +283,7 @@ const RANK_THRESHOLDS := [
 
 const EVENT_NAMES := {
 	"SUNSHINE": "LEBRON JAMES: YOU ARE MY SUNSHINE",
+	"OX_STAMPEDE": "OX STAMPEDE!",
 	"BIG_HEAD": "THE BIG HEAD INCIDENT",
 	"REVERSE_PANIC": "REVERSE CONTROLS PANIC",
 	"DUCK_PARADE": "DUCK PARADE!",
@@ -644,7 +651,9 @@ func _on_network_room_state(state: Dictionary) -> void:
 			player.movement_locked = false
 			player.combat_locked = false
 	_update_objective_core(state)
-	_sync_sunshine(state.get("meme", {}))
+	var meme_state: Dictionary = state.get("meme", {})
+	_sync_sunshine(meme_state)
+	_sync_stampede(meme_state)
 	if state.has("phase"):
 		_on_round_phase_state(state)
 	if state.has("event_id"):
@@ -708,6 +717,8 @@ func _apply_comp_state(match_state: Dictionary) -> void:
 	var toast: String = COMPETITIVE_HUD.transition_toast(previous_phase, match_state)
 	if not toast.is_empty() and not previous_phase.is_empty():
 		_show_meme_toast(toast)
+		if is_instance_valid(_town):
+			_town.phase_change()
 	var cue: String = COMPETITIVE_HUD.transition_cue(previous_phase, match_state, _local_team_id)
 	if not cue.is_empty() and is_instance_valid(sfx):
 		sfx.play(cue)
@@ -772,7 +783,8 @@ func _update_objective_core(state: Dictionary) -> void:
 	rotate_ring.tween_property(ring, "rotation:y", TAU, 2.0)
 
 func _sync_sunshine(state: Dictionary) -> void:
-	if state.is_empty():
+	# The meme dictionary is shared by several events; only the sunshine one carries an impact flag.
+	if state.is_empty() or not state.has("impact"):
 		if is_instance_valid(_sunshine_fx):
 			_sunshine_fx.queue_free()
 			_sunshine_fx = null
@@ -790,6 +802,20 @@ func _sync_sunshine(state: Dictionary) -> void:
 				crosshair.flash_damage(100.0)
 
 
+## The OX STAMPEDE picture follows the meme dictionary of the snapshot ({"kind": "stampede", ...}); no dictionary (or
+## another event's) removes it.
+func _sync_stampede(state: Dictionary) -> void:
+	if str(state.get("kind", "")) != "stampede":
+		if is_instance_valid(_stampede_fx):
+			_stampede_fx.queue_free()
+			_stampede_fx = null
+		return
+	if not is_instance_valid(_stampede_fx):
+		_stampede_fx = STAMPEDE_FX.new()
+		add_child(_stampede_fx)
+	_stampede_fx.sync_state(state)
+
+
 func _on_server_event_changed(event_id: String) -> void:
 	if is_instance_valid(event_fx):
 		event_fx.set_event(event_id)
@@ -802,6 +828,8 @@ func _on_server_event_changed(event_id: String) -> void:
 		_show_meme_toast("REVERSE CONTROLS PANIC • MOVEMENT REVERSED")
 	elif event_id == "SUNSHINE":
 		_show_meme_toast("LEBRON JAMES: YOU ARE MY SUNSHINE")
+	elif event_id == "OX_STAMPEDE":
+		_show_meme_toast("OX STAMPEDE • CLEAR THE MARKED AVENUE")
 	if event_id.is_empty():
 		RenderingServer.set_default_clear_color(Color(0.015, 0.025, 0.055))
 		return
@@ -1174,6 +1202,8 @@ func _begin_killcam(state: Dictionary) -> void:
 func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_name: String) -> void:
 	if not is_instance_valid(kill_feed_container):
 		return
+	if is_instance_valid(_town):
+		_town.kill(_team_of_name(killer_name))
 	var entry := KILL_FEED_ENTRY.build(killer_name, victim_name, _kill_feed_icon(weapon_name), local_player_name)
 	kill_feed_container.add_child(entry)
 	# queue_free() keeps the child in the tree until the end of the frame, so the
@@ -1207,7 +1237,17 @@ func _weapon_mastery_rank(xp_value: int) -> String:
 		return "BRONZE"
 	return "LEVEL 0"
 
+## The team a player belongs to ("red", "blue", or "" in free-for-all and for non-players like the herd).
+func _team_of_name(player_name: String) -> String:
+	for stats in match_stats.values():
+		if str(stats.get("name", "")) == player_name:
+			var team := str(stats.get("team_id", ""))
+			return team if team in ["red", "blue"] else ""
+	return ""
+
 func _on_killstreak_received(player_name: String, streak: int, bonus: int) -> void:
+	if is_instance_valid(_town):
+		_town.streak(_team_of_name(player_name))
 	var title := "DOMINATING" if streak >= 10 else ("UNSTOPPABLE" if streak >= 7 else ("RAMPAGE" if streak >= 5 else "KILL STREAK"))
 	_show_meme_toast("%s  •  %s x%d  •  +%d SCORE" % [player_name.to_upper(), title, streak, bonus])
 
@@ -1233,6 +1273,8 @@ func _process(delta: float) -> void:
 	if OS.get_cmdline_user_args().has("--server"):
 		return
 	_update_aim_assist()
+	if is_instance_valid(_town):
+		_town.set_countdown(-1.0 if _round_finished else round_left)
 	for grenade_id in _client_grenade_visuals.keys():
 		var entry: Dictionary = _client_grenade_visuals[grenade_id]
 		var grenade_node: Node3D = entry.get("node")
@@ -2201,6 +2243,12 @@ func _map_name() -> String:
 func _apply_map_variant() -> void:
 	var map_root: Node3D = MAP_WORLD_SCRIPT.build(self, active_map_index)
 	map_extras.append(map_root)
+	if not OS.get_cmdline_user_args().has("--server"):
+		# Before the box batcher below: the town replaces the painted clock hands, which cannot be taken out of a batch.
+		_town = OX_TOWN.new()
+		add_child(_town)
+		_town.setup(map_root, OX_TOWN.density_for(OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()))
+		map_extras.append(_town)
 	# Footsteps: the base boxes and the generated map each get the map's ground (wood by name).
 	for body in arena_bodies:
 		if is_instance_valid(body):
@@ -2534,6 +2582,8 @@ func _begin_next_round(round_no: int) -> void:
 		player.ui_blocked = false
 	_restore_mouse_capture()
 	_show_meme_toast("ROUND %d  •  %s" % [round_no, TIME_OF_DAY.label(_time_of_day_shown)])
+	if is_instance_valid(_town):
+		_town.round_start()
 
 
 func _finish_round() -> void:
@@ -2603,6 +2653,8 @@ func _finish_round() -> void:
 	var accuracy := 100.0 * float(hits) / float(shots) if shots > 0 else 0.0
 	var banner := ""
 	var banner_color: Color = UI_THEME.ACCENT
+	if is_instance_valid(_town):
+		_town.round_end("red" if team_winner.begins_with("RED") else ("blue" if team_winner.begins_with("BLUE") else ""))
 	if not team_winner.is_empty():
 		banner = team_winner
 		if team_winner.begins_with("RED"):
