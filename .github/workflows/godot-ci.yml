@@ -321,6 +321,12 @@ jobs:
       - name: "Test competitive room glue (buying, freeze lock, late joiners)"
         run: timeout 90s godot --headless --path . --script tests/test_competitive_room.gd
 
+      - name: "Test pre-match rules (ready, countdown, auto start, load timeout)"
+        run: timeout 90s godot --headless --path . --script tests/test_pre_match.gd
+
+      - name: "Test pre-match rooms (unscored warm-up, clean start, late join, next round)"
+        run: timeout 120s godot --headless --path . --script tests/test_pre_match_room.gd
+
       - name: "Test competitive HUD text and locks"
         run: timeout 90s godot --headless --path . --script tests/test_competitive_hud.gd
 
@@ -444,6 +450,10 @@ jobs:
       - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
         shell: bash
         run: timeout 330s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
+
+      - name: "Pre-match online test (warm-up, synchronized countdown, late join)"
+        shell: bash
+        run: timeout 180s bash tests/run_prematch_test.sh godot
 
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash

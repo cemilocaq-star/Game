@@ -49,6 +49,9 @@ const VOTE_PANEL := preload("res://scripts/ui/vote_panel.gd")
 const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
+const LOADING_SCREEN := preload("res://scripts/ui/loading_screen.gd")
+const MATCH_START_VIEW := preload("res://scripts/ui/match_start_view.gd")
+const RESOURCE_PREWARM := preload("res://scripts/resource_prewarm.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
 const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
 ## Must match the server's grenade cooldown in oxenwar_network.gd (_server_throw_grenade).
@@ -69,6 +72,18 @@ var _guest_fallback_tried := false
 var _connection_error_toast_shown := false
 var player_profile: Dictionary = {}
 var backend: Node
+## Loading screen and match start. The screen is only shown when the identity came from the real menu;
+## tests that replace `_request_player_identity` build the world at once, as before.
+var _use_loading_screen := false
+var _loading: CanvasLayer
+var _is_loading := false
+var _world_built := false
+var _room_joined := false
+var _offline := false
+var _room_code := ""
+var _loaded_sent_room := ""
+var _match_start = MATCH_START_VIEW.new()
+var _prewarmed: Array[Resource] = []
 const ROUND_SECONDS := 300.0
 const SPRINT_STICK_EDGE := 0.9
 const DASH_DOUBLE_TAP_MS := 280
@@ -307,6 +322,7 @@ func _ready() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
 	rng.randomize()
 	await _request_player_identity()
+	await _open_loading_screen()
 	progression = ProgressionManager.new()
 	add_child(progression)
 	progression.level_up.connect(_on_level_up)
@@ -318,17 +334,27 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--server"):
 		add_child(ROOM_ACOUSTICS_DRIVER.new())
 	_setup_input()
+	await _loading_step("Lighting the district", 0.15)
 	_build_environment()
+	await _loading_step("Building the map", 0.3)
 	_build_arena()
+	await _loading_step("Preparing soldiers and weapons", 0.55)
 	event_fx = EVENT_FX_SCRIPT.new()
 	event_fx.name = "OxenWarEventFX"
 	add_child(event_fx)
 	_spawn_player()
 	player.look_sensitivity = USER_SETTINGS.look_sensitivity()
 	player.load_input_settings()
+	if _is_loading:
+		player.ui_blocked = true
 	_start_multiplayer_client()
 	_build_hud()
 	_update_hud()
+	if _is_loading:
+		# The server is being reached while the models and shaders are prepared.
+		_prewarmed = await RESOURCE_PREWARM.run(self, player.view_camera(), func(part: float):
+			if is_instance_valid(_loading):
+				_loading.step("", 0.55 + 0.3 * part))
 	var heartbeat := Timer.new()
 	heartbeat.name = "OnlinePresenceHeartbeat"
 	heartbeat.wait_time = 30.0
@@ -336,6 +362,103 @@ func _ready() -> void:
 	heartbeat.timeout.connect(_send_presence_heartbeat)
 	add_child(heartbeat)
 	_send_presence_heartbeat()
+	_world_built = true
+	_check_loading_done()
+
+## ---- Loading screen ---------------------------------------------------------------------------------
+
+func _open_loading_screen() -> void:
+	if not _use_loading_screen:
+		return
+	_is_loading = true
+	_loading = LOADING_SCREEN.new()
+	add_child(_loading)
+	_loading.describe(_map_name(), selected_game_mode)
+	_loading.skipped.connect(func():
+		_offline = true
+		_check_loading_done())
+	# Let it reach the screen before the first heavy step.
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+## Says what comes next and gives the screen a frame to show it.
+func _loading_step(text: String, progress: float) -> void:
+	if not _is_loading or not is_instance_valid(_loading):
+		return
+	_loading.step(text, progress)
+	await get_tree().process_frame
+
+## The screen closes when the world is built and either the server has put the player in a room or
+## there is no server to wait for.
+func _check_loading_done() -> void:
+	if not _is_loading or not _world_built or not (_room_joined or _offline):
+		return
+	_is_loading = false
+	if is_instance_valid(_loading):
+		_loading.finish()
+	_loading = null
+	if is_instance_valid(player):
+		player.ui_blocked = false
+	_report_match_loaded()
+
+## Tells the server this player can see the match (once per room).
+func _report_match_loaded() -> void:
+	if _is_loading or _room_code.is_empty() or _loaded_sent_room == _room_code or _match_start.stage.is_empty():
+		return
+	if is_instance_valid(network) and network.is_authenticated and network.has_method("request_match_loaded"):
+		_loaded_sent_room = _room_code
+		network.request_match_loaded()
+
+## ---- Warm-up and countdown ---------------------------------------------------------------------------
+
+## A full room state from the server: show warm-up / countdown and apply its movement rules.
+func _apply_prematch(state: Dictionary) -> void:
+	var code := str(state.get("code", ""))
+	if code != _room_code:
+		_room_code = code
+		_match_start.stage = ""
+	var own := false
+	var loading := 0
+	var own_id := str(network.local_user_id) if is_instance_valid(network) and "local_user_id" in network else ""
+	for member in state.get("members", []):
+		if bool(member.get("loading", false)):
+			loading += 1
+		if str(member.get("user_id", "")) == own_id:
+			own = bool(member.get("ready", false))
+	var delay := int(network.round_trip_ms() * 0.5) if is_instance_valid(network) and network.has_method("round_trip_ms") else 0
+	var change: String = _match_start.apply(state.get("prematch", {}), own, loading, Time.get_ticks_msec(), delay)
+	if _match_start.active() and state.has("mode"):
+		active_room_mode = str(state.get("mode"))
+	if change == "match_start":
+		_on_match_start()
+	if not code.is_empty():
+		_room_joined = true
+		_check_loading_done()
+		_report_match_loaded()
+
+## Warm-up is over: clear what happened in it and mark the start.
+func _on_match_start() -> void:
+	match_stats.clear()
+	_queue_scoreboard_refresh()
+	if is_instance_valid(kill_feed_container):
+		for entry in kill_feed_container.get_children():
+			entry.queue_free()
+	if is_instance_valid(sfx) and active_room_mode != "competitive":
+		sfx.play("round_go")
+	if is_instance_valid(_town):
+		_town.round_start()
+
+## What may be done right now, from both the competitive phase and the countdown.
+func _apply_movement_locks() -> void:
+	if not is_instance_valid(player):
+		return
+	var counting: bool = _match_start.counting_down()
+	player.movement_locked = COMPETITIVE_HUD.movement_locked(_comp_phase) or (counting and active_room_mode != "competitive")
+	player.combat_locked = COMPETITIVE_HUD.combat_locked(_comp_phase) or counting
+
+func _on_ready_pressed(ready: bool) -> void:
+	if is_instance_valid(network) and network.has_method("request_match_ready"):
+		network.request_match_ready(ready)
 
 func _request_player_identity() -> void:
 	backend = BACKEND_SCRIPT.new()
@@ -356,6 +479,7 @@ func _request_player_identity() -> void:
 	selected_map_index = ARENA_LAYOUT.sanitize_map(int(identity.get("map_index", 0)))
 	launch_server_host = str(identity.get("server_host", "")).strip_edges()
 	launch_as_guest = bool(identity.get("guest", false))
+	_use_loading_screen = true
 	menu.queue_free()
 
 func _send_presence_heartbeat() -> void:
@@ -410,7 +534,11 @@ func _start_multiplayer_client() -> void:
 	var target := await _resolve_server_target()
 	var host := str(target.get("host", ""))
 	if host.is_empty():
+		_offline = true
+		_check_loading_done()
 		return
+	if is_instance_valid(_loading):
+		_loading.step("Joining the match", 0.92)
 	if is_instance_valid(network_host_input):
 		network_host_input.text = host
 	if bool(target.get("guest", false)):
@@ -552,6 +680,14 @@ func _wake_server(host: String) -> void:
 func _on_network_status_changed(message: String) -> void:
 	if is_instance_valid(network_status_label):
 		network_status_label.text = "MULTIPLAYER • " + message
+	if _is_loading and is_instance_valid(_loading):
+		_loading.step(message)
+	if message.begins_with("Room: "):
+		# The server said no (full, ended, not found): stop waiting and say why.
+		_show_meme_toast(message.trim_prefix("Room: "))
+		if _is_loading:
+			_offline = true
+			_check_loading_done()
 
 func _on_network_authentication_changed(authenticated: bool, message: String) -> void:
 	if is_instance_valid(player) and authenticated:
@@ -576,6 +712,7 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 		network.request_set_skins(_weapon_skins)
 		_show_meme_toast("SERVER VERIFIED • " + message)
 	elif is_instance_valid(player) and not authenticated:
+		_loaded_sent_room = ""
 		player.set_physics_process(false)
 		_release_all_touch_actions()
 		if not _guest_fallback_tried and not network.is_guest_connection() and message.begins_with("Game ticket invalid") and is_instance_valid(network):
@@ -587,6 +724,8 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 			# Without a hint the player just stands frozen; tell them how to change the server.
 			_connection_error_toast_shown = true
 			_show_meme_toast("CONNECTION PROBLEM • %s • open MENU > LEAVE MATCH to change the server" % message)
+		_offline = true
+		_check_loading_done()
 
 func _on_authoritative_local_state(state: Dictionary) -> void:
 	if not is_instance_valid(player):
@@ -650,6 +789,9 @@ func _on_network_room_state(state: Dictionary) -> void:
 		if is_instance_valid(player):
 			player.movement_locked = false
 			player.combat_locked = false
+	if state.is_empty() or state.has("members"):
+		_apply_prematch(state)
+		_apply_movement_locks()
 	_update_objective_core(state)
 	var meme_state: Dictionary = state.get("meme", {})
 	_sync_sunshine(meme_state)
@@ -1263,6 +1405,11 @@ func _on_remote_player_left(peer_id: int) -> void:
 		_queue_scoreboard_refresh()
 
 func _process(delta: float) -> void:
+	if _is_loading:
+		return
+	var menu_open: bool = _round_finished or _is_pause_open() or (is_instance_valid(lobby_panel) and lobby_panel.visible) or (is_instance_valid(arsenal_panel) and arsenal_panel.visible)
+	if _match_start.update(Time.get_ticks_msec(), not menu_open) == "tick" and is_instance_valid(sfx):
+		sfx.play("tick")
 	if not _vote_panel.is_empty():
 		_vote_refresh_accum += delta
 		if _vote_refresh_accum >= 0.25:
@@ -1316,6 +1463,12 @@ func _notification(what: int) -> void:
 		_toggle_pause_menu()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_loading:
+		return
+	if event.is_action_pressed("match_ready") and not event.is_echo() and _match_start.active() and not _is_pause_open():
+		_match_start.toggle_ready()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if is_instance_valid(lobby_panel) and lobby_panel.visible:
 			_toggle_lobby()
@@ -1713,6 +1866,8 @@ func _build_hud() -> void:
 	grenade_button = parts.grenade_button
 	death_label = parts.death_label
 	lobby_button = parts.lobby_button
+	_match_start.build(root, touch, _ui_root.touch_target)
+	_match_start.ready_pressed.connect(_on_ready_pressed)
 	grenade_button.pressed.connect(_request_grenade)
 	grenade_button.disabled = true
 	_refresh_weapon_card(player.selected_weapon_id if is_instance_valid(player) else WEAPON_ORDER[0])
@@ -2862,6 +3017,14 @@ func _update_hud() -> void:
 	if is_instance_valid(round_label):
 		var seconds := ceili(_active_bomb_fuse if _active_bomb_fuse >= 0.0 else round_left)
 		round_label.text = "%02d:%02d" % [int(seconds / 60), seconds % 60]
+	# Warm-up and countdown take over the clock plate; there is no round or objective yet.
+	var waiting: Array[String] = _match_start.clock_lines(Time.get_ticks_msec())
+	if not waiting.is_empty():
+		round_label.text = waiting[0]
+		event_label.text = waiting[1]
+		if is_instance_valid(objective_label):
+			objective_label.visible = false
+	event_icon.visible = waiting.is_empty()
 	if status_label:
 		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else _callout_text()
 		status_label.add_theme_color_override("font_color", UI_THEME.MUTED if active_event == "LOW_GRAVITY" else _callout_color)

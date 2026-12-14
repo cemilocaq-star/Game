@@ -7,6 +7,12 @@ extends "res://scripts/oxenwar_network.gd"
 ## This file lives in tests/ and is never loaded by the game.
 
 
+## The older online scripts play the moment they enter a room; the warm-up and countdown are tested by
+## scripts that set TEST_PREMATCH=1.
+func _default_prematch_enabled() -> bool:
+	return OS.get_environment("TEST_PREMATCH") == "1"
+
+
 func _redeem_game_ticket(ticket: String) -> Dictionary:
 	var parts := ticket.split("-")
 	if parts.size() < 3 or parts[0] != "TESTTICKET":
