@@ -1,7 +1,7 @@
 extends RefCounted
 ## Look of the Citadel District: tiny procedural pixel textures (no image files) and flat-shaded
 ## low-poly meshes. Textures are mapped with world-space triplanar UVs, so every box gets the same
-## texel density and still batches into a MultiMesh (see static_world_batcher.gd).
+## texel density and still merges into one mesh (see static_world_batcher.gd).
 
 const TEX_SIZE := 32
 const GROUND_TEX_SIZE := 128

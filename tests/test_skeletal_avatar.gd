@@ -34,6 +34,7 @@ func _run() -> void:
 	for model_name in AVATAR.MODELS:
 		await _check_model(model_name)
 	await _check_remote_player()
+	await _check_detail_levels()
 	if failures.is_empty():
 		print("PASS: skeletal avatars load, animate, hold weapons and replace the procedural body on remote players")
 		quit(0)
@@ -139,6 +140,48 @@ func _check_model(model_name: String) -> void:
 	await process_frame
 	avatar.queue_free()
 
+## Distance detail: far and unseen bodies animate less often but end up in the same pose, and the BIG_HEAD event
+## reaches the head other players actually see.
+func _check_detail_levels() -> void:
+	_check(AVATAR.animation_interval(10.0, false, false) == 0.0, "a near body animates every frame")
+	_check(AVATAR.animation_interval(5.0, true, false) == 0.0, "a body right behind the camera still animates every frame")
+	_check(AVATAR.animation_interval(50.0, false, false) > 0.0, "a distant body animates less often")
+	_check(AVATAR.animation_interval(100.0, false, false) > AVATAR.animation_interval(50.0, false, false), "the farther, the less often")
+	_check(AVATAR.animation_interval(20.0, true, false) > 0.0, "a body behind the camera animates less often")
+	_check(AVATAR.animation_interval(25.0, false, false) == 0.0 and AVATAR.animation_interval(25.0, false, true) > 0.0, "phones step down sooner")
+	var avatar := AVATAR.new()
+	root.add_child(avatar)
+	avatar.build("outfit_default", Color.RED)
+	await process_frame
+	avatar.set_animation_interval(0.2)
+	_check(avatar.lower.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL, "reduced detail advances the clips by hand")
+	avatar.play_base("Running_A", 1.0, true)
+	var start: float = avatar.lower.current_animation_position
+	avatar.update_pose(0.05, 6.0, Vector3(0, 0, -6), true, false, "", false, false)
+	_check(is_equal_approx(avatar.lower.current_animation_position, start), "nothing moves before the interval has passed")
+	for i in 4:
+		avatar.update_pose(0.05, 6.0, Vector3(0, 0, -6), true, false, "", false, false)
+	_check(avatar.lower.current_animation_position > start + 0.15, "after the interval the clip has caught up")
+	avatar.set_animation_interval(0.0)
+	_check(avatar.lower.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE, "full detail returns to normal processing")
+	var head: int = avatar.skeleton.find_bone("head")
+	var normal: Vector3 = avatar.skeleton.get_bone_pose_scale(head)
+	avatar.set_big_head(true)
+	for i in 3:
+		await process_frame
+	_check(avatar.skeleton.get_bone_pose_scale(head).is_equal_approx(normal * AVATAR.BIG_HEAD_SCALE), "BIG_HEAD enlarges the head, and the clips leave it enlarged")
+	avatar.set_big_head(false)
+	_check(avatar.skeleton.get_bone_pose_scale(head).is_equal_approx(normal), "the head returns to its size")
+	avatar.queue_free()
+	var remote := REMOTE.new()
+	root.add_child(remote)
+	await process_frame
+	remote.set_big_head(true)
+	remote.set_player_identity("Changer", Color.BLUE, "outfit_neon", null)
+	var rebuilt: Node3D = remote.get("_avatar")
+	_check(rebuilt.skeleton.get_bone_pose_scale(rebuilt.skeleton.find_bone("head")).x > 1.5, "a rebuilt avatar keeps the big head")
+	remote.queue_free()
+
 func _check_remote_player() -> void:
 	var remote := Node3D.new()
 	remote.set_script(REMOTE)
@@ -150,7 +193,8 @@ func _check_remote_player() -> void:
 	if is_instance_valid(avatar):
 		_check(avatar.model_name == "vanguard", "remote player outfit picks its character, got %s" % avatar.model_name)
 		var visual: MeshInstance3D = remote.get("_visual")
-		_check(visual.layers == 0, "the procedural body is no longer rendered")
+		_check(visual.mesh == null and visual.get_child_count() == 0, "no unseen procedural body is built beside the skeletal avatar")
+		_check(remote.get("_motion_rig") == null and remote.get("_weapon_mount") == null, "no second rig or weapon is animated for a remote player")
 		remote.sync_weapon("carbine", true)
 		_check(is_instance_valid(avatar.weapon_mount), "remote avatar holds the synced weapon")
 		remote.apply_network_state(Vector3(2, 0, 0), 0.0, false, 100.0, false, "", "wave", false)

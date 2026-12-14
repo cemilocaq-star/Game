@@ -39,14 +39,16 @@ var _next_strike := 0.0
 var _toll_player := AudioStreamPlayer3D.new()
 var _seconds_left := -1.0
 var _clock_time := 0.0
+var _posed: Array = []
+var _next_wall_read_ms := 0
 
 
 static func density_for(touch: bool) -> float:
 	return DENSITY_TOUCH if touch else DENSITY_DESKTOP
 
 
-## `map_root` is the node the Citadel was built into. Must run before the static box batcher: it frees the painted
-## hands, and a batched box can no longer be removed on its own.
+## `map_root` is the node the Citadel was built into. Must run before the static merge: it frees the painted
+## hands, and a merged piece can no longer be removed on its own.
 func setup(map_root: Node3D, density: float = 1.0) -> void:
 	name = "OxTown"
 	_build_clock(map_root)
@@ -201,13 +203,18 @@ func _build_bell(map_root: Node3D) -> void:
 
 
 ## Poses the clock from the seconds left in the round (a negative number: no round, show the wall clock).
+## Called every frame; the hands only move when the second changes.
 func set_countdown(seconds_left: float) -> void:
 	_seconds_left = seconds_left
 	if seconds_left < 0.0:
+		if Time.get_ticks_msec() < _next_wall_read_ms:
+			return
+		_next_wall_read_ms = Time.get_ticks_msec() + 1000
 		var now := Time.get_time_dict_from_system()
 		set_wall_time(int(now.hour), int(now.minute))
 		return
-	_pose_hands(countdown_angles(seconds_left))
+	_next_wall_read_ms = 0
+	_pose_hands(countdown_angles(ceilf(seconds_left)))
 
 
 func set_wall_time(hour: int, minute: int) -> void:
@@ -215,6 +222,9 @@ func set_wall_time(hour: int, minute: int) -> void:
 
 
 func _pose_hands(angles: Array) -> void:
+	if angles == _posed:
+		return
+	_posed = angles
 	for face in faces:
 		# Clockwise seen from outside is a negative turn about the axis that points at the viewer.
 		(face.short as Node3D).rotation.z = -float(angles[0])
@@ -253,6 +263,12 @@ func step(delta: float) -> void:
 	if is_instance_valid(bell_pivot):
 		var amplitude := bell_swing * exp(-bell_age / SWING_DECAY)
 		bell_pivot.rotation.z = amplitude * sin(bell_age * 3.1)
+
+
+## The graphics tier's share of the crowd.
+func set_detail(fraction: float) -> void:
+	if is_instance_valid(crowd):
+		crowd.set_detail(fraction)
 
 
 # --- match reactions (called by main.gd) -------------------------------------------------------------------------

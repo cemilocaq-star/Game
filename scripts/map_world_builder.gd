@@ -39,6 +39,9 @@ static func _build_objective_sites(root: Node3D, map_index: int) -> void:
 		var ring_mesh := TorusMesh.new()
 		ring_mesh.inner_radius = 1.72
 		ring_mesh.outer_radius = 1.9
+		# A thin ring seen from the ground: the default 64 x 32 segments were 4096 triangles.
+		ring_mesh.rings = 32
+		ring_mesh.ring_segments = 6
 		ring.mesh = ring_mesh
 		ring.position = site_position + Vector3(0.0, 0.28, 0.0)
 		var ring_material := _material(tint)

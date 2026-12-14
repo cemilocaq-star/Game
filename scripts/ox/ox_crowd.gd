@@ -185,7 +185,27 @@ static func layout(team: String, new_density: float) -> Array:
 			var basis := Basis(Vector3.UP, facing + rng.randf_range(-0.18, 0.18)).scaled(Vector3.ONE * size)
 			var at := Vector3(x + rng.randf_range(-0.3, 0.3), top, z)
 			out.append([Transform3D(basis, at), Color(rng.randf() * TAU, rng.randf(), rng.randf_range(0.8, 1.25), 0.0)])
+	# Mixed up, so that drawing only the first part of the list thins the whole stand evenly.
+	for index in range(out.size() - 1, 0, -1):
+		var other := rng.randi_range(0, index)
+		var swap: Array = out[index]
+		out[index] = out[other]
+		out[other] = swap
 	return out
+
+
+## Draws only this share of the spectators (the graphics tier's choice). The stands themselves stay.
+func set_detail(fraction: float) -> void:
+	for team: String in _crowds:
+		var multimesh: MultiMesh = (_crowds[team] as MultiMeshInstance3D).multimesh
+		multimesh.visible_instance_count = -1 if fraction >= 1.0 else int(round(multimesh.instance_count * clampf(fraction, 0.0, 1.0)))
+
+
+## Sends a shader value only when it changed: the stands are quiet most of the match.
+static func _send(material: ShaderMaterial, parameter: String, value: float) -> void:
+	var current: Variant = material.get_shader_parameter(parameter)
+	if current == null or not is_equal_approx(float(current), value):
+		material.set_shader_parameter(parameter, value)
 
 
 func _crowd_multimesh(team: String, _sign: float) -> MultiMesh:
@@ -288,12 +308,12 @@ func step(delta: float) -> void:
 		if material == null:
 			continue
 		excitement[side] = maxf(0.0, float(excitement[side]) - delta * 0.35)
-		material.set_shader_parameter("excite", float(excitement[side]))
+		_send(material, "excite", float(excitement[side]))
 		var progress: float = _waves[side]
 		if progress >= 0.0:
 			progress += delta
 			_waves[side] = progress if progress < 8.0 else -1.0
-			material.set_shader_parameter("wave_pos", -Z_HALF_SPAN - 8.0 + progress * 14.0)
-			material.set_shader_parameter("wave_amp", 1.0 if progress < 8.0 else 0.0)
+			_send(material, "wave_pos", -Z_HALF_SPAN - 8.0 + progress * 14.0)
+			_send(material, "wave_amp", 1.0 if progress < 8.0 else 0.0)
 		else:
-			material.set_shader_parameter("wave_amp", 0.0)
+			_send(material, "wave_amp", 0.0)

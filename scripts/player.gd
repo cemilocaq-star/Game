@@ -1060,6 +1060,8 @@ func apply_event(event_id: String) -> void:
 		var head := _character_detail_root.get_node_or_null("HeadPivot") as Node3D
 		if head:
 			head.scale = Vector3.ONE * (1.65 if event_id == "BIG_HEAD" else 1.0)
+	if is_instance_valid(_avatar):
+		_avatar.set_big_head(event_id == "BIG_HEAD")
 	event_gravity_scale = 0.55 if event_id == "LOW_GRAVITY" else 1.0
 	match event_id:
 		"BONK_MODE":

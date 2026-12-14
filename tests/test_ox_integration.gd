@@ -38,6 +38,13 @@ func _run() -> void:
 	menu.play_requested.emit({"display_name": "Tester", "guest": true, "game_mode": "team_deathmatch", "map_index": 0, "launch_action": "quick_match", "profile": {}})
 	for frame in range(60):
 		await process_frame
+	# No server answers here: take the loading screen's own way out, as a player would with PLAY OFFLINE.
+	print("INFO: still on the loading screen after 60 frames: ", game._is_loading)
+	if game._is_loading:
+		game._loading.skipped.emit()
+		for frame in range(10):
+			await process_frame
+	_check(not game._is_loading, "the loading screen can always be left")
 	var town = game._town
 	_check(is_instance_valid(town) and town.faces.size() == 4 and town.bell_pivot != null, "the town was built with the map (four dials and a bell)")
 	_check(is_instance_valid(town) and town.get_parent() == game and game.map_extras.has(town), "it belongs to the map, so a map rebuild removes it")
@@ -45,7 +52,7 @@ func _run() -> void:
 	game.round_left = 95.0
 	await process_frame
 	await process_frame
-	var angles: Array = TOWN.countdown_angles(game.round_left)
+	var angles: Array = TOWN.countdown_angles(ceilf(game.round_left)) # the hands tick once a second, like the HUD clock
 	_check(absf(-(town.faces[0].long as Node3D).rotation.z - angles[1]) < 0.001, "the long hand shows the seconds left (%.3f / %.3f)" % [-(town.faces[0].long as Node3D).rotation.z, angles[1]])
 	# Kills: the killer's team stand reacts, the other one does not.
 	game._on_remote_player_state(7, _remote(7, "Killer", "blue"))

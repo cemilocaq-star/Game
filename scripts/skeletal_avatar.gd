@@ -43,6 +43,7 @@ const EMOTE_CLIPS := {
 	"defeat": {"clip": "Sit_Floor_Idle", "speed": 1.0},
 }
 const BLEND := 0.18
+const BIG_HEAD_SCALE := 1.65
 
 var model_name := ""
 var skeleton: Skeleton3D
@@ -68,6 +69,8 @@ var _startle_left := 0.0
 var _air_time := 0.0
 var _land_left := 0.0
 var _running_face := false
+var _anim_interval := 0.0
+var _anim_pending := 0.0
 
 
 static func model_for_outfit(outfit_id: String) -> String:
@@ -184,6 +187,7 @@ func _add_team_ring(team_color: Color) -> void:
 	material.emission = team_color
 	material.emission_energy_multiplier = 0.8
 	_ring.material_override = material
+	_ring.visibility_range_end = FACE.LOD_FAR # a few pixels beyond that
 	_ring.position.y = 0.03
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
@@ -243,6 +247,9 @@ func set_weapon(weapon_id: String, color: Color, skin_id: String = "") -> void:
 	var local_scale := WEAPON_SCALE / maxf(_animation_scale, 0.001)
 	body.scale = Vector3.ONE * local_scale
 	body.position = -(info.grip as Vector3) * local_scale
+	# The body's shadow grounds the figure; the gun's would add a draw per part and per shadow split.
+	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	weapon_mount.add_child(body)
 	_muzzle_point = body.position + Vector3(0.0, 0.0, (info.aabb as AABB).position.z * local_scale)
 	weapon_mount.basis = Basis.from_euler(WEAPON_ROTATION)
@@ -368,6 +375,10 @@ func update_pose(delta: float, speed: float, velocity_local: Vector3, grounded: 
 		return
 	# The face looks at the ground speed only: a fall or a landing must not read as sprinting.
 	_update_face(delta, emote_id, grounded, Vector2(velocity_local.x, velocity_local.z).length())
+	if _anim_interval > 0.0:
+		_anim_pending += delta
+		if _anim_pending >= _anim_interval:
+			_advance_animation()
 	if _dead:
 		return
 	var emote := emote_id if EMOTE_CLIPS.has(emote_id) else ""
@@ -489,6 +500,47 @@ func _update_face(delta: float, emote_id: String, grounded: bool = true, speed: 
 func set_face_distance(distance: float, low_quality: bool = false) -> void:
 	var lod: Dictionary = FACE.lod(distance, low_quality, face.has_detail())
 	face.set_lod(bool(lod.detail), float(lod.interval))
+
+
+## How often the body's clips need to advance for a figure this far away (seconds; 0 = every frame). Follows the
+## face's distance limits, so both levels of detail step down together.
+static func animation_interval(distance: float, behind_camera: bool, low_quality: bool) -> float:
+	var scale := FACE.LOD_LOW_SCALE if low_quality else 1.0
+	if behind_camera and distance > 8.0:
+		return 1.0 / 8.0
+	if distance <= FACE.LOD_NEAR * 1.5 * scale:
+		return 0.0
+	if distance <= FACE.LOD_FAR * scale:
+		return 1.0 / 20.0
+	return 1.0 / 10.0
+
+
+## Body animation level of detail: with an interval above zero the clips are advanced by hand that often.
+## Call update_pose as usual; it keeps the time.
+func set_animation_interval(interval: float) -> void:
+	if lower == null or is_equal_approx(interval, _anim_interval):
+		return
+	_advance_animation() # nothing is lost when switching back to every frame
+	_anim_interval = interval
+	var mode := AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if interval > 0.0 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	lower.callback_mode_process = mode
+	upper.callback_mode_process = mode
+
+
+func _advance_animation() -> void:
+	if _anim_pending <= 0.0:
+		return
+	lower.advance(_anim_pending)
+	if upper.is_playing():
+		upper.advance(_anim_pending)
+	_anim_pending = 0.0
+
+
+## The BIG_HEAD event: the head bone carries the skinned head and, through its attachment, the face.
+func set_big_head(enabled: bool) -> void:
+	var head := skeleton.find_bone("head") if skeleton != null else -1
+	if head >= 0:
+		skeleton.set_bone_pose_scale(head, skeleton.get_bone_rest(head).basis.get_scale() * (BIG_HEAD_SCALE if enabled else 1.0))
 
 
 ## A short surprised face (also shown when a player respawns).

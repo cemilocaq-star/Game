@@ -327,6 +327,12 @@ jobs:
       - name: "Test pre-match rooms (unscored warm-up, clean start, late join, next round)"
         run: timeout 120s godot --headless --path . --script tests/test_pre_match_room.gd
 
+      - name: "Test render detail (tiers, phone profile, crowd share, occluders, culling)"
+        run: timeout 120s godot --headless --path . --script tests/test_render_detail.gd
+
+      - name: "Test static map merge (geometry, colours, collisions, no coplanar floors)"
+        run: timeout 120s godot --headless --path . --script tests/test_static_world_batcher.gd
+
       - name: "Test competitive HUD text and locks"
         run: timeout 90s godot --headless --path . --script tests/test_competitive_hud.gd
 

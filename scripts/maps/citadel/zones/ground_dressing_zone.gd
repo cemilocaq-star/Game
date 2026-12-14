@@ -7,8 +7,8 @@ extends RefCounted
 ## Authored for the blue (-X) half and mirrored like every other side zone. Solid pieces are low cover
 ## (crates, barrels, a cart, a planter ring) that leave a clear 3 m circle in the middle and never close a
 ## lane; patches are thin, quiet skins (cobble apron, dirt, moss) so the floor stays calm for the eyes.
-## Cost: no new materials (palette colours shared with the map); round pieces (trees, lamps, barrels) are drawn only
-## within DRAW_DISTANCE and there are no bushes or rocks, because they cost draw calls on phones.
+## Cost: no new materials (palette colours shared with the map), and everything is merged with the rest of the map by
+## static_world_batcher.gd.
 
 const K := preload("res://scripts/maps/citadel/citadel_kit.gd")
 const CRATE_MODEL := preload("res://scripts/maps/citadel/models/crate_model.gd")
@@ -16,38 +16,24 @@ const CART_MODEL := preload("res://scripts/maps/citadel/models/cart_model.gd")
 const TREE_MODEL := preload("res://scripts/maps/citadel/models/tree_model.gd")
 const LAMP_MODEL := preload("res://scripts/maps/citadel/models/lamp_model.gd")
 
-## Floor skins sit just above the map's own floor skin (top at y 0.04) so nothing z-fights.
+## Floor skins sit just above the map's floor skin (top 0.04) and the market paving (top 0.06). Each kind of skin
+## has its own height, because two skins in one plane flicker.
 const SKIN_Y := 0.05
 const SKIN_H := 0.02
 const C_DIRT := Color("#9A8F78")
 
 
-## Beyond this distance the pieces are not drawn: a yard is only worth its draw calls when it is near (phones).
-const DRAW_DISTANCE := 48.0
-
-
 static func build_side() -> void:
 	K._plain()
-	var first := K._root.get_child_count()
 	_supply_yard(-37.5, 5.0)
 	_planter_court(-24.0, 12.5)
 	_wall_nook(-17.5, 39.5)
 	_quiet_corner(-34.5, 25.5)
-	if K._full:
-		for index in range(first, K._root.get_child_count()):
-			_limit_draw_distance(K._root.get_child(index))
-
-
-static func _limit_draw_distance(node: Node) -> void:
-	if node is GeometryInstance3D and not (node as MeshInstance3D).mesh is BoxMesh:
-		# Boxes (crates, carts, skins) are merged by the static batcher; the round pieces are not.
-		(node as GeometryInstance3D).visibility_range_end = DRAW_DISTANCE
-	for child in node.get_children():
-		_limit_draw_distance(child)
 
 
 static func _skin(nm: String, x: float, z: float, width: float, depth: float, color: Color) -> void:
-	K._b(nm, Vector3(width, SKIN_H, depth), Vector3(x, SKIN_Y, z), color, false)
+	var lift := 0.008 if color == K.C_PAVE else (0.014 if color == C_DIRT else 0.02)
+	K._b(nm, Vector3(width, SKIN_H, depth), Vector3(x, SKIN_Y + lift, z), color, false)
 
 
 ## A walled-off corner of a market: crates stacked against the west, a handcart and barrels to the south, a tree.

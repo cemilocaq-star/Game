@@ -23,6 +23,7 @@ var _sunshine_fx: Node3D
 var _stampede_fx: Node3D
 ## Clock, bell, tower crests and tribune crowd of the Citadel (client-only decoration, see scripts/ox/ox_town.gd).
 var _town: Node3D
+var _touch_state_buttons: Dictionary = {}
 var _sunshine_hit := false
 const EVENT_FX_SCRIPT = preload("res://scripts/oxenwar_event_fx.gd")
 const COMBAT_FX_SCRIPT = preload("res://scripts/combat_fx.gd")
@@ -35,6 +36,7 @@ const FOOTSTEPS = preload("res://scripts/footstep_audio.gd")
 const AUDIO_BUSES = preload("res://scripts/audio_buses.gd")
 const ROOM_ACOUSTICS_DRIVER = preload("res://scripts/room_acoustics_driver.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
+const MAP_OCCLUDERS := preload("res://scripts/map_occluders.gd")
 const MAP_NAMES := ARENA_LAYOUT.MAP_NAMES
 const REMOTE_PLAYER_SCRIPT = preload("res://scripts/oxenwar_remote_player.gd")
 const UI_THEME := preload("res://scripts/ui/ui_theme.gd")
@@ -2399,10 +2401,12 @@ func _apply_map_variant() -> void:
 	var map_root: Node3D = MAP_WORLD_SCRIPT.build(self, active_map_index)
 	map_extras.append(map_root)
 	if not OS.get_cmdline_user_args().has("--server"):
-		# Before the box batcher below: the town replaces the painted clock hands, which cannot be taken out of a batch.
+		# Before the static merge below: the town replaces the painted clock hands, which cannot be taken out of a batch.
 		_town = OX_TOWN.new()
 		add_child(_town)
 		_town.setup(map_root, OX_TOWN.density_for(OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()))
+		if is_instance_valid(graphics):
+			_town.set_detail(float(graphics.settings().crowd))
 		map_extras.append(_town)
 	# Footsteps: the base boxes and the generated map each get the map's ground (wood by name).
 	for body in arena_bodies:
@@ -2410,7 +2414,13 @@ func _apply_map_variant() -> void:
 			FOOTSTEPS.tag_tree(body, active_map_index)
 	FOOTSTEPS.tag_tree(map_root, active_map_index)
 	if not OS.get_cmdline_user_args().has("--server"):
-		preload("res://scripts/static_world_batcher.gd").batch_boxes(map_root)
+		# Occluders first: they are read from the single boxes that the merge replaces.
+		var occluders: Dictionary = MAP_OCCLUDERS.build(self, [map_root] + arena_bodies)
+		if occluders.node != null:
+			map_extras.append(occluders.node)
+		# What a wall hides is not drawn. OXENWAR_OCCLUSION=0 turns this off to compare.
+		get_viewport().use_occlusion_culling = OS.get_environment("OXENWAR_OCCLUSION") != "0"
+		preload("res://scripts/static_world_batcher.gd").merge_static(map_root)
 
 func _spawn_meteor_shower() -> void:
 	for i in range(7):
@@ -2613,8 +2623,12 @@ func _update_touch_button_states() -> void:
 		"Touch_slide": stamina < player.SLIDE_STAMINA_COST,
 		"Touch_jump": stamina < 8.0,
 	}
-	for button_name in states.keys():
-		var button := _ui_root.find_child(button_name, true, false) as Button
+	for button_name: String in states:
+		# Looked up once per HUD build, not by searching the whole interface every frame.
+		var button: Button = _touch_state_buttons.get(button_name)
+		if not is_instance_valid(button):
+			button = _ui_root.find_child(button_name, true, false) as Button
+			_touch_state_buttons[button_name] = button
 		if button != null and "passive" in button:
 			button.passive = bool(states[button_name]) and not player.is_dead
 
@@ -2983,6 +2997,8 @@ func _refresh_graphics_materials(_new_quality: String = "") -> void:
 	for i in range(arena_meshes.size()):
 		if is_instance_valid(arena_meshes[i]):
 			arena_meshes[i].material_override = graphics.make_material(arena_colors[i])
+	if is_instance_valid(_town):
+		_town.set_detail(float(graphics.settings().crowd))
 
 func _on_collected(_points: int) -> void:
 	_update_hud()

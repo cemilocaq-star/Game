@@ -8,9 +8,10 @@ const LAMP_MODEL := preload("res://scripts/maps/citadel/models/lamp_model.gd")
 
 static func build() -> void:
 	K._side(1.0, "C")
-	K._b("AvenueInlay", Vector3(K.SIZE.x - 12.0, 0.04, 12.0), Vector3(0.0, 0.02, 0.0), K.C_PAVE, false)
-	K._b("CrossInlayS", Vector3(12.0, 0.04, 30.0), Vector3(0.0, 0.02, 31.0), K.C_PAVE, false)
-	K._b("CrossInlayN", Vector3(12.0, 0.04, 24.0), Vector3(0.0, 0.02, -26.0), K.C_PAVE, false)
+	# The inlays lie 8 mm proud of the floor skin (top at 0.04): in one plane the two flicker.
+	K._b("AvenueInlay", Vector3(K.SIZE.x - 12.0, 0.04, 12.0), Vector3(0.0, 0.028, 0.0), K.C_PAVE, false)
+	K._b("CrossInlayS", Vector3(12.0, 0.04, 30.0), Vector3(0.0, 0.028, 31.0), K.C_PAVE, false)
+	K._b("CrossInlayN", Vector3(12.0, 0.04, 24.0), Vector3(0.0, 0.028, -26.0), K.C_PAVE, false)
 	K._cyl("SiteMarkA", 3.4, 0.05, Vector3(0.0, 0.03, -29.0), K.C_SAND, false)
 	K._cyl("SiteMarkB", 3.4, 0.05, Vector3(0.0, 0.03, 28.0), K.C_SAND, false)
 	BOMB_SITES_ZONE.build()
