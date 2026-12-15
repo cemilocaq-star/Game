@@ -861,7 +861,10 @@ func _apply_comp_state(match_state: Dictionary) -> void:
 	_comp_phase_left = float(match_state.get("phase_left", 0.0))
 	var toast: String = COMPETITIVE_HUD.transition_toast(previous_phase, match_state)
 	if not toast.is_empty() and not previous_phase.is_empty():
-		_notice(toast, NOTICE_CENTER.IMPORTANT)
+		# The line under the clock already says buy time, the round winner, half-time and warm-up in words
+		# (COMPETITIVE_HUD.header), so only "GO!" is added as a notice.
+		if _comp_phase == COMPETITIVE_HUD.PHASE_LIVE:
+			_notice(toast, NOTICE_CENTER.IMPORTANT)
 		if is_instance_valid(_town):
 			_town.phase_change()
 	var cue: String = COMPETITIVE_HUD.transition_cue(previous_phase, match_state, _local_team_id)
@@ -889,6 +892,12 @@ func _refresh_objective() -> void:
 			text = COMPETITIVE_HUD.header(_comp, _comp_phase_left, text)
 	objective_label.text = text
 	objective_label.visible = not text.is_empty()
+	# A long line gets a smaller type before it gets a second line.
+	var fit := UI_THEME.SIZE_M
+	var font := objective_label.get_theme_font("font")
+	while fit > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > objective_label.size.x:
+		fit -= 1
+	objective_label.add_theme_font_size_override("font_size", fit)
 
 
 func _bomb_line() -> String:

@@ -100,7 +100,8 @@ func apply(state: Dictionary, own: bool, loading: int, now_ms: int, delay_ms: in
 ## Text for the clock and the chip under it while the match has not started ([] otherwise).
 func clock_lines(now_ms: int) -> Array[String]:
 	if stage == STAGE_COUNTDOWN:
-		return ["GET READY", "MATCH STARTS IN %d" % seconds_left(now_ms)] as Array[String]
+		# The big number in the middle says how long; the clock only names the stage.
+		return ["GET READY", ""] as Array[String]
 	if stage != STAGE_WARMUP:
 		return [] as Array[String]
 	var chip := "%d/%d READY" % [_ready_count, _players]
