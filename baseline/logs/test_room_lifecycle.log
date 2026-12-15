@@ -1,0 +1,7 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+ERROR: Attempt to call RPC with unknown peer ID: 21.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:307)
+ERROR: Attempt to call RPC with unknown peer ID: 22.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:307)
+PASS: expiry cleanup, disconnect deduplication, respawn state, and tied round results

@@ -1,0 +1,18 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  callouts: 64 names, 3564 mirrored sample points agree
+  callout coverage: 64 of 64 names have walkable ground; unused: []
+  site A: 8 open approach sectors
+  blue spawn -> site A: 4 routes: 75 m, 80 m, 81 m, 90 m
+  red spawn -> site A: 4 routes: 75 m, 80 m, 83 m, 87 m
+  site A: 1102 perch spots with a view of it
+  site A: 40% of the ground 6-14 m away has no view of the site (cover)
+  site B: 8 open approach sectors
+  blue spawn -> site B: 4 routes: 79 m, 83 m, 89 m, 100 m
+  red spawn -> site B: 4 routes: 80 m, 84 m, 88 m, 104 m
+  site B: 1314 perch spots with a view of it
+  site B: 35% of the ground 6-14 m away has no view of the site (cover)
+  rotation A <-> B: 59 m
+  longest clear line: 98.8 m
+  avenue: 19 of 21 clear 38 m windows
+PASS: Citadel competitive checks (callouts, sites, routes, perches, lanes)

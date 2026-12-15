@@ -1,0 +1,6 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+INFO: still on the loading screen after 60 frames: true
+PASS: ox town integration (clock follows the round, kills reach the right stand, stampede follows the snapshot)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2378)

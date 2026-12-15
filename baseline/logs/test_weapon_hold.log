@@ -1,0 +1,16 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+IK: 207 reachable targets, worst error 0.0099 m
+weapon pistol             length 0.17 m scaled, rear 0.03, two-handed false
+weapon revolver           length 0.20 m scaled, rear 0.03, two-handed false
+weapon smg                length 0.31 m scaled, rear 0.15, two-handed true
+weapon carbine            length 0.38 m scaled, rear 0.27, two-handed true
+weapon assault_rifle      length 0.50 m scaled, rear 0.15, two-handed true
+weapon pump_shotgun       length 0.57 m scaled, rear 0.19, two-handed true
+weapon combat_shotgun     length 0.45 m scaled, rear 0.05, two-handed true
+weapon double_barrel      length 0.36 m scaled, rear 0.04, two-handed true
+weapon marksman           length 0.53 m scaled, rear 0.20, two-handed true
+weapon sniper             length 0.61 m scaled, rear 0.16, two-handed true
+outfit_default: worst glove error 0.0008 m, grip 0.0000 m, aim 0.00 deg, left hand 0.0005 m, tightest torso gap 0.035 m, two-handed poses that let the off hand go: 6
+outfit_ghost_ops: worst glove error 0.0008 m, grip 0.0000 m, aim 0.00 deg, left hand 0.0005 m, tightest torso gap 0.035 m, two-handed poses that let the off hand go: 6
+PASS: third-person weapon holding (IK, grip fit, clearance, local and remote)

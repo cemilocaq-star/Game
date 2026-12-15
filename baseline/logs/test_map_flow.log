@@ -1,0 +1,12 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+== MAP 0 CITADEL DISTRICT: 70490 nodes, 9873 jump steps, 42694 gap jumps, built in 10998 ms
+  space: 65932 safe nodes of 70490, 0 drop-in pits [], 4558 unreachable-from-floor nodes (tops of tall props)
+  routes red->blue: 4 distinct: 134 m (0% squeezed), 137 m (0% squeezed), 138 m (0% squeezed), 150 m (0% squeezed)
+  balance (mean path metres from spawn slots): centre red 72 / blue 73; A red 78 / blue 78; B red 79 / blue 79
+  traffic: top 5% of cells carry 11% of routes; busiest: (-39.8,0.0,-24.8) 0% (passage 3.0 m wide), (-41.2,0.0,-24.8) 0% (passage 3.0 m wide), (20.2,0.0,-14.2) 0% (passage 3.0 m wide), (-42.8,0.0,-24.8) 0% (passage 3.0 m wide), (-29.2,0.0,-24.8) 0% (passage 3.0 m wide), (-3.8,0.0,-20.2) 0% (passage 3.0 m wide)
+  sightlines: clear view share <8 m 70%, 8-16 m 54%, >16 m 15% (longest 99.2 m)
+  spawn exposure (share of the map beyond 10 m that sees a spawn, mean of 8 slots): red 6%, blue 6%
+  red/blue spawn distance (slot 0): 129.0 m
+  landmarks (3 m+ solid props) per quadrant NW/NE/SW/SE: [2, 1, 1, 1]
+PASS: map flow checks for all 1 maps

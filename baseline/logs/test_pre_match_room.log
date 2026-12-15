@@ -1,0 +1,18 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+OXENWAR_MATCH_START room=COUNT1 mode=demolition players=2
+OXENWAR_MATCH_START room=LATE01 mode=ffa players=2
+ERROR: Attempt to call RPC with unknown peer ID: 32.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:307)
+ERROR: Attempt to call RPC with unknown peer ID: 33.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:307)
+OxenWar peer disconnected: 32
+OXENWAR_MATCH_START room=SAVE01 mode=ffa players=1
+OXENWAR_MATCH_START room=COMP01 mode=competitive players=2
+ERROR: Attempt to call RPC with unknown peer ID: 31.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:307)
+OXENWAR_MATCH_START room=COMP01 mode=competitive players=2
+OXENWAR_MATCH_START room=NEXT01 mode=ffa players=2
+OXENWAR_ROUND_START room=NEXT01 round=2 time=night voters=0/2
+OXENWAR_MATCH_START room=NEXT01 mode=ffa players=2
+PASS: pre-match rooms (43 checks): warm-up unscored, countdown, clean start, late join, disconnect, competitive, next round
