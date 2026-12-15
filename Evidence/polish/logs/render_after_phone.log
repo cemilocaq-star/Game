@@ -1,0 +1,33 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+RENDER phone scene_start_ms=755
+RENDER phone ten_players_build_ms=169
+RENDER phone LOW plaza draws=320 primitives=129872 objects=534
+RENDER phone LOW blue_spawn draws=350 primitives=144307 objects=556
+RENDER phone LOW avenue_west draws=357 primitives=152643 objects=565
+RENDER phone LOW south_alley draws=225 primitives=70486 objects=433
+RENDER phone LOW facing_wall draws=157 primitives=23670 objects=371
+RENDER phone LOW overview draws=386 primitives=160469 objects=600
+RENDER phone MEDIUM plaza draws=332 primitives=142240 objects=546
+RENDER phone MEDIUM plaza occlusion_off draws=330 primitives=141792 objects=544
+RENDER phone MEDIUM blue_spawn draws=379 primitives=156116 objects=585
+RENDER phone MEDIUM blue_spawn occlusion_off draws=417 primitives=177764 objects=623
+RENDER phone MEDIUM avenue_west draws=384 primitives=160312 objects=592
+RENDER phone MEDIUM avenue_west occlusion_off draws=402 primitives=171520 objects=610
+RENDER phone MEDIUM south_alley draws=234 primitives=77642 objects=442
+RENDER phone MEDIUM south_alley occlusion_off draws=236 primitives=81798 objects=444
+RENDER phone MEDIUM facing_wall draws=155 primitives=23666 objects=369
+RENDER phone MEDIUM facing_wall occlusion_off draws=183 primitives=38364 objects=397
+RENDER phone MEDIUM overview draws=385 primitives=169653 objects=599
+RENDER phone MEDIUM overview occlusion_off draws=385 primitives=169653 objects=599
+RENDER phone HIGH plaza draws=479 primitives=273402 objects=693
+RENDER phone HIGH blue_spawn draws=505 primitives=256118 objects=711
+RENDER phone HIGH avenue_west draws=522 primitives=281582 objects=730
+RENDER phone HIGH south_alley draws=327 primitives=149874 objects=535
+RENDER phone HIGH facing_wall draws=218 primitives=66964 objects=432
+RENDER phone HIGH overview draws=407 primitives=193105 objects=621
+RENDER phone remote_update_us_per_frame=779 (10 players)
+RENDER phone nodes=4869 static_memory_mb=124.2 video_memory_mb=104.1

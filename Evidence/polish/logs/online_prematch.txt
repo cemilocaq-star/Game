@@ -1,0 +1,4 @@
+ONLINE_RESULT C PASS checks=10
+OXENWAR_MATCH_START room=5QQKC5 mode=ffa players=2
+Countdown seen 0 ms apart, match start 0 ms apart
+PREMATCH ONLINE TEST PASSED

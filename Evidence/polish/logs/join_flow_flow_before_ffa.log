@@ -1,0 +1,12 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+FLOW event=game_ready_returned at_ms=614
+FLOW event=first_frame at_ms=1444
+FLOW event=authenticated at_ms=1794
+FLOW event=room_joined at_ms=1958
+FLOW event=other_player_visible at_ms=1958
+FLOW worst_frame_ms=1096 worst_frame_after_room_ms=118 frames_over_100ms=7 frames=121
+FLOW nodes=7549 static_memory_mb=128.9 video_memory_mb=71.0
