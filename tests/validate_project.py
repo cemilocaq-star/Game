@@ -200,7 +200,7 @@ checks = [
     ("blaster_mastery_xp", read("scripts/oxenwar_server_player.gd"), "server-owned blaster mastery XP"),
     ("grenade_mastery_xp", read("scripts/oxenwar_server_player.gd"), "server-owned grenade mastery XP"),
     ("_award_weapon_mastery", read("scripts/oxenwar_network.gd"), "mastery XP awarded only from validated combat events"),
-    ("weapon_mastery_label.text", read("scripts/main.gd"), "live weapon mastery HUD"),
+    ("FIREARMS %s  •  GRENADE %s", read("scripts/main.gd"), "weapon mastery on the scoreboard"),
     ("_weapon_mastery_rank", read("scripts/main.gd"), "mastery rank thresholds"),
     ("WEAPON_STATS", read("scripts/oxenwar_network.gd"), "server-side arcade weapon registry"),
     ("_server_select_weapon", read("scripts/oxenwar_network.gd"), "server-validated weapon selection"),

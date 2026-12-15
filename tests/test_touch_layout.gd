@@ -76,10 +76,10 @@ func _run() -> void:
 					covered += (r.end.x - left_edge) * r.size.y
 			var look_area := (view.size.x * 0.62) * view.size.y
 			_check(covered / look_area < 0.2, "%s: buttons cover %.0f %% of the look area (limit 20)" % [tag, 100.0 * covered / look_area])
-			# The narrow weapon card must still show every weapon's name and role without clipping.
+			# The narrow weapon card must still show every weapon's name without clipping.
 			var main = result.harness
 			for weapon_id in WEAPON_CATALOG.ORDER:
-				for pair in [[main.equipped_weapon_label, WEAPON_CATALOG.display_name(weapon_id)], [main.weapon_role_label, WEAPON_CATALOG.role(weapon_id).to_upper()]]:
+				for pair in [[main.equipped_weapon_label, WEAPON_CATALOG.display_name(weapon_id)]]:
 					var name_label: Label = pair[0]
 					var text: String = pair[1]
 					var width := name_label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")).x

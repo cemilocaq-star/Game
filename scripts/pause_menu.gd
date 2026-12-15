@@ -14,7 +14,7 @@ signal sensitivity_changed(value: float)
 signal input_settings_changed
 
 var _frame: VBoxContainer
-var _shortcut_count := 0
+var _shortcuts: HBoxContainer
 
 const AUDIO_BUSES := preload("res://scripts/audio_buses.gd")
 const USER_SETTINGS := preload("res://scripts/user_settings.gd")
@@ -194,17 +194,22 @@ func _build_header() -> Control:
 	return row
 
 
-## A shortcut row under RESUME (the phone HUD keeps only Scores and Menu on screen; Arsenal and Lobby are
-## reached from here). The callback runs after the menu has closed.
+## One row of shortcuts under RESUME for what is not kept on screen (scoreboard, arsenal, lobby, camera
+## view). A single row, so a short phone screen keeps its room for the settings. The callback runs after
+## the menu has closed.
 func add_shortcut(node_name: String, label_text: String, icon: String, callback: Callable) -> Button:
+	if _shortcuts == null:
+		_shortcuts = HBoxContainer.new()
+		_shortcuts.name = "Shortcuts"
+		_shortcuts.add_theme_constant_override("separation", THEME.SPACE_S)
+		_frame.add_child(_shortcuts)
+		_frame.move_child(_shortcuts, 2)
 	var button := _action_button(label_text, icon, THEME.ACCENT)
 	button.name = node_name
 	button.pressed.connect(func():
 		resume_requested.emit()
 		callback.call())
-	_frame.add_child(button)
-	_frame.move_child(button, 2 + _shortcut_count)
-	_shortcut_count += 1
+	_shortcuts.add_child(button)
 	return button
 
 

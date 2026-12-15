@@ -29,8 +29,9 @@ var _go_until_ms := 0
 var _last_second := 0
 
 
-## Adds the widgets to the HUD's content control. `touch` sizes the button for a finger.
-func build(parent: Control, touch: bool, target: float) -> void:
+## Adds the widgets to the HUD's content control. `touch` sizes the button for a finger; `clearance` is how
+## far above the bottom edge the READY button sits (just above the weapon card, clear of the top lines).
+func build(parent: Control, touch: bool, target: float, clearance: float = 92.0) -> void:
 	root = Control.new()
 	root.name = "MatchStart"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,7 +40,7 @@ func build(parent: Control, touch: bool, target: float) -> void:
 
 	var height := maxf(target, 48.0) if touch else 40.0
 	ready_button = GAME_HUD.button(root, "ReadyButton", "", "READY", "" if touch else "ENTER", THEME.OK, Vector2(180.0, height))
-	GAME_HUD.place(ready_button, 0.5, 0.0, -90.0, 104.0, 180.0, height)
+	GAME_HUD.place(ready_button, 0.5, 1.0, -90.0, -(clearance + height), 180.0, height)
 	ready_button.focus_mode = Control.FOCUS_NONE
 	# A thumb on the movement stick must not stop the other thumb pressing READY.
 	ready_button.set("multitouch", touch)

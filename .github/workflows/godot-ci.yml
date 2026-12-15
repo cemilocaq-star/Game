@@ -333,6 +333,9 @@ jobs:
       - name: "Test static map merge (geometry, colours, collisions, no coplanar floors)"
         run: timeout 120s godot --headless --path . --script tests/test_static_world_batcher.gd
 
+      - name: "Test HUD overlap, notices, plant/defuse prompt and menu shortcuts (PC and phones)"
+        run: timeout 180s godot --headless --path . --script tests/test_hud_overlap.gd
+
       - name: "Test competitive HUD text and locks"
         run: timeout 90s godot --headless --path . --script tests/test_competitive_hud.gd
 
