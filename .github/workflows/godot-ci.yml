@@ -127,6 +127,11 @@ jobs:
           python3 tests/validate_assets.py
           python3 tests/test_android_version.py
 
+      - name: Test map audit tool (synthetic geometry and committed audit)
+        run: |
+          python3 -m pip install numpy
+          python3 tests/test_map_audit.py
+
       - name: Test Render health endpoint and WebSocket tunnel
         run: |
           python3 -m py_compile server/render_entrypoint.py tests/test_render_entrypoint.py

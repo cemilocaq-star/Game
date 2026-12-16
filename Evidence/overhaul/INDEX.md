@@ -13,3 +13,4 @@ Hər sətir: fayl, nəyi sübut edir, hansı əmrlə yaranıb, doğrulama səviy
 | `docs/overhaul/bomb_core.md` | büdcə, vəziyyətlər, dürüst boşluqlar, öz-qiymətləndirmə | | — |
 | `ip2-viewmodel/compare_{fov,wall,aspects,aim}.png`, `before_*/after_*.jpg` | viewmodel əvvəl/sonra: FOV 100/60, divar 0.1/0.3 m, 4 aspect, ADS | `tools/qa/capture_viewmodel.gd` (əvvəl: `OXENWAR_BASELINE=1` ilə `471a20a` checkout) | VERIFIED-DESKTOP (software GL) |
 | `ip2-viewmodel/report_{before,after}.json` | piksel sayı, bbox, 28 yoxlama | eyni alət | VERIFIED-DESKTOP |
+| `maps/citadel/audit.json` | xəritə auditi: üzən, kəsişmə, z-fight, texel, normal, collision+LOS izi | `tools/map_audit/map_audit.py --godot ...` | VERIFIED-AUTO (statik analiz; tapıntılar vizual təsdiqlənməyib) |
