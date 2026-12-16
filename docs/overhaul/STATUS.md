@@ -7,7 +7,7 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 |---|---|---|---|---|---|---|
 | 0 | Hazırlıq: toolchain, baseline, invariantlar, sənədlər | DONE | VERIFIED-AUTO | (bu commit) | `baseline/`, `tools/verify_invariants/` | Android ölçüsü/export CI-yə qalır |
 | 1 | Personajlar | BLOCKED | — | — | — | referans şəkil verilməyib; pilot başlamaq olar, amma keyfiyyət standartı referanssız təsdiqlənə bilməz |
-| 2 | Birinci şəxs viewmodel | NOT STARTED | — | — | — | |
+| 2 | Birinci şəxs viewmodel | PARTIAL | VERIFIED-AUTO (`test_viewmodel`) + VERIFIED-DESKTOP (software GL, 48 yoxlama, aspect matrisi, 10 silah) | bu commit | `Evidence/overhaul/ip2-viewmodel/`, `docs/overhaul/viewmodel.md` | funksional hədəflər (ayrı qollar, sabit FOV, divar kəsilməsi yox) ödənir; keyfiyyət rubric orta ≈3.2 (<4); tək əlli silahlarda da iki əl; Android NOT VERIFIED |
 | 3 | Bomba obyekti | PARTIAL | VERIFIED-AUTO (büdcə, vəziyyət, 2 client eyni pose) + VERIFIED-DESKTOP (software GL şəkillər) | bu commit | `Evidence/overhaul/ip3-bomb/`, `docs/overhaul/bomb_core.md` | daşıma/düşmə NOT IMPLEMENTED (server state yox); real 2-client şəbəkə NOT VERIFIED; Android NOT VERIFIED; 40 m oxunuşu zəif |
 | 4 | Xəritə vizual auditi | NOT STARTED | — | — | — | |
 | 5 | Kərpic, daş, döşəmə | NOT STARTED | — | — | — | |
@@ -24,3 +24,7 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 * Test: `tests/test_energy_core.gd` (CI-yə əlavə olunub), `verify_invariants` 29/29, collision hash dəyişməyib.
 * Köhnə `validate_project.py` markeri (`PlantedEnergyCore_`) silinmiş implementasiyaya bağlı idi; eyni niyyətli 4 yeni yoxlama ilə əvəz olundu (zəiflədilməyib).
 * Flaky: `test_killcam_integration` engine-error sayı 0/1 arasında dəyişir, həm yeni, həm baseline checkout-da təkrarlandı (İP-3-ə aid deyil).
+
+## İP-2 nəticələri
+* Silah 100°→60° FOV-da eyni ölçüdə qalır (əvvəl 2.4× dəyişirdi); divar 0.1 m-də silah kəsilmir (əvvəl yarısı divarın içində idi).
+* Yeni fayllar: `scripts/viewmodel_fx.gd`, `scripts/viewmodel_arms.gd`, `shaders/viewmodel_surface.gdshader`; `weapon_skin.gdshader` və `player.gd` (yalnız birinci şəxs silah quruluşu və vizual wall pull-back) dəyişib. Collision, şəbəkə, animasiya skeleti toxunulmayıb.

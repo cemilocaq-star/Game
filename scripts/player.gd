@@ -13,6 +13,8 @@ const USER_SETTINGS_SCRIPT = preload("res://scripts/user_settings.gd")
 const AUDIO_BUSES = preload("res://scripts/audio_buses.gd")
 const WEAPON_VIEW_ANIM = preload("res://scripts/weapon_viewmodel_anim.gd")
 const WEAPON_HOLD = preload("res://scripts/weapon_hold.gd")
+const VIEWMODEL_FX = preload("res://scripts/viewmodel_fx.gd")
+const VIEWMODEL_ARMS = preload("res://scripts/viewmodel_arms.gd")
 const WEAPON_AUDIO = preload("res://scripts/weapon_audio.gd")
 const SFX_BANK_PLAYER = preload("res://scripts/sfx_bank.gd")
 
@@ -102,6 +104,9 @@ var _view_anim = WEAPON_VIEW_ANIM.new()
 ## Owns the camera FOV and eye height (scripts/camera_feel.gd); nothing else writes them while in first person.
 var _camera_feel := CameraFeel.new()
 var _weapon_pivot: Node3D
+## 0..1 how far the weapon is pulled back from a close wall (visual only).
+var _wall_blend := 0.0
+var _view_arms: Node3D
 var _prev_look := Vector2.ZERO
 ## The weapon the character carries in the world (seen in third person and the intro).
 var _tp_weapon: Node3D
@@ -452,7 +457,29 @@ func _update_weapon_view(delta: float) -> void:
 		"aiming": _weapon_aim_allowed(),
 		"move_input": move_input
 	})
-	_weapon_pivot.transform = WEAPON_VIEW_ANIM.pivot_transform(WEAPON_REST, pose)
+	_update_wall_pullback(delta)
+	if is_instance_valid(_view_arms):
+		# Aiming down the sights: the arms sink out of the sight picture instead of framing it.
+		_view_arms.position = VIEWMODEL_ARMS.AIM_SINK * _view_anim.ads_eased()
+	_weapon_pivot.transform = VIEWMODEL_FX.wall_pose(_wall_blend) * WEAPON_VIEW_ANIM.pivot_transform(WEAPON_REST, pose)
+
+
+## Read-only ray along the view axis: when a wall is close the weapon is pulled back and tipped up so it
+## does not look like it is stuck in the wall (the viewmodel projection already stops it being cut).
+## Visual only; it never changes collision, movement or any networked state.
+func _update_wall_pullback(delta: float) -> void:
+	var target := 0.0
+	if _camera != null and _camera.is_inside_tree() and not is_external_view():
+		var space := get_world_3d().direct_space_state
+		var from := _camera.global_position
+		var to := from - _camera.global_transform.basis.z * VIEWMODEL_FX.WALL_REACH
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = 1 # world only, same layer as the camera collision ray
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			target = VIEWMODEL_FX.wall_blend(from.distance_to(hit.position as Vector3))
+	_wall_blend = move_toward(_wall_blend, target, delta * (7.0 if target > _wall_blend else 4.0))
 
 
 ## Plays the reload animation. There is no ammo system yet, so this is presentation only; firing
@@ -681,6 +708,10 @@ func _setup_blaster() -> void:
 	_blaster_model.position = WEAPON_REST
 	_blaster_model.scale = Vector3.ONE * VIEW_SCALE
 	_blaster_model.visible = not is_dead
+	# Arms are separate meshes riding on the weapon; both are drawn with the viewmodel projection
+	# (fixed FOV, compressed depth) so they never clip walls and never change size with the camera FOV.
+	_view_arms = VIEWMODEL_ARMS.attach(_blaster_model, CharacterVisuals.suit_color_for(cosmetic_outfit, cosmetic_color), Color("#1E2230"))
+	VIEWMODEL_FX.apply(_blaster_model)
 	_weapon_pivot.add_child(_blaster_model)
 	var sight := _blaster_model.get_node_or_null("SightLine") as Node3D
 	_view_anim.configure(str(weapon_data["class"]), str(weapon_data["reload"]), float(weapon_data.cooldown), (sight.position * VIEW_SCALE) if sight != null else Vector3(0.0, 0.05, 0.0), WEAPON_REST)

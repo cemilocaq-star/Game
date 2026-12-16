@@ -1,0 +1,388 @@
+{
+  "checks": [
+    {
+      "ok": false,
+      "what": "the first-person arms exist on the weapon model"
+    },
+    {
+      "ok": true,
+      "what": "first-person view is active"
+    },
+    {
+      "ok": true,
+      "what": "16x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "16x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "18x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "18x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "20x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "20x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "4x3: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "4x3: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "wall at 2.0 m: weapon+arms keep >=55% of their free-space pixels (11529 vs 11561)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.6 m: weapon+arms keep >=55% of their free-space pixels (11599 vs 11561)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.3 m: weapon+arms keep >=55% of their free-space pixels (11124 vs 11561)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.1 m: weapon+arms keep >=55% of their free-space pixels (8304 vs 11561)"
+    },
+    {
+      "ok": false,
+      "what": "FOV 100 vs 60: weapon size unchanged (7132 vs 17128 px)"
+    },
+    {
+      "ok": false,
+      "what": "FOV 100 vs 60: bbox width unchanged"
+    }
+  ],
+  "shots": [
+    {
+      "aim": false,
+      "bbox": [
+        559,
+        311,
+        773,
+        528
+      ],
+      "fov": 86.0,
+      "name": "aspect_16x9_rest",
+      "pixels": 11524,
+      "share": 0.0222299382716049,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        462,
+        279,
+        496,
+        511
+      ],
+      "fov": 68.0,
+      "name": "aspect_16x9_aim",
+      "pixels": 6237,
+      "share": 0.01203125,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        619,
+        312,
+        833,
+        532
+      ],
+      "fov": 86.0,
+      "name": "aspect_18x9_rest",
+      "pixels": 11554,
+      "share": 0.0198113854595336,
+      "size": [
+        1080,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        523,
+        281,
+        556,
+        518
+      ],
+      "fov": 68.0,
+      "name": "aspect_18x9_aim",
+      "pixels": 6320,
+      "share": 0.0108367626886145,
+      "size": [
+        1080,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        680,
+        314,
+        894,
+        539
+      ],
+      "fov": 86.0,
+      "name": "aspect_20x9_rest",
+      "pixels": 11702,
+      "share": 0.0180586419753086,
+      "size": [
+        1200,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        583,
+        280,
+        617,
+        516
+      ],
+      "fov": 68.0,
+      "name": "aspect_20x9_aim",
+      "pixels": 6314,
+      "share": 0.00974382716049383,
+      "size": [
+        1200,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        488,
+        346,
+        726,
+        589
+      ],
+      "fov": 86.0,
+      "name": "aspect_4x3_rest",
+      "pixels": 14401,
+      "share": 0.0300020833333333,
+      "size": [
+        800,
+        600
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        381,
+        310,
+        418,
+        567
+      ],
+      "fov": 68.0,
+      "name": "aspect_4x3_aim",
+      "pixels": 7645,
+      "share": 0.0159270833333333,
+      "size": [
+        800,
+        600
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        559,
+        311,
+        773,
+        529
+      ],
+      "fov": 86.0,
+      "name": "wall_free",
+      "pixels": 11561,
+      "share": 0.0223013117283951,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        559,
+        313,
+        773,
+        535
+      ],
+      "fov": 86.0,
+      "name": "wall_200cm",
+      "pixels": 11529,
+      "share": 0.0222395833333333,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 2.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        559,
+        314,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_060cm",
+      "pixels": 11599,
+      "share": 0.0223746141975309,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.6
+    },
+    {
+      "aim": false,
+      "bbox": [
+        590,
+        332,
+        774,
+        533
+      ],
+      "fov": 86.0,
+      "name": "wall_030cm",
+      "pixels": 11124,
+      "share": 0.0214583333333333,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.3
+    },
+    {
+      "aim": false,
+      "bbox": [
+        636,
+        353,
+        774,
+        528
+      ],
+      "fov": 86.0,
+      "name": "wall_010cm",
+      "pixels": 8304,
+      "share": 0.0160185185185185,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.1
+    },
+    {
+      "aim": false,
+      "bbox": [
+        542,
+        302,
+        709,
+        473
+      ],
+      "fov": 100.0,
+      "name": "fov_100",
+      "pixels": 7132,
+      "share": 0.0137577160493827,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        608,
+        338,
+        885,
+        539
+      ],
+      "fov": 60.0,
+      "name": "fov_60",
+      "pixels": 17128,
+      "share": 0.0330401234567901,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    }
+  ]
+}
