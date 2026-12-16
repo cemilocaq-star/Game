@@ -45,6 +45,7 @@ const REMOTE_PLAYER_SCRIPT = preload("res://scripts/oxenwar_remote_player.gd")
 const UI_THEME := preload("res://scripts/ui/ui_theme.gd")
 const UI_ICONS := preload("res://scripts/ui/ui_icons.gd")
 const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
+const ENERGY_CORE_VISUAL := preload("res://scripts/objective/energy_core_visual.gd")
 const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
@@ -951,56 +952,25 @@ func _request_objective() -> void:
 
 
 func _update_objective_core(state: Dictionary) -> void:
-	if not str(state.get("mode", "")) in ["demolition", "competitive"] or not bool(state.get("bomb_planted", false)):
+	# The Energy Core's look comes only from the room snapshot (planting, armed, defusing, defused); see
+	# scripts/objective/energy_core_visual.gd. Phones get no dynamic light, only the glow quad and ground ring.
+	var phase: String = ENERGY_CORE_VISUAL.phase_of(state) if str(state.get("mode", "")) in ["demolition", "competitive"] else ENERGY_CORE_VISUAL.PHASE_HIDDEN
+	var site: String = ENERGY_CORE_VISUAL.site_of(state)
+	if phase == ENERGY_CORE_VISUAL.PHASE_HIDDEN or site.is_empty():
 		if is_instance_valid(_objective_core_visual):
 			_objective_core_visual.queue_free()
 		_objective_core_visual = null
 		_objective_core_site = ""
 		return
-	var site := str(state.get("bomb_site", "A"))
-	if is_instance_valid(_objective_core_visual) and _objective_core_site == site:
-		return
-	if is_instance_valid(_objective_core_visual):
-		_objective_core_visual.queue_free()
-	_objective_core_site = site
-	_objective_core_visual = Node3D.new()
-	_objective_core_visual.name = "PlantedEnergyCore_" + site
-	_objective_core_visual.global_position = ARENA_LAYOUT.objective_site(active_map_index, "A" if site == "A" else "B") + Vector3(0.0, 0.25, 0.0)
-	add_child(_objective_core_visual)
-	var core := MeshInstance3D.new()
-	var core_mesh := SphereMesh.new()
-	core_mesh.radius = 0.38
-	core_mesh.height = 0.76
-	core.mesh = core_mesh
-	core.position.y = 0.72
-	var core_material := StandardMaterial3D.new()
-	core_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_material.albedo_color = Color("#FF8A55")
-	core_material.emission_enabled = true
-	core_material.emission = Color("#FF713F")
-	core_material.emission_energy_multiplier = 3.0
-	core.material_override = core_material
-	_objective_core_visual.add_child(core)
-	var ring := MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.58
-	ring_mesh.outer_radius = 0.68
-	ring.mesh = ring_mesh
-	ring.position.y = 0.72
-	ring.rotation_degrees.x = 90.0
-	ring.material_override = core_material
-	_objective_core_visual.add_child(ring)
-	var light := OmniLight3D.new()
-	light.position.y = 0.8
-	light.light_color = Color("#FF8752")
-	light.light_energy = 2.8
-	light.omni_range = 8.0
-	_objective_core_visual.add_child(light)
-	var pulse := create_tween().set_loops()
-	pulse.tween_property(core, "scale", Vector3.ONE * 1.16, 0.42)
-	pulse.tween_property(core, "scale", Vector3.ONE * 0.88, 0.42)
-	var rotate_ring := create_tween().set_loops()
-	rotate_ring.tween_property(ring, "rotation:y", TAU, 2.0)
+	if not is_instance_valid(_objective_core_visual) or _objective_core_site != site:
+		if is_instance_valid(_objective_core_visual):
+			_objective_core_visual.queue_free()
+		_objective_core_site = site
+		_objective_core_visual = ENERGY_CORE_VISUAL.new()
+		_objective_core_visual.setup(site, not UI_PLATFORM.is_touch())
+		_objective_core_visual.position = ARENA_LAYOUT.objective_site(active_map_index, site) + ENERGY_CORE_VISUAL.GROUND_OFFSET
+		add_child(_objective_core_visual)
+	_objective_core_visual.apply_state(state)
 
 func _sync_sunshine(state: Dictionary) -> void:
 	# The meme dictionary is shared by several events; only the sunshine one carries an impact flag.

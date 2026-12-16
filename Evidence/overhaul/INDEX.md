@@ -7,3 +7,7 @@ Hər sətir: fayl, nəyi sübut edir, hansı əmrlə yaranıb, doğrulama səviy
 | `baseline/regression_results.json`, `baseline/logs/` | 91/92 mövcud yoxlama keçir (1-i PATH problemi) | `python3 tools/qa/run_regression.py --godot <godot> --output <dir>` | VERIFIED-AUTO |
 | `baseline/invariants.json` | rig/klip/face/collision/şəbəkə baseline hash-ləri | `python3 tools/verify_invariants/verify_invariants.py --godot <godot> --update` | VERIFIED-AUTO |
 | `baseline/perf/render_{desktop,phone}.txt` | əvvəlki draw call / primitive / yaddaş sayğacları | `tools/qa/measure_match_render.gd` (xvfb, software GL) | VERIFIED-AUTO (sayğac; kadr tezliyi deyil) |
+| `ip3-bomb/studio/*.png`, `lifecycle_sheet.png`, `lifecycle.gif` | nüvənin 6 görünüşü, 3 ekran dəyəri, plant→armed→defuse→defused həyat dövrü | `tools/qa/capture_energy_core_studio.gd` + `tools/qa/make_core_sheet.py` | VERIFIED-DESKTOP (software GL) |
+| `ip3-bomb/map/{before,after_desktop,after_phone}_site{A,B}_{5,20,40}m.jpg`, `compare_site{A,B}.png` | real Citadel-də 5/20/40 m görünüş, əvvəl/sonra | `tools/qa/capture_core_in_map.gd` (`OXENWAR_FORCE_TOUCH=1` telefon üçün) | VERIFIED-DESKTOP |
+| `ip3-bomb/perf.md` | draw/primitive əvvəl-sonra, visual LOS statistikası | eyni skript, `CAPTURE` sətirləri | VERIFIED-AUTO (nisbi) |
+| `docs/overhaul/bomb_core.md` | büdcə, vəziyyətlər, dürüst boşluqlar, öz-qiymətləndirmə | | — |

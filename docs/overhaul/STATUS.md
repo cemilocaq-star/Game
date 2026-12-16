@@ -8,7 +8,7 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 | 0 | Hazırlıq: toolchain, baseline, invariantlar, sənədlər | DONE | VERIFIED-AUTO | (bu commit) | `baseline/`, `tools/verify_invariants/` | Android ölçüsü/export CI-yə qalır |
 | 1 | Personajlar | BLOCKED | — | — | — | referans şəkil verilməyib; pilot başlamaq olar, amma keyfiyyət standartı referanssız təsdiqlənə bilməz |
 | 2 | Birinci şəxs viewmodel | NOT STARTED | — | — | — | |
-| 3 | Bomba obyekti | NOT STARTED | — | — | — | daşıma/yerə düşmə serverdə yoxdur (ASSUMPTIONS №5) |
+| 3 | Bomba obyekti | PARTIAL | VERIFIED-AUTO (büdcə, vəziyyət, 2 client eyni pose) + VERIFIED-DESKTOP (software GL şəkillər) | bu commit | `Evidence/overhaul/ip3-bomb/`, `docs/overhaul/bomb_core.md` | daşıma/düşmə NOT IMPLEMENTED (server state yox); real 2-client şəbəkə NOT VERIFIED; Android NOT VERIFIED; 40 m oxunuşu zəif |
 | 4 | Xəritə vizual auditi | NOT STARTED | — | — | — | |
 | 5 | Kərpic, daş, döşəmə | NOT STARTED | — | — | — | |
 | 6 | Su və şəlalə | NOT STARTED | — | — | — | şəlalə hazırda yoxdur (ASSUMPTIONS №6) |
@@ -18,3 +18,9 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 * Mövcud testlər: **91/92 keçir**; `live_proxy` yalnız `godot` PATH-da olmadığı üçün düşmüşdü, PATH ilə keçir. 6 testdə əvvəldən engine `ERROR:` sətirləri var (exit 0), toxunulmayıb: `baseline/README.md`.
 * `tools/verify_invariants`: bone/rest-pose/klip hash, face+emote adları, Citadel collision hash (full+base), spawn/site nöqtələri, 35 RPC şeması, skin qaydaları. Təmiz vəziyyətdə 29/29; baseline qəsdən pozulanda 3 dəyişiklik tutuldu (neqativ test).
 * Performans baseline: `baseline/perf/`. APK ölçüsü və Android export: NOT VERIFIED (şablonlar yoxdur; CI).
+
+## İP-3 nəticələri
+* Yeni nüvə: 958 üçbucaq, 1 mesh/1 material/tekstura yox; mobildə dinamik işıq yox. Əvvəlkindən (kürə+torus+OmniLight) bahalı deyil (`Evidence/overhaul/ip3-bomb/perf.md`).
+* Test: `tests/test_energy_core.gd` (CI-yə əlavə olunub), `verify_invariants` 29/29, collision hash dəyişməyib.
+* Köhnə `validate_project.py` markeri (`PlantedEnergyCore_`) silinmiş implementasiyaya bağlı idi; eyni niyyətli 4 yeni yoxlama ilə əvəz olundu (zəiflədilməyib).
+* Flaky: `test_killcam_integration` engine-error sayı 0/1 arasında dəyişir, həm yeni, həm baseline checkout-da təkrarlandı (İP-3-ə aid deyil).

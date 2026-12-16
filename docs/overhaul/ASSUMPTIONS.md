@@ -12,3 +12,5 @@ Sual verilmədi; aşağıdakılar repo və ölçmələrdən çıxarılan ağlaba
 8. **Verifikasiya səviyyəsi.** Bu mühitdə yalnız VERIFIED-AUTO (təkrarlanan əmr + log) və software-GL renderlərlə VERIFIED-DESKTOP verilə bilər. Software GL «gözlə baxış» üçündür; kadr tezliyi ölçüsü deyil.
 9. **Collision hash.** `tools/verify_invariants` Citadel-in bütün `CollisionShape3D`-lərini (transform, forma, layer/mask) hash-ləyir. Fiziki olmayan yeni vizual node-lar collision qatı olmadan əlavə olunmalıdır.
 10. **Sübut qovluğu.** Prompt `evidence/` deyir, lakin repoda artıq `Evidence/` var; Windows/macOS-da iki qovluq toqquşardı. Sübut **`Evidence/overhaul/<iş-paketi>/`** altındadır, indeks `Evidence/overhaul/INDEX.md`.
+11. **Bomba oxunuşu.** Citadel-də saytlar divarlarla əhatəli və dekor çoxdur; kiçik gadget 20–40 m-də itirdi. Ona görə nüvə `WORLD_SCALE 1.5` ilə göstərilir və üstündə alpha-blended işıq sütunu var (additive gündüz xəritədə yuyulur). Bu yalnız vizual, collision-sızdır; hitbox/site nöqtələri dəyişməyib (invariantlar 29/29).
+12. **Qeyri-unikal alətlər.** Sübut montajları (`make_core_sheet.py`) və verifikasiya skriptləri Python-dadır (prompt dil məcburiyyəti qoymur).
