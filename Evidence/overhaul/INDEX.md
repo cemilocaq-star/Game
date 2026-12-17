@@ -14,3 +14,4 @@ Hər sətir: fayl, nəyi sübut edir, hansı əmrlə yaranıb, doğrulama səviy
 | `ip2-viewmodel/compare_{fov,wall,aspects,aim}.png`, `before_*/after_*.jpg` | viewmodel əvvəl/sonra: FOV 100/60, divar 0.1/0.3 m, 4 aspect, ADS | `tools/qa/capture_viewmodel.gd` (əvvəl: `OXENWAR_BASELINE=1` ilə `471a20a` checkout) | VERIFIED-DESKTOP (software GL) |
 | `ip2-viewmodel/report_{before,after}.json` | piksel sayı, bbox, 28 yoxlama | eyni alət | VERIFIED-DESKTOP |
 | `maps/citadel/audit.json` | xəritə auditi: üzən, kəsişmə, z-fight, texel, normal, collision+LOS izi | `tools/map_audit/map_audit.py --godot ...` | VERIFIED-AUTO (statik analiz; tapıntılar vizual təsdiqlənməyib) |
+| `ip5-masonry/compare_{desktop_1,desktop_2,phone}.jpg`, `before_*/after_*.jpg`, `textures_albedo_normal.jpg`, `perf.md` | real Citadel-də 8 görünüş əvvəl/sonra, tekstura vərəqi, draw/primitive/texture-mem | `tools/qa/capture_map_views.gd` (əvvəl: `471a20a` checkout) | VERIFIED-DESKTOP (software GL) |

@@ -275,6 +275,9 @@ jobs:
       - name: Test first-person viewmodel projection, arms and materials
         run: timeout 60s godot --headless --path . --script tests/test_viewmodel.gd
 
+      - name: Test masonry textures, normal maps and batching
+        run: timeout 90s godot --headless --path . --script tests/test_wall_textures.gd
+
       - name: Test movement and grenade physics
         run: timeout 60s godot --headless --path . --script tests/test_movement_physics.gd
 

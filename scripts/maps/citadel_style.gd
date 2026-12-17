@@ -3,11 +3,16 @@ extends RefCounted
 ## low-poly meshes. Textures are mapped with world-space triplanar UVs, so every box gets the same
 ## texel density and still merges into one mesh (see static_world_batcher.gd).
 
+const WALL_TEXTURES := preload("res://scripts/maps/wall_textures.gd")
+const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
+
 const TEX_SIZE := 32
 const GROUND_TEX_SIZE := 128
 const GROUND_DARKEN := 0.16
 
 static var _textures: Dictionary = {}
+static var _normals: Dictionary = {}
+static var _heights: Dictionary = {}
 static var _sphere: ArrayMesh
 static var _cylinder: ArrayMesh
 
@@ -39,6 +44,11 @@ static func texture_material(material: StandardMaterial3D, kind: String) -> void
 	material.uv1_triplanar_sharpness = 6.0
 	var scale_value := 1.0 / tile_metres(kind)
 	material.uv1_scale = Vector3(scale_value, scale_value, scale_value)
+	var normal := normal_texture(kind)
+	if normal != null:
+		material.normal_enabled = true
+		material.normal_texture = normal
+		material.normal_scale = 0.8 if not is_ground(kind) else 0.6
 	if is_ground(kind):
 		# Walls keep the crisp pixel look. The ground fills most of the screen, so hard 12 cm pixels
 		# and one-pixel grout lines shimmer as you move and tire the eyes: smooth, anisotropic
@@ -48,6 +58,9 @@ static func texture_material(material: StandardMaterial3D, kind: String) -> void
 		material.metallic = 0.0
 		material.metallic_specular = 0.2
 		material.albedo_color = calm_ground(material.albedo_color)
+	elif has_detail_texture(kind):
+		# 64 px/m bricks and 32 px/m ashlar are fine enough to filter softly (mortar and bevels stay readable)
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	else:
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 
@@ -65,10 +78,35 @@ static func calm_ground(color: Color) -> Color:
 	return toned
 
 
+## Brick, stone and cobble use the 128 px generator in wall_textures.gd (mortar, bond, per-unit variation, baked AO).
+static func has_detail_texture(kind: String) -> bool:
+	return kind == "brick" or kind == "stone" or kind == "cobble"
+
+
+## Tangent-space normal map of the detail textures, or null where it is not wanted: phones keep the baked AO and
+## highlight but skip the normal map (one texture fewer per surface, cheaper shading).
+static func normal_texture(kind: String) -> ImageTexture:
+	if not has_detail_texture(kind) or UI_PLATFORM.is_touch():
+		return null
+	var cached := _normals.get(kind) as ImageTexture
+	if cached != null:
+		return cached
+	texture(kind)
+	var created := ImageTexture.create_from_image(WALL_TEXTURES.normal_from_height(_heights[kind], 3.0 if kind != "cobble" else 1.2))
+	_normals[kind] = created
+	return created
+
+
 static func texture(kind: String) -> ImageTexture:
 	var cached := _textures.get(kind) as ImageTexture
 	if cached != null:
 		return cached
+	if has_detail_texture(kind):
+		var generated: Dictionary = WALL_TEXTURES.generate(kind)
+		_heights[kind] = generated.height
+		var detail := ImageTexture.create_from_image(generated.albedo)
+		_textures[kind] = detail
+		return detail
 	# Ground is seen close up and everywhere, so it gets four times the detail (128 px per 4 m).
 	var size := GROUND_TEX_SIZE if is_ground(kind) else TEX_SIZE
 	var image := Image.create(size, size, false, Image.FORMAT_RGB8)

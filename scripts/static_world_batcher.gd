@@ -4,7 +4,8 @@ extends RefCounted
 ## colours, which lets every piece that shares a texture, finish and shadow setting share one material.
 ## Cells keep frustum culling useful; pieces too long for a cell go into their own "wide" bucket so they do not
 ## stretch a cell's bounds. Physics bodies and their host nodes stay; only the drawn MeshInstance3D is replaced.
-## Invisible, scripted, transparent, normal-mapped or object-space textured nodes are left alone.
+## Invisible, scripted, transparent or object-space textured nodes are left alone. Normal-mapped pieces are merged only when
+## their texture is world triplanar; the merged mesh then carries tangents that follow the triplanar projection axes.
 
 const CELL := 48.0
 const WIDE := 40.0
@@ -73,11 +74,13 @@ static func _mergeable(node: MeshInstance3D, arrays: Dictionary) -> bool:
 	var material := node.material_override as StandardMaterial3D
 	if node.mesh == null or material == null or node.mesh.get_surface_count() != 1:
 		return false
-	if material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or material.normal_enabled or material.next_pass != null:
+	if material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or material.next_pass != null:
 		return false
 	if material.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or material.vertex_color_use_as_albedo:
 		return false
 	if material.albedo_texture != null and not (material.uv1_triplanar and material.uv1_world_triplanar):
+		return false
+	if material.normal_enabled and not (material.normal_texture != null and material.uv1_triplanar and material.uv1_world_triplanar):
 		return false
 	if not arrays.has(node.mesh):
 		var data: Array = node.mesh.surface_get_arrays(0)
@@ -92,6 +95,7 @@ static func _look(node: MeshInstance3D) -> String:
 		m.albedo_texture.get_instance_id() if m.albedo_texture != null else 0, m.uv1_scale, m.uv1_offset,
 		m.uv1_triplanar_sharpness, m.texture_filter, m.roughness, m.metallic, m.metallic_specular,
 		m.emission_enabled, m.emission, m.emission_energy_multiplier, m.cull_mode, m.shading_mode,
+		m.normal_enabled, m.normal_texture.get_instance_id() if m.normal_texture != null else 0, m.normal_scale,
 		node.layers, node.cast_shadow,
 	])
 
@@ -102,6 +106,8 @@ static func _merge(entries: Array, arrays: Dictionary) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var tangents := PackedFloat32Array()
+	var with_tangents := (entries[0].node.material_override as StandardMaterial3D).normal_enabled
 	for entry: Dictionary in entries:
 		var node: MeshInstance3D = entry.node
 		var pose: Transform3D = entry.transform
@@ -113,7 +119,10 @@ static func _merge(entries: Array, arrays: Dictionary) -> ArrayMesh:
 		# Stretched pieces need the inverse transpose to keep their normals square to their faces.
 		var normal_basis := pose.basis.inverse().transposed()
 		for normal: Vector3 in data[Mesh.ARRAY_NORMAL]:
-			normals.append((normal_basis * normal).normalized())
+			var world_normal := (normal_basis * normal).normalized()
+			normals.append(world_normal)
+			if with_tangents:
+				tangents.append_array(triplanar_tangent(world_normal))
 		var tint := PackedColorArray()
 		tint.resize(count)
 		tint.fill((node.material_override as StandardMaterial3D).albedo_color)
@@ -136,6 +145,20 @@ static func _merge(entries: Array, arrays: Dictionary) -> ArrayMesh:
 	output[Mesh.ARRAY_NORMAL] = normals
 	output[Mesh.ARRAY_COLOR] = colors
 	output[Mesh.ARRAY_INDEX] = indices
+	if with_tangents:
+		output[Mesh.ARRAY_TANGENT] = tangents
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, output)
 	return mesh
+
+
+## Tangent (xyz) and handedness (w) that line a tangent-space normal map up with Godot's world triplanar projection:
+## the dominant axis of the normal picks the plane, u runs along +X (Y and Z planes) or -Z (X plane), and the
+## normal map's up direction is -Z, +Y, +Y respectively. w is the sign of the dominant normal component.
+static func triplanar_tangent(normal: Vector3) -> Array:
+	var a := normal.abs()
+	if a.x >= a.y and a.x >= a.z:
+		return [0.0, 0.0, -1.0, 1.0 if normal.x >= 0.0 else -1.0]
+	if a.y >= a.z:
+		return [1.0, 0.0, 0.0, 1.0 if normal.y >= 0.0 else -1.0]
+	return [1.0, 0.0, 0.0, 1.0 if normal.z >= 0.0 else -1.0]

@@ -1000,7 +1000,8 @@
   "tile_2.0m": {
    "count": 833,
    "px_per_m": [
-    16.0
+    16.0,
+    64.0
    ],
    "not_triplanar": 0
   },

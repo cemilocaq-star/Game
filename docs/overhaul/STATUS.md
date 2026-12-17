@@ -10,7 +10,7 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 | 2 | Birinci şəxs viewmodel | PARTIAL | VERIFIED-AUTO (`test_viewmodel`) + VERIFIED-DESKTOP (software GL, 48 yoxlama, aspect matrisi, 10 silah) | bu commit | `Evidence/overhaul/ip2-viewmodel/`, `docs/overhaul/viewmodel.md` | funksional hədəflər (ayrı qollar, sabit FOV, divar kəsilməsi yox) ödənir; keyfiyyət rubric orta ≈3.2 (<4); tək əlli silahlarda da iki əl; Android NOT VERIFIED |
 | 3 | Bomba obyekti | PARTIAL | VERIFIED-AUTO (büdcə, vəziyyət, 2 client eyni pose) + VERIFIED-DESKTOP (software GL şəkillər) | bu commit | `Evidence/overhaul/ip3-bomb/`, `docs/overhaul/bomb_core.md` | daşıma/düşmə NOT IMPLEMENTED (server state yox); real 2-client şəbəkə NOT VERIFIED; Android NOT VERIFIED; 40 m oxunuşu zəif |
 | 4 | Xəritə vizual auditi | PARTIAL | VERIFIED-AUTO (alət + `tests/test_map_audit.py`, real xəritədə işlədi) | bu commit | `maps/citadel/audit.json`, `docs/overhaul/map_audit.md` | alət və audit.json hazır; tapıntılar vizual təsdiqlənməyib və düzəldilməyib (İP-5-də); fırlanmış 90 mesh təhlildən kənar |
-| 5 | Kərpic, daş, döşəmə | NOT STARTED | — | — | — | |
+| 5 | Kərpic / daş / döşəmə | PARTIAL | VERIFIED-AUTO (`test_wall_textures`, batcher testi, audit `--check`) + VERIFIED-DESKTOP (software GL) | bu commit | `Evidence/overhaul/ip5-masonry/`, `docs/overhaul/masonry.md` | trim/karniz həndəsəsi NOT IMPLEMENTED; Android NOT VERIFIED; rubric orta ≈3.6 |
 | 6 | Su və şəlalə | NOT STARTED | — | — | — | şəlalə hazırda yoxdur (ASSUMPTIONS №6) |
 | 7 | İşıq, material, LOD, profillər | NOT STARTED | — | — | — | |
 
@@ -31,3 +31,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-4 nəticələri
 * `maps/citadel/audit.json`: 3019 mesh; 18 üzən, 103 dərin kəsişmə çütü, 551 z-fight namizədi, 0 flip normal. Collision izi 876 shape (baseline ilə eyni), LOS izi saxlanıb; `--check` bunu sonrakı hər vizual dəyişiklikdə yoxlayır.
+
+## İP-5 nəticələri
+* Kərpic 64 px/m running bond, daş 4 sıralı ashlar, döşəmə plitələri; AO baked; normal map yalnız desktop. Draw calls dəyişməyib (batcher normal-mapped parçalara öyrədildi, əks halda 300→1500 olurdu). Collision/LOS izi eyni, invariants 29/29.
