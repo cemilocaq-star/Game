@@ -15,3 +15,4 @@ Hər sətir: fayl, nəyi sübut edir, hansı əmrlə yaranıb, doğrulama səviy
 | `ip2-viewmodel/report_{before,after}.json` | piksel sayı, bbox, 28 yoxlama | eyni alət | VERIFIED-DESKTOP |
 | `maps/citadel/audit.json` | xəritə auditi: üzən, kəsişmə, z-fight, texel, normal, collision+LOS izi | `tools/map_audit/map_audit.py --godot ...` | VERIFIED-AUTO (statik analiz; tapıntılar vizual təsdiqlənməyib) |
 | `ip5-masonry/compare_{desktop_1,desktop_2,phone}.jpg`, `before_*/after_*.jpg`, `textures_albedo_normal.jpg`, `perf.md` | real Citadel-də 8 görünüş əvvəl/sonra, tekstura vərəqi, draw/primitive/texture-mem | `tools/qa/capture_map_views.gd` (əvvəl: `471a20a` checkout) | VERIFIED-DESKTOP (software GL) |
+| `ip6-water/` (video, stillər, compare, perf) | su shader-i, fəvvarə şəlaləsi, bənd aşması; 8 s ardıcıllıq desktop+telefon | `tools/qa/capture_water.gd` (ətraflı `ip6-water/INDEX.md`) | VERIFIED-DESKTOP (software GL) |

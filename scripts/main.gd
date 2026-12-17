@@ -2474,6 +2474,8 @@ func _apply_map_variant() -> void:
 			map_extras.append(occluders.node)
 		# What a wall hides is not drawn. OXENWAR_OCCLUSION=0 turns this off to compare.
 		get_viewport().use_occlusion_culling = OS.get_environment("OXENWAR_OCCLUSION") != "0"
+		# Water and waterfalls are client-side visuals with their own shaders; the merge below leaves them alone.
+		preload("res://scripts/maps/water_visuals.gd").apply(map_root)
 		preload("res://scripts/static_world_batcher.gd").merge_static(map_root)
 
 func _spawn_meteor_shower() -> void:

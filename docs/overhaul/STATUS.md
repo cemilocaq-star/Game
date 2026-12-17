@@ -34,3 +34,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-5 nəticələri
 * Kərpic 64 px/m running bond, daş 4 sıralı ashlar, döşəmə plitələri; AO baked; normal map yalnız desktop. Draw calls dəyişməyib (batcher normal-mapped parçalara öyrədildi, əks halda 300→1500 olurdu). Collision/LOS izi eyni, invariants 29/29.
+
+## İP-6 nəticələri
+* Su shader-i (axın, köpük, ripple yalnız desktop), fəvvarə şəlaləsi + splash, bənd aşması. 8 s video desktop və telefon profili üçün, əvvəl/sonra şəkillər, `tests/test_water_visuals.gd` CI-də. Draw calls əvvəlkinə yaxın (±14 fəvvarə kadrında), collision/LOS izi eyni. Status PARTIAL: hissəcik splash, audio, boğulma zonası yoxdur; Android NOT VERIFIED. Bax `docs/overhaul/water.md`.
