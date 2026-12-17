@@ -43,3 +43,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## Yekun
 `docs/overhaul/FINAL_REPORT.md` yazıldı. Heç bir paket DONE deyil (İP-1 BLOCKED, qalanları PARTIAL); Android NOT VERIFIED.
+
+## İP-0 (2-ci tapşırıq)
+* `test_killcam_integration` 12/12 ardıcıl keçdi, engine xətası 0 (əvvəl 6 işdən 3-də «2 resources still in use»). `scripts/perf_probe.gd` + pauza menyusunda PERF TEST; testlər `test_perf_probe`, `test_perf_probe_game`. Səviyyə: VERIFIED-AUTO (desktop headless); telefonda NOT VERIFIED.

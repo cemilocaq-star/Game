@@ -107,7 +107,22 @@ func _run_tests() -> void:
 	_finish()
 
 
+## The respawn sound is still playing a moment after the last check, and a playing AudioStreamPlayer keeps its ogg
+## resource alive at exit ("2 resources still in use"), which made the engine-error count flip between runs. Stop the
+## sounds and free the game before quitting so the exit is the same every time.
+func _release_game() -> void:
+	if is_instance_valid(game):
+		for player in game.find_children("*", "AudioStreamPlayer", true, false):
+			(player as AudioStreamPlayer).stop()
+		for player in game.find_children("*", "AudioStreamPlayer3D", true, false):
+			(player as AudioStreamPlayer3D).stop()
+		game.queue_free()
+	for frame in range(4):
+		await process_frame
+
+
 func _finish() -> void:
+	await _release_game()
 	if failures.is_empty():
 		print("PASS: kill cam, scoreboard tab and report picker in the game script")
 		quit(0)

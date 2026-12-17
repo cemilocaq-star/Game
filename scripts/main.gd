@@ -32,6 +32,7 @@ const EVENT_FX_SCRIPT = preload("res://scripts/oxenwar_event_fx.gd")
 const COMBAT_FX_SCRIPT = preload("res://scripts/combat_fx.gd")
 const CROSSHAIR_SCRIPT = preload("res://scripts/crosshair_overlay.gd")
 const PAUSE_MENU_SCRIPT = preload("res://scripts/pause_menu.gd")
+const PERF_PROBE = preload("res://scripts/perf_probe.gd")
 const USER_SETTINGS = preload("res://scripts/user_settings.gd")
 const LOOK_CONTROL = preload("res://scripts/look_control.gd")
 const MAP_WORLD_SCRIPT = preload("res://scripts/map_world_builder.gd")
@@ -266,6 +267,7 @@ var emote_wheel: Control
 # own methods and signals resolve at runtime without a class_name.
 var crosshair
 var pause_menu
+var _perf_probe
 # -1 = no authoritative state seen yet (avoids a false hit marker on the first snapshot).
 var _prev_local_hits := -1
 var _prev_local_kills := -1
@@ -1982,6 +1984,10 @@ func _build_hud() -> void:
 		pause_menu.add_shortcut("ScoresShortcut", "SCORES", "scoreboard", _toggle_scoreboard)
 	pause_menu.add_shortcut("ArsenalShortcut", "ARSENAL", "arsenal", _toggle_arsenal)
 	pause_menu.add_shortcut("LobbyShortcut", "LOBBY", "lobby", _toggle_lobby)
+	# Off by default: a 60 s measurement of this device (scripts/perf_probe.gd). Also starts with --perf / ?perf=1.
+	pause_menu.add_shortcut("PerfShortcut", "PERF TEST", "view", _start_perf_probe)
+	if PERF_PROBE.requested():
+		call_deferred("_start_perf_probe")
 	if touch:
 		# The third-person switch left the screen too (it is rarely needed in a fight): "toggle_view".
 		pause_menu.add_shortcut("ViewShortcut", "VIEW", "view", func(): if is_instance_valid(player): player.toggle_third_person())
@@ -3027,6 +3033,14 @@ func _on_local_streak(streak: int) -> void:
 	if streak > _streak_seen and streak >= 2 and not streak in [3, 5, 7, 10]:
 		_show_meme_toast("KILL STREAK  x%d" % streak)
 	_streak_seen = streak
+
+
+func _start_perf_probe() -> void:
+	if not is_instance_valid(_perf_probe):
+		_perf_probe = PERF_PROBE.new()
+		_perf_probe.name = "PerfProbe"
+		add_child(_perf_probe)
+	_perf_probe.start(self)
 
 
 func _on_graphics_selected(index: int) -> void:
