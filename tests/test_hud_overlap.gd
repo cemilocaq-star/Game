@@ -273,7 +273,7 @@ func _test_objective_and_menu() -> void:
 		if row != null:
 			for button in row.get_children():
 				names.append(str(button.name))
-		var wanted: Array[String] = ["ArsenalShortcut", "LobbyShortcut"]
+		var wanted: Array[String] = ["ArsenalShortcut", "LobbyShortcut", "PerfShortcut"]
 		if touch:
 			wanted.append("ViewShortcut")
 		else:
