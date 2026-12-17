@@ -41,7 +41,16 @@ static func settings_for(quality: String, touch: bool) -> Dictionary:
 		"glow": high and not touch,
 		"render_scale": float(TOUCH_RENDER_SCALE.get(quality, 1.0)) if touch else 1.0,
 		"crowd": float(CROWD_DETAIL.get(quality, 1.0)),
+		# Water ripple is the one extra per-pixel step of the water shader: desktop above the lowest tier only.
+		"water_ripple": not touch and quality != "LOW",
 	}
+
+
+## Name of a tier on a platform, as used in the visual overhaul docs: phones are "Mobile-<tier>", the rest "Desktop-<tier>".
+## The three profiles the overhaul measures are Mobile-Low (phone LOW), Mobile-Mid (phone MEDIUM) and Desktop-High (desktop HIGH).
+static func profile_name(quality: String, touch: bool) -> String:
+	var tiers := {"LOW": "Low", "MEDIUM": "Mid", "HIGH": "High", "ULTRA": "Ultra"}
+	return ("Mobile-" if touch else "Desktop-") + str(tiers.get(quality, "Mid"))
 
 
 func settings() -> Dictionary:

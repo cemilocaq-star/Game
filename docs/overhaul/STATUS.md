@@ -37,3 +37,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-6 nəticələri
 * Su shader-i (axın, köpük, ripple yalnız desktop), fəvvarə şəlaləsi + splash, bənd aşması. 8 s video desktop və telefon profili üçün, əvvəl/sonra şəkillər, `tests/test_water_visuals.gd` CI-də. Draw calls əvvəlkinə yaxın (±14 fəvvarə kadrında), collision/LOS izi eyni. Status PARTIAL: hissəcik splash, audio, boğulma zonası yoxdur; Android NOT VERIFIED. Bax `docs/overhaul/water.md`.
+
+## İP-7 nəticələri
+* Mövcud keyfiyyət pillələri Mobile-Low/Mid və Desktop-High adlarına uyğunlaşdırıldı, su ripple pilləyə bağlandı, `tests/test_quality_profiles.gd` CI-də. Əvvəl/sonra: draw +0.1…+3.7 %, primitive ±1 %, video yaddaş ≤ +0.9 MB (software GL, nisbi). Status PARTIAL: frame time və Android NOT VERIFIED, yeni LOD zənciri yoxdur. Bax `docs/overhaul/quality_profiles.md`.
