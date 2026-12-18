@@ -1,0 +1,802 @@
+[
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_ads_desk",
+    "viewmodel_pixels_at_crosshair": 178
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_ads_phone",
+    "viewmodel_pixels_at_crosshair": 165
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "assault_rifle_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_ads_desk",
+    "viewmodel_pixels_at_crosshair": 260
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_ads_phone",
+    "viewmodel_pixels_at_crosshair": 237
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pistol_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_ads_desk",
+    "viewmodel_pixels_at_crosshair": 244
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_ads_phone",
+    "viewmodel_pixels_at_crosshair": 255
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "smg_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_ads_desk",
+    "viewmodel_pixels_at_crosshair": 183
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_ads_phone",
+    "viewmodel_pixels_at_crosshair": 217
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "carbine_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_ads_desk",
+    "viewmodel_pixels_at_crosshair": 174
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_ads_phone",
+    "viewmodel_pixels_at_crosshair": 180
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "pump_shotgun_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_ads_desk",
+    "viewmodel_pixels_at_crosshair": 228
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_ads_phone",
+    "viewmodel_pixels_at_crosshair": 214
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "combat_shotgun_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_ads_desk",
+    "viewmodel_pixels_at_crosshair": 345
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_ads_phone",
+    "viewmodel_pixels_at_crosshair": 341
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "double_barrel_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_ads_desk",
+    "viewmodel_pixels_at_crosshair": 182
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_ads_phone",
+    "viewmodel_pixels_at_crosshair": 194
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "revolver_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_ads_desk",
+    "viewmodel_pixels_at_crosshair": 242
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_ads_phone",
+    "viewmodel_pixels_at_crosshair": 272
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "marksman_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_hip_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_ads_desk",
+    "viewmodel_pixels_at_crosshair": 191
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel25_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel50_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel75_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_fire_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_switch_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_wall_desk",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_hip_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_ads_phone",
+    "viewmodel_pixels_at_crosshair": 195
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel25_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel50_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_rel75_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_fire_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_switch_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  },
+  {
+    "arm_pixels_at_crosshair": 0,
+    "name": "sniper_wall_phone",
+    "viewmodel_pixels_at_crosshair": 0
+  }
+]

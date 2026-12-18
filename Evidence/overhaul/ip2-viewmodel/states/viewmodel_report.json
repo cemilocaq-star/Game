@@ -1,0 +1,828 @@
+{
+  "checks": [
+    {
+      "ok": true,
+      "what": "the first-person arms exist on the weapon model"
+    },
+    {
+      "ok": true,
+      "what": "first-person view is active"
+    },
+    {
+      "ok": true,
+      "what": "16x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "16x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "16x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "18x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "18x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "18x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "20x9: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "20x9: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "20x9: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "4x3: the weapon and arms are drawn"
+    },
+    {
+      "ok": true,
+      "what": "4x3: aiming moves the weapon toward the screen centre"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel bbox stays inside the frame"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel does not cross to the far left"
+    },
+    {
+      "ok": true,
+      "what": "4x3: viewmodel leaves the upper fifth of the screen free"
+    },
+    {
+      "ok": true,
+      "what": "wall at 2.0 m: weapon+arms keep >=55% of their free-space pixels (29332 vs 30013)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.6 m: weapon+arms keep >=55% of their free-space pixels (29388 vs 30013)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.3 m: weapon+arms keep >=55% of their free-space pixels (32106 vs 30013)"
+    },
+    {
+      "ok": true,
+      "what": "wall at 0.1 m: weapon+arms keep >=55% of their free-space pixels (35493 vs 30013)"
+    },
+    {
+      "ok": true,
+      "what": "FOV 100 vs 60: weapon size unchanged (30119 vs 29585 px)"
+    },
+    {
+      "ok": true,
+      "what": "FOV 100 vs 60: bbox width unchanged"
+    },
+    {
+      "ok": true,
+      "what": "assault_rifle: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "assault_rifle: not cut by a wall at 0.15 m (34413 vs 29376)"
+    },
+    {
+      "ok": true,
+      "what": "pistol: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "pistol: not cut by a wall at 0.15 m (27583 vs 23049)"
+    },
+    {
+      "ok": true,
+      "what": "smg: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "smg: not cut by a wall at 0.15 m (42934 vs 37025)"
+    },
+    {
+      "ok": true,
+      "what": "carbine: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "carbine: not cut by a wall at 0.15 m (61196 vs 61699)"
+    },
+    {
+      "ok": true,
+      "what": "pump_shotgun: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "pump_shotgun: not cut by a wall at 0.15 m (33024 vs 27692)"
+    },
+    {
+      "ok": true,
+      "what": "combat_shotgun: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "combat_shotgun: not cut by a wall at 0.15 m (29620 vs 25142)"
+    },
+    {
+      "ok": true,
+      "what": "double_barrel: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "double_barrel: not cut by a wall at 0.15 m (30560 vs 25465)"
+    },
+    {
+      "ok": true,
+      "what": "revolver: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "revolver: not cut by a wall at 0.15 m (27641 vs 22057)"
+    },
+    {
+      "ok": true,
+      "what": "marksman: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "marksman: not cut by a wall at 0.15 m (50013 vs 46843)"
+    },
+    {
+      "ok": true,
+      "what": "sniper: drawn and on screen"
+    },
+    {
+      "ok": true,
+      "what": "sniper: not cut by a wall at 0.15 m (42926 vs 38826)"
+    }
+  ],
+  "shots": [
+    {
+      "aim": false,
+      "bbox": [
+        428,
+        311,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "aspect_16x9_rest",
+      "pixels": 30182,
+      "share": 0.0582214506172839,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        421,
+        276,
+        503,
+        539
+      ],
+      "fov": 68.0,
+      "name": "aspect_16x9_aim",
+      "pixels": 7370,
+      "share": 0.0142168209876543,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        490,
+        312,
+        833,
+        539
+      ],
+      "fov": 86.0,
+      "name": "aspect_18x9_rest",
+      "pixels": 29733,
+      "share": 0.0509825102880658,
+      "size": [
+        1080,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        481,
+        278,
+        562,
+        539
+      ],
+      "fov": 68.0,
+      "name": "aspect_18x9_aim",
+      "pixels": 7279,
+      "share": 0.0124811385459534,
+      "size": [
+        1080,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        551,
+        314,
+        894,
+        539
+      ],
+      "fov": 86.0,
+      "name": "aspect_20x9_rest",
+      "pixels": 29545,
+      "share": 0.0455941358024691,
+      "size": [
+        1200,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        540,
+        277,
+        622,
+        539
+      ],
+      "fov": 68.0,
+      "name": "aspect_20x9_aim",
+      "pixels": 7333,
+      "share": 0.0113163580246914,
+      "size": [
+        1200,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        341,
+        346,
+        726,
+        599
+      ],
+      "fov": 86.0,
+      "name": "aspect_4x3_rest",
+      "pixels": 37407,
+      "share": 0.07793125,
+      "size": [
+        800,
+        600
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": true,
+      "bbox": [
+        333,
+        307,
+        425,
+        599
+      ],
+      "fov": 68.0,
+      "name": "aspect_4x3_aim",
+      "pixels": 9140,
+      "share": 0.0190416666666667,
+      "size": [
+        800,
+        600
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        428,
+        311,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_free",
+      "pixels": 30013,
+      "share": 0.0578954475308642,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        432,
+        313,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_200cm",
+      "pixels": 29332,
+      "share": 0.0565817901234568,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 2.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        432,
+        314,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_060cm",
+      "pixels": 29388,
+      "share": 0.0566898148148148,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.6
+    },
+    {
+      "aim": false,
+      "bbox": [
+        417,
+        286,
+        783,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_030cm",
+      "pixels": 32106,
+      "share": 0.0619328703703704,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.3
+    },
+    {
+      "aim": false,
+      "bbox": [
+        407,
+        259,
+        798,
+        539
+      ],
+      "fov": 86.0,
+      "name": "wall_010cm",
+      "pixels": 35493,
+      "share": 0.0684664351851852,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.1
+    },
+    {
+      "aim": false,
+      "bbox": [
+        428,
+        311,
+        773,
+        539
+      ],
+      "fov": 100.0,
+      "name": "fov_100",
+      "pixels": 30119,
+      "share": 0.0580999228395062,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        431,
+        313,
+        773,
+        539
+      ],
+      "fov": 60.0,
+      "name": "fov_60",
+      "pixels": 29585,
+      "share": 0.0570698302469136,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        432,
+        313,
+        773,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_assault_rifle",
+      "pixels": 29376,
+      "share": 0.0566666666666667,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        410,
+        265,
+        794,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_assault_rifle_wall",
+      "pixels": 34413,
+      "share": 0.0663831018518519,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        482,
+        330,
+        739,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_pistol",
+      "pixels": 23049,
+      "share": 0.0444618055555556,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        463,
+        297,
+        758,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_pistol_wall",
+      "pixels": 27583,
+      "share": 0.0532079475308642,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        433,
+        310,
+        779,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_smg",
+      "pixels": 37025,
+      "share": 0.0714216820987654,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        409,
+        279,
+        826,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_smg_wall",
+      "pixels": 42934,
+      "share": 0.0828202160493827,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        417,
+        315,
+        959,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_carbine",
+      "pixels": 61699,
+      "share": 0.119018132716049,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        402,
+        284,
+        959,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_carbine_wall",
+      "pixels": 61196,
+      "share": 0.118047839506173,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        389,
+        323,
+        807,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_pump_shotgun",
+      "pixels": 27692,
+      "share": 0.0534182098765432,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        366,
+        274,
+        817,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_pump_shotgun_wall",
+      "pixels": 33024,
+      "share": 0.0637037037037037,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        367,
+        310,
+        740,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_combat_shotgun",
+      "pixels": 25142,
+      "share": 0.0484992283950617,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        349,
+        264,
+        758,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_combat_shotgun_wall",
+      "pixels": 29620,
+      "share": 0.0571373456790123,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        393,
+        322,
+        741,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_double_barrel",
+      "pixels": 25465,
+      "share": 0.049122299382716,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        374,
+        276,
+        761,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_double_barrel_wall",
+      "pixels": 30560,
+      "share": 0.0589506172839506,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        484,
+        323,
+        739,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_revolver",
+      "pixels": 22057,
+      "share": 0.042548225308642,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        460,
+        285,
+        760,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_revolver_wall",
+      "pixels": 27641,
+      "share": 0.0533198302469136,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        414,
+        314,
+        875,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_marksman",
+      "pixels": 46843,
+      "share": 0.090360725308642,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        395,
+        273,
+        914,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_marksman_wall",
+      "pixels": 50013,
+      "share": 0.0964756944444444,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    },
+    {
+      "aim": false,
+      "bbox": [
+        378,
+        304,
+        796,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_sniper",
+      "pixels": 38826,
+      "share": 0.0748958333333333,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.0
+    },
+    {
+      "aim": false,
+      "bbox": [
+        365,
+        256,
+        825,
+        539
+      ],
+      "fov": 86.0,
+      "name": "weapon_sniper_wall",
+      "pixels": 42926,
+      "share": 0.0828047839506173,
+      "size": [
+        960,
+        540
+      ],
+      "wall": 0.15
+    }
+  ]
+}

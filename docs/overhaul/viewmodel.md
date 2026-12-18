@@ -26,7 +26,28 @@ Hər nisbətdə (istirahət + ADS): silah və qollar çəkilir, bbox kadr içind
 * VERIFIED-DESKTOP: `tools/qa/capture_viewmodel.gd` (həqiqi `player.gd`, software GL, 28 yoxlama).
 * NOT VERIFIED: Android GPU-da POSITION override davranışı və kadr vaxtı; toxunma ekranında real aspect/notch; real oyunçu hissi.
 
+## 2-ci keçid: qollar artıq sərt deyil (`scripts/viewmodel_arm_rig.gd`)
+| Tələb | Necə həll olundu | Sübut |
+|---|---|---|
+| Dirsək hərəkəti | Hər qolun dirsəyi kamera fəzasında ekran kənarından aşağıda (`ELBOW_CAMERA`) asılır və silahın hərəkətinin 35 %-ni izləyir (`ELBOW_FOLLOW`), 9/s yumşaldılır. Önqol biləkdən dirsəyə qədər uzanır: silah yaw/pitch/recoil/reload-da önqol dönür və uzanıb-qısalır | `test_viewmodel_rig.gd`: 10 silahın hamısında silah 24° dönəndə önqol >2° dönür |
+| Bilək hərəkəti | Önqolun yan yellənməsinin 30 %-i əlin `rotation.z`-inə ötürülür, ±0.35 rad ilə məhdud | eyni test (bilək əyilir və limit aşılmır) |
+| Təbii tapança tutuşu | Tapança/revolverdə dəstək əli irəlidə havada deyil, atəş əlinin altından-solundan sarılır (`Vector3(-0.056,-0.052,0.020)`); sarılmış əlin düyün lövhəsi ovucun içinə çəkilib (kritik 1: əvvəl yumruğun üstündə sallanan blok görünürdü) | `pair_pistol_hip_phone.jpg`; test: dəstək əli atəş əlindən <9 sm |
+| Əl–silah boşluğu yox | Atəş əli qundaq mənşəyindədir; dəstək əli ForeGrip-ə <6 sm; önqol biləkdən başlayır (<2 sm) | `test_viewmodel_rig.gd` |
+| Reload | Dəstək əli maqazinə `RELOAD_REACH × sin(π·t)` qədər uzanır, əvvəl/sonda sıfır, atəş əli qundaqda qalır | eyni test |
+| Kəsişmə / kamera kəsilməsi | Mövcud depth-squash viewmodel texnikası dəyişməyib; `capture_viewmodel.gd` 48 yoxlama (divar 0.1/0.3/0.6/2 m) yenə keçir | `Evidence/overhaul/ip2-viewmodel/states/viewmodel_report.json` |
+| Crosshair örtülmür | 10 silah × 8 vəziyyət × 2 ekran (160 kadr): qolların mərkəzdəki 26 px diskə düşən pikseli **0**; ADS xaric bütün vəziyyətlərdə silahın özü də 0. ADS-də arpacıq mərkəzdədir (nişan xətti, qəsdən) | `states/crosshair_metrics.json` |
+| Geniş telefon ekranı (20:9) | Hər vəziyyət 1200×540-də də çəkilib | `states/*_phone.jpg`, `all_*_sheet.jpg` |
+
+Animasiyalar (mövcud `weapon_viewmodel_anim.gd`): idle nəfəs, atəş recoil-i, reload (sinif üzrə poza), silah dəyişmə; yeni qollar hamısına qoşulur (`player.gd` hər kadr `drive(reload_t, switch_progress)` çağırır).
+
+Ən zəif 3 nöqtə (özüm tənqid etdim) və nəticə:
+1. Pistoletdə sarılmış dəstək əlinin düyün lövhəsi yumruğun üstündə ayrıca blok kimi görünürdü → ovucun içinə endirildi və kiçildildi (düzəldildi).
+2. Əl sarğısı ilə atəş əli bir-birinə kəsişir (iki qlove blob birləşir) → mövqe 4 mm sola/aşağı çəkildi, kəsişmə azaldı, lakin tam aradan qalxmadı: iki əlcək bir-birinə toxunur (qəsdən; tapança tutuşunda əllər toxunur). Qalıq: əllərin ayrı barmaqları yoxdur.
+3. Reload ortasında silah kadrın alt kənarına enir və önqollar kadrdan çıxır → bu mövcud reload poza əyrisinin (silah aşağı enir) nəticəsidir; poza dəyişdirilmədi, çünki silah animasiyası bu paketin sərhədində deyil. Qol sərtliyi yox, kadr kəsilməsidir.
+
 ## Məlum qüsurlar (dürüst)
-* Qollar sərt cisimdir: çiyinə bağlı deyil, silahla birlikdə hərəkət edir (əl animasiyası/barmaq yoxdur). Sleeve rəngi kosmetik kostyumdan gəlir.
-* Sol əl ForeGrip markerinə görə qoyulub; bəzi silahlarda (məs. tapança) iki əl rejimi əlavə baxış tələb edə bilər. 10 silahın hamısı çəkilib (`all_weapons_sheet.png`, 48 yoxlama: çəkilir, kadrdadır, divar 0.15 m-də kəsilmir). Ləkələr: tapança/revolverdə də iki əl görünür (təkəlli poza yoxdur); iri silahların (2-ci, 5-ci, 10-cu) qundağı sağ kənarda kadrı çatdırır, bu silah modellərinin əvvəlki ölçüsündən gəlir və dəyişdirilməyib.
+* Dirsək ekranın aşağısındadır (görünmür): «dirsək hərəkəti» yalnız önqolun bucağı və uzunluğu ilə görünür; real çiyin/qol skeleti yoxdur və barmaqlar ayrıca animasiya olunmur.
+* Sleeve rəngi kosmetik kostyumdan gəlir.
+* Software GL şəkilləri ilə Android GPU-da görünüş fərqli ola bilər; qol hərəkətinin hissi NOT VERIFIED (real cihaz yoxdur).
+* Sol əl ForeGrip markerinə görə qoyulub. 10 silahın hamısı çəkilib (`all_weapons_sheet.png`, 48 yoxlama: çəkilir, kadrdadır, divar 0.15 m-də kəsilmir). Ləkələr: tapança/revolverdə də iki əl görünür (təkəlli poza yoxdur); iri silahların (2-ci, 5-ci, 10-cu) qundağı sağ kənarda kadrı çatdırır, bu silah modellərinin əvvəlki ölçüsündən gəlir və dəyişdirilməyib.
 * Özünü qiymətləndirmə (referans və müstəqil rəyçi yox): silhuet 3, material 3, detal 3, proporsiya 3, OxenWar kimliyi 3, texniki təmizlik 4. Orta ≈ 3.2 → **DONE deyil**, polish lazımdır.

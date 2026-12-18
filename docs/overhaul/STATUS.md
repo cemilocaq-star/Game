@@ -49,3 +49,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-4 (2-ci keçid)
 * 18 üzən parça düzəldildi (ip/dirək/bayraq mövqeyi), 103 iç-içə keçmə hamısı qəsdən (qayda ilə), 551 z-fight namizədindən 358 real bug 2 sm vizual ayırma ilə həll olundu (cədvəl `zfight_bias.gd`, 153 ad), 181 qalıq false-positive (hidden/not_flat). İzahsız tapıntı 0. Collision `geometry_sha256` HEAD ilə eynidir. Testlər: `test_map_classify.py`, `test_zfight_bias.gd`. Sübut: `Evidence/overhaul/ip4-map/`, sənəd `map_findings.md`. Səviyyə: VERIFIED-AUTO (həndəsi audit); şəkillər VERIFIED-DESKTOP qismən; Android NOT VERIFIED.
+
+## İP-2 (2-ci keçid)
+* `viewmodel_arm_rig.gd` + yenidən yazılmış `viewmodel_arms.gd`: dirsək (önqol dönür/uzanır), bilək əyilməsi, tapançada dəstək əlinin atəş əlinə sarılması, reload-da dəstək əli maqazinə. `test_viewmodel_rig.gd` (10 silah) və `test_viewmodel.gd` keçir; 160 kadr (10 silah × 8 vəziyyət × desktop/20:9) crosshair-də qol pikseli 0. Sübut: `Evidence/overhaul/ip2-viewmodel/states/`, sənəd `viewmodel.md`. Səviyyə: VERIFIED-AUTO + VERIFIED-DESKTOP (software GL); **CODE COMPLETE — ANDROID NOT VERIFIED**.

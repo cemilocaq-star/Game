@@ -461,6 +461,7 @@ func _update_weapon_view(delta: float) -> void:
 	if is_instance_valid(_view_arms):
 		# Aiming down the sights: the arms sink out of the sight picture instead of framing it.
 		_view_arms.position = VIEWMODEL_ARMS.AIM_SINK * _view_anim.ads_eased()
+		_view_arms.call("drive", _view_anim.reload_t, clampf(_view_anim.switch_t / maxf(_view_anim.switch_time, 0.01), 0.0, 1.0) if _view_anim.switch_t >= 0.0 else -1.0)
 	_weapon_pivot.transform = VIEWMODEL_FX.wall_pose(_wall_blend) * WEAPON_VIEW_ANIM.pivot_transform(WEAPON_REST, pose)
 
 
@@ -710,7 +711,7 @@ func _setup_blaster() -> void:
 	_blaster_model.visible = not is_dead
 	# Arms are separate meshes riding on the weapon; both are drawn with the viewmodel projection
 	# (fixed FOV, compressed depth) so they never clip walls and never change size with the camera FOV.
-	_view_arms = VIEWMODEL_ARMS.attach(_blaster_model, CharacterVisuals.suit_color_for(cosmetic_outfit, cosmetic_color), Color("#1E2230"))
+	_view_arms = VIEWMODEL_ARMS.attach(_blaster_model, CharacterVisuals.suit_color_for(cosmetic_outfit, cosmetic_color), Color("#1E2230"), str(weapon_data["class"]))
 	VIEWMODEL_FX.apply(_blaster_model)
 	_weapon_pivot.add_child(_blaster_model)
 	var sight := _blaster_model.get_node_or_null("SightLine") as Node3D
