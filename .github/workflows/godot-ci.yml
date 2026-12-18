@@ -278,6 +278,9 @@ jobs:
       - name: Test first-person arm rig (elbow, wrist, reload hand, no gaps)
         run: timeout 90s godot --headless --path . --script tests/test_viewmodel_rig.gd
 
+      - name: Test character art direction (hitbox fit, budget, team colour, poses)
+        run: timeout 120s godot --headless --path . --script tests/test_art_direction.gd
+
       - name: Test masonry textures, normal maps and batching
         run: timeout 90s godot --headless --path . --script tests/test_wall_textures.gd
 

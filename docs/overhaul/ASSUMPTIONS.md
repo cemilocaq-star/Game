@@ -22,3 +22,6 @@ Sual verilmədi; aşağıdakılar repo və ölçmələrdən çıxarılan ağlaba
 18. **killcam flaky səbəbi** testin məntiqində deyil, çıxışda hələ səslənən `respawn.ogg`-nin resursu saxlamasında idi; testin bitirmə addımı səsləri dayandırıb oyunu azad edir. Heç bir yoxlama silinməyib və ya zəiflədilməyib.
 19. **Z-fight düzəlişi yalnız vizual.** Collision-ı dəyişməmək üçün üst üzü seçilən qutunun MeshInstance3D-si 2 sm × səviyyə böyüdülür/sürüşdürülür; CollisionShape3D heç vaxt toxunulmur. Cədvəl avtomatik yaradılır (`classify.py --write-bias/--merge-bias`).
 20. **Yeni collision hash-i.** Köhnə hash node yolunu da saxlayırdı və dekor node əlavə olunanda dəyişirdi; `geometry_sha256` yalnız shape mövqe/ölçüsünü hesablayır. HEAD ilə eyniliyi ayrıca ölçülüb.
+21. **İP-1 «build to it» mənası.** Altı görünüş artıq real skinned mesh idi (əvvəlki fazalar, 35+ test). İstinad şəkli olmadığı üçün onları sıfırdan modelləmədim (skelet, skin, klip və üz sistemi riski); art direction mövcud kodun ölçülmüş xüsusiyyətləridir və yalnız ölçü ilə tapılmış çatışmazlıqlar (zəif komanda oxunuşu, 4096 üçbucaqlı ring) düzəldildi.
+22. **Komanda işarələri bütün görünüşlərdə eynidir** (`_team_markers_side/_body`), `TEAM` surface-ə yazılır və `set_team_color` ilə dəyişir; yeni material/draw call yoxdur (eyni mesh-in 3-cü surface-i).
+

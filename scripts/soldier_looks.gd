@@ -96,7 +96,29 @@ static func _gear_head(x: Dictionary) -> void:
 		"sentinel": _gear_head_sentinel(x)
 
 
+## Team colour you can read from any side at a distance (docs/overhaul/ART_DIRECTION.md, "Team colour"): a shoulder cap
+## band on each arm and a hip panel on each side. The per-look arm bands and chest stripes stay; these add area where a
+## player is seen from behind or from the side. Same on every look so a team reads the same whatever the class.
+static func _team_markers_side(x: Dictionary) -> void:
+	var kit = x.kit
+	var k := float(x.spec.arm)
+	var up := sided(x, "upperarm")
+	kit.tube(v3([Vector3(0.205, 1.107, -0.003), Vector3(0.292, 1.107, -0.004)]), pf([0.094 * k, 0.093 * k]), pf([0.096 * k, 0.095 * k]),
+		{"mat": TEAM, "bind": up, "seg": 12, "cap0": "none", "cap1": "none", "name": "ShoulderBand"})
+	var side := _torso_extent(x, 0.66)
+	kit.box(Vector3(side.x + 0.008, 0.66, 0.0), Vector3(0.016, 0.13, 0.15), Basis.IDENTITY,
+		{"mat": TEAM, "bind": _torso_weights(x), "n": 4.0, "name": "HipPanel"})
+
+
+## The back panel: a team plate low on the back, under packs and capes, so a player running away is still read.
+static func _team_markers_body(x: Dictionary) -> void:
+	var back := _torso_extent(x, 0.74)
+	x.kit.box(Vector3(0.0, 0.74, -(back.y + 0.008)), Vector3(0.24, 0.15, 0.016), Basis.IDENTITY,
+		{"mat": TEAM, "bind": _torso_weights(x), "n": 4.0, "name": "BackPanel"})
+
+
 static func _gear_side(x: Dictionary) -> void:
+	_team_markers_side(x)
 	match String(x.look):
 		"operator": _gear_side_operator(x)
 		"scout": _gear_side_scout(x)
@@ -107,6 +129,7 @@ static func _gear_side(x: Dictionary) -> void:
 
 
 static func _gear_body(x: Dictionary) -> void:
+	_team_markers_body(x)
 	match String(x.look):
 		"operator": _gear_operator(x)
 		"scout": _gear_scout(x)

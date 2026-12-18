@@ -52,3 +52,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-2 (2-ci keçid)
 * `viewmodel_arm_rig.gd` + yenidən yazılmış `viewmodel_arms.gd`: dirsək (önqol dönür/uzanır), bilək əyilməsi, tapançada dəstək əlinin atəş əlinə sarılması, reload-da dəstək əli maqazinə. `test_viewmodel_rig.gd` (10 silah) və `test_viewmodel.gd` keçir; 160 kadr (10 silah × 8 vəziyyət × desktop/20:9) crosshair-də qol pikseli 0. Sübut: `Evidence/overhaul/ip2-viewmodel/states/`, sənəd `viewmodel.md`. Səviyyə: VERIFIED-AUTO + VERIFIED-DESKTOP (software GL); **CODE COMPLETE — ANDROID NOT VERIFIED**.
+
+## İP-1 (2-ci keçid)
+* İstinad şərti ləğv edildi: `ART_DIRECTION.md` koddan çıxarıldı (siluet, nisbət cədvəli, komanda rəngi, material, poliqon büdcəsi). Mövcud 6 görünüş yenidən qurulmadı (skelet/skin/klip toxunulmaz); əvəzinə ölçüldü və iki real çatışmazlıq düzəldildi: (1) komanda rəngi kiçik qol bandına bağlı idi → hər görünüşə çiyin bandı ×2, omba panel ×2, arxa panel (bədən sahəsində komanda payı ≈ 5–6 %, 80 m-də komanda təyini 4/12 → 11/12), (2) `TeamRing` hər personajda 4096 üçbucaq idi → 336. `tests/test_art_direction.gd` (CI), `tools/qa/measure_characters.gd`. Sübut `Evidence/overhaul/ip1-characters/`. Səviyyə: VERIFIED-AUTO + VERIFIED-DESKTOP (software GL); **CODE COMPLETE — ANDROID NOT VERIFIED**. Qalıq: qollar kapsuldan geniş (hitbox toxunulmaz).

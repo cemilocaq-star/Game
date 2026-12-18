@@ -180,6 +180,9 @@ func _add_team_ring(team_color: Color) -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.50
 	torus.outer_radius = 0.58
+	# The default torus is 64 x 32 = 4096 triangles for a thin ring seen from far away; 28 x 6 reads the same.
+	torus.rings = 28
+	torus.ring_segments = 6
 	_ring.mesh = torus
 	var material := StandardMaterial3D.new()
 	material.albedo_color = team_color
