@@ -46,3 +46,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-0 (2-ci tapşırıq)
 * `test_killcam_integration` 12/12 ardıcıl keçdi, engine xətası 0 (əvvəl 6 işdən 3-də «2 resources still in use»). `scripts/perf_probe.gd` + pauza menyusunda PERF TEST; testlər `test_perf_probe`, `test_perf_probe_game`. Səviyyə: VERIFIED-AUTO (desktop headless); telefonda NOT VERIFIED.
+
+## İP-4 (2-ci keçid)
+* 18 üzən parça düzəldildi (ip/dirək/bayraq mövqeyi), 103 iç-içə keçmə hamısı qəsdən (qayda ilə), 551 z-fight namizədindən 358 real bug 2 sm vizual ayırma ilə həll olundu (cədvəl `zfight_bias.gd`, 153 ad), 181 qalıq false-positive (hidden/not_flat). İzahsız tapıntı 0. Collision `geometry_sha256` HEAD ilə eynidir. Testlər: `test_map_classify.py`, `test_zfight_bias.gd`. Sübut: `Evidence/overhaul/ip4-map/`, sənəd `map_findings.md`. Səviyyə: VERIFIED-AUTO (həndəsi audit); şəkillər VERIFIED-DESKTOP qismən; Android NOT VERIFIED.

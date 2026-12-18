@@ -115,6 +115,16 @@ func _collision_lines(holder: Node) -> PackedStringArray:
 	return lines
 
 
+## The same lines without the node path. Auto-named siblings (`@StaticBody3D@123`) renumber when a decoration node is
+## added, which changes the path hash although no shape moved; this hash only changes when a shape does.
+func _geometry_lines(holder: Node) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for line in _collision_lines(holder):
+		lines.append(line.split("|", false, 1)[1])
+	lines.sort()
+	return lines
+
+
 func _run() -> void:
 	var out := {"characters": {}, "face": {}, "collision": {}, "gameplay_points": {}}
 	for outfit: String in SOLDIER.OUTFIT_LOOKS:
@@ -142,7 +152,7 @@ func _run() -> void:
 		root.add_child(holder)
 		CITADEL.build(holder, full)
 		var lines := _collision_lines(holder)
-		out.collision["full" if full else "base"] = {"shapes": lines.size(), "sha256": "\n".join(lines).sha256_text()}
+		out.collision["full" if full else "base"] = {"shapes": lines.size(), "sha256": "\n".join(lines).sha256_text(), "geometry_sha256": "\n".join(_geometry_lines(holder)).sha256_text()}
 		holder.queue_free()
 		await process_frame
 	var points: Array = []

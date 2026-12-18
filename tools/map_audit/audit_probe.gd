@@ -67,6 +67,16 @@ func _winding(mesh: Mesh) -> Array:
 	return [checked, flipped]
 
 
+## Same shapes without the node path: auto-named nodes (`@StaticBody3D@123`) renumber whenever a decoration node is added,
+## so the path hash changes while no shape did. This one only changes when a shape's position or size changes.
+func _geometry_lines(holder: Node) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for line in _collision_lines(holder):
+		lines.append(line.split("|", false, 1)[1])
+	lines.sort()
+	return lines
+
+
 func _collision_lines(holder: Node) -> PackedStringArray:
 	var lines := PackedStringArray()
 	var stack: Array = [holder]
@@ -155,7 +165,7 @@ func _run() -> void:
 		"meshes": meshes,
 		"odd_meshes": odd_meshes.values(),
 		"style_meshes": style_meshes,
-		"collision": {"shapes": lines.size(), "sha256": "\n".join(lines).sha256_text()},
+		"collision": {"shapes": lines.size(), "sha256": "\n".join(lines).sha256_text(), "geometry_sha256": "\n".join(_geometry_lines(holder)).sha256_text()},
 		"los": {"rays": RAY_COUNT, "seed": RAY_SEED, "blocked": blocked, "sha256": ray_bits.hex_encode().sha256_text()},
 		"tile_metres": {},
 	}

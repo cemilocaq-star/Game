@@ -44,10 +44,14 @@
     }
   },
   "collision_base": {
+    "geometry_sha256": "b7a2fb3af90215f7642425f96432c6b2162db98c412777053e9f774739cf75ab",
+    "geometry_sha256_source": "computed with tools/verify_invariants/probe.gd on commit 471a20a (before every overhaul change)",
     "sha256": "5dcc868bb104d2a439c3c7eba10307c9c50e3f99891aea2533161b2d2cd5dfbb",
     "shapes": 876
   },
   "collision_full": {
+    "geometry_sha256": "b7a2fb3af90215f7642425f96432c6b2162db98c412777053e9f774739cf75ab",
+    "geometry_sha256_source": "computed with tools/verify_invariants/probe.gd on commit 471a20a (before every overhaul change)",
     "sha256": "34ae9bf0611d374c9a12db25f47539ce22626442aa4bad4e60ea0be6544ce280",
     "shapes": 876
   },

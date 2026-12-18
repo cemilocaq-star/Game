@@ -51,6 +51,8 @@ static func build_side() -> void:
 	K._prism("WellRoof", Vector3(2.4, 0.9, 1.8), Vector3(-47.0, 3.55, 13.0), K.C_TERRA)
 	K._b("WellBeam", Vector3(1.8, 0.12, 0.12), Vector3(-47.0, 2.8, 13.0), K.C_IRON, false)
 	K._b("WellBucket", Vector3(0.3, 0.3, 0.3), Vector3(-47.0, 2.2, 13.0), K.C_WOOD, false)
+	# The bucket hangs from the beam on a rope (it floated 0.4 m below the beam).
+	K._b("WellRope", Vector3(0.04, 0.42, 0.04), Vector3(-47.0, 2.55, 13.0), K.C_WOOD_D, false)
 	# Bushes along the west wall, rocks on the canal bank.
 	for z: float in [-30.0, -18.0, 18.0, 30.0]:
 		TREE_MODEL.bush("WestBush%d" % int(z), -58.7, z, 0.8)

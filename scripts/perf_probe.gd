@@ -242,8 +242,10 @@ func _show_result(report: String) -> void:
 
 ## Fails soft: when the platform refuses the clipboard the text stays selected for a manual copy.
 func _copy() -> void:
-	DisplayServer.clipboard_set(_text.text)
-	var landed := DisplayServer.clipboard_get() == _text.text
+	var landed := false
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(_text.text)
+		landed = DisplayServer.clipboard_get() == _text.text
 	_status.text = "Copied." if landed else "Clipboard blocked: long-press the text, select all and copy by hand."
 	_text.select_all()
 	_text.grab_focus()

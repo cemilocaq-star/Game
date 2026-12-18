@@ -117,7 +117,9 @@ def compare(current: dict, baseline: dict) -> list[tuple[str, bool, str]]:
         ok = current[key] == baseline[key]
         results.append((key, ok, "same" if ok else f"changed ({baseline[key][:10]} -> {current[key][:10]})"))
     for key in ("collision_full", "collision_base"):
-        ok = current[key]["sha256"] == baseline[key]["sha256"]
+        # Prefer the path-independent hash when the baseline carries one (see probe.gd `_geometry_lines`).
+        field = "geometry_sha256" if "geometry_sha256" in baseline[key] else "sha256"
+        ok = current[key][field] == baseline[key][field]
         results.append((key, ok, f"{current[key]['shapes']} shapes, same" if ok else
                         f"changed ({baseline[key]['shapes']} -> {current[key]['shapes']} shapes)"))
     ok = current["network_schema"]["sha256"] == baseline["network_schema"]["sha256"]

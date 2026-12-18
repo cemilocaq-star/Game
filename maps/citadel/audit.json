@@ -14,20 +14,20 @@
   ]
  },
  "totals": {
-  "meshes": 3019,
+  "meshes": 3087,
   "by_kind": {
    "array": 285,
-   "box": 2712,
+   "box": 2780,
    "prism": 22
   },
-  "analysed_axis_aligned": 2929,
+  "analysed_axis_aligned": 2997,
   "skipped_rotated": 90,
   "solid_meshes": 838
  },
  "summary": {
-  "floating": 18,
+  "floating": 0,
   "interpenetration_pairs": 103,
-  "z_fighting_pairs": 551,
+  "z_fighting_pairs": 181,
   "thin": 0,
   "huge": 0,
   "flipped_triangles": 0,
@@ -37,52 +37,17 @@
  "z_fighting_families": [
   {
    "families": [
-    "SkinWallEE",
-    "WestPil"
-   ],
-   "pairs": 24
-  },
-  {
-   "families": [
-    "BandW",
-    "WestPil"
-   ],
-   "pairs": 24
-  },
-  {
-   "families": [
     "BellPar",
     "BellPost"
    ],
-   "pairs": 24
+   "pairs": 12
   },
   {
    "families": [
-    "ButtS",
-    "SkinWall"
+    "SkinWallEE",
+    "WestPil"
    ],
-   "pairs": 16
-  },
-  {
-   "families": [
-    "ButtN",
-    "SkinWall"
-   ],
-   "pairs": 16
-  },
-  {
-   "families": [
-    "BandS",
-    "ButtS"
-   ],
-   "pairs": 16
-  },
-  {
-   "families": [
-    "BandN",
-    "ButtN"
-   ],
-   "pairs": 16
+   "pairs": 12
   },
   {
    "families": [
@@ -108,37 +73,72 @@
   {
    "families": [
     "BandW",
+    "SkinWall"
+   ],
+   "pairs": 8
+  },
+  {
+   "families": [
+    "ClockPil",
+    "ClockShaft"
+   ],
+   "pairs": 8
+  },
+  {
+   "families": [
+    "KeepPar",
+    "KeepTur"
+   ],
+   "pairs": 4
+  },
+  {
+   "families": [
+    "BandS",
     "SkinWallEE"
    ],
-   "pairs": 8
+   "pairs": 4
   },
   {
    "families": [
-    "BandW",
+    "BandN",
     "SkinWallEW"
    ],
-   "pairs": 8
+   "pairs": 4
   },
   {
    "families": [
-    "MkSHouseAFl",
-    "MkSHouseAPlankBal"
+    "SHouseCGutter",
+    "SHouseCPlinth"
    ],
-   "pairs": 8
+   "pairs": 4
   },
   {
    "families": [
-    "MkNHouseFl",
-    "MkNHousePlankBal"
+    "MkSHouseAGutter",
+    "MkSHouseAPlinth"
    ],
-   "pairs": 8
+   "pairs": 4
   },
   {
    "families": [
-    "SHouseCFl",
-    "SHouseCPlankBal"
+    "SHouseBGutter",
+    "SHouseBPlinth"
    ],
-   "pairs": 8
+   "pairs": 4
+  },
+  {
+   "families": [
+    "MkNHouseGutter",
+    "MkNHousePlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "families": [
+    "NHouseBGutter",
+    "NHouseBPlinth"
+   ],
+   "pairs": 4
   }
  ],
  "interpenetration_families": [
@@ -248,294 +248,113 @@
    "pairs": 2
   }
  ],
- "floating": [
-  {
-   "name": "BellBell_CR",
-   "bottom_y": 7.9,
-   "size": [
-    1.17,
-    1.4,
-    1.14
-   ],
-   "emissive": false
-  },
-  {
-   "name": "BellBell_CB",
-   "bottom_y": 7.9,
-   "size": [
-    1.17,
-    1.4,
-    1.14
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan2_R/@MeshInstance3D@3106",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan1_R/@MeshInstance3D@3105",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan0_R/@MeshInstance3D@3104",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan2_B/@MeshInstance3D@1683",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan1_B/@MeshInstance3D@1682",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "PWallBan0_B/@MeshInstance3D@1681",
-   "bottom_y": 5.9,
-   "size": [
-    0.08,
-    2.2,
-    1.0
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallDR_R/@MeshInstance3D@3279",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallCR_R/@MeshInstance3D@3276",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallBR_R/@MeshInstance3D@3259",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallAR_R/@MeshInstance3D@3256",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallDR_B/@MeshInstance3D@1856",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallCR_B/@MeshInstance3D@1853",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallBR_B/@MeshInstance3D@1836",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "MkStallAR_B/@MeshInstance3D@1833",
-   "bottom_y": 2.32,
-   "size": [
-    3.0,
-    0.16,
-    1.9
-   ],
-   "emissive": false
-  },
-  {
-   "name": "WellBucket_R/@MeshInstance3D@3672",
-   "bottom_y": 2.05,
-   "size": [
-    0.3,
-    0.3,
-    0.3
-   ],
-   "emissive": false
-  },
-  {
-   "name": "WellBucket_B/@MeshInstance3D@2249",
-   "bottom_y": 2.05,
-   "size": [
-    0.3,
-    0.3,
-    0.3
-   ],
-   "emissive": false
-  }
- ],
+ "floating": [],
  "interpenetration": [
   {
    "a": "ButtS0_CR/@MeshInstance3D@58",
    "b": "TowerS_CR/@MeshInstance3D@54",
    "depth": 1.115,
-   "volume": 13.38
+   "volume": 13.849
   },
   {
    "a": "ButtN0_CR/@MeshInstance3D@42",
    "b": "TowerN_CR/@MeshInstance3D@38",
    "depth": 1.115,
-   "volume": 13.38
+   "volume": 13.849
   },
   {
    "a": "ButtS0_CB/@MeshInstance3D@25",
    "b": "TowerS_CB/@MeshInstance3D@21",
    "depth": 1.115,
-   "volume": 13.38
+   "volume": 13.849
   },
   {
    "a": "ButtN0_CB/@MeshInstance3D@9",
    "b": "TowerN_CB/@MeshInstance3D@5",
    "depth": 1.115,
-   "volume": 13.38
+   "volume": 13.849
   },
   {
-   "a": "GateEnd_R/@MeshInstance3D@2376",
-   "b": "CmpSEnd_R/@MeshInstance3D@2362",
+   "a": "GateEnd_R/@MeshInstance3D@2411",
+   "b": "CmpSEnd_R/@MeshInstance3D@2397",
    "depth": 0.8,
    "volume": 8.16
   },
   {
-   "a": "GateSeg0_R/@MeshInstance3D@2364",
-   "b": "CmpNEnd_R/@MeshInstance3D@2356",
+   "a": "GateSeg0_R/@MeshInstance3D@2399",
+   "b": "CmpNEnd_R/@MeshInstance3D@2391",
    "depth": 0.8,
    "volume": 8.16
   },
   {
-   "a": "GateEnd_B/@MeshInstance3D@953",
-   "b": "CmpSEnd_B/@MeshInstance3D@939",
+   "a": "GateEnd_B/@MeshInstance3D@955",
+   "b": "CmpSEnd_B/@MeshInstance3D@941",
    "depth": 0.8,
    "volume": 8.16
   },
   {
-   "a": "GateSeg0_B/@MeshInstance3D@941",
-   "b": "CmpNEnd_B/@MeshInstance3D@933",
+   "a": "GateSeg0_B/@MeshInstance3D@943",
+   "b": "CmpNEnd_B/@MeshInstance3D@935",
    "depth": 0.8,
    "volume": 8.16
   },
   {
-   "a": "WallWalk_R/@MeshInstance3D@2433",
-   "b": "CmpSSeg0_R/@MeshInstance3D@2358",
+   "a": "WallWalk_R/@MeshInstance3D@2468",
+   "b": "CmpSSeg0_R/@MeshInstance3D@2393",
    "depth": 0.8,
-   "volume": 6.8
+   "volume": 6.854
   },
   {
-   "a": "WallWalk_R/@MeshInstance3D@2433",
-   "b": "CmpNSeg0_R/@MeshInstance3D@2352",
+   "a": "WallWalk_R/@MeshInstance3D@2468",
+   "b": "CmpNSeg0_R/@MeshInstance3D@2387",
    "depth": 0.8,
-   "volume": 6.8
+   "volume": 6.854
   },
   {
-   "a": "WallWalk_B/@MeshInstance3D@1010",
-   "b": "CmpSSeg0_B/@MeshInstance3D@935",
+   "a": "WallWalk_B/@MeshInstance3D@1012",
+   "b": "CmpSSeg0_B/@MeshInstance3D@937",
    "depth": 0.8,
-   "volume": 6.8
+   "volume": 6.854
   },
   {
-   "a": "WallWalk_B/@MeshInstance3D@1010",
-   "b": "CmpNSeg0_B/@MeshInstance3D@929",
+   "a": "WallWalk_B/@MeshInstance3D@1012",
+   "b": "CmpNSeg0_B/@MeshInstance3D@931",
    "depth": 0.8,
-   "volume": 6.8
+   "volume": 6.854
   },
   {
-   "a": "UbEast_R/@MeshInstance3D@2721",
-   "b": "BSiteCoverQ1_C/@MeshInstance3D@489",
+   "a": "UbEast_R/@MeshInstance3D@2756",
+   "b": "BSiteCoverQ1_C/@MeshInstance3D@491",
    "depth": 0.5,
    "volume": 5.4
   },
   {
-   "a": "UbEast_B/@MeshInstance3D@1298",
-   "b": "BSiteCoverQ0_C/@MeshInstance3D@479",
+   "a": "UbEast_B/@MeshInstance3D@1300",
+   "b": "BSiteCoverQ0_C/@MeshInstance3D@481",
    "depth": 0.5,
    "volume": 5.4
   },
   {
-   "a": "KeepStS11_R/@MeshInstance3D@2510",
-   "b": "KeepSEnd_R/@MeshInstance3D@2438",
+   "a": "KeepStS11_R/@MeshInstance3D@2545",
+   "b": "KeepSEnd_R/@MeshInstance3D@2473",
    "depth": 0.2,
    "volume": 2.208
   },
   {
-   "a": "KeepStN11_R/@MeshInstance3D@2486",
-   "b": "KeepNEnd_R/@MeshInstance3D@2436",
+   "a": "KeepStN11_R/@MeshInstance3D@2521",
+   "b": "KeepNEnd_R/@MeshInstance3D@2471",
    "depth": 0.2,
    "volume": 2.208
   },
   {
-   "a": "KeepStS11_B/@MeshInstance3D@1087",
-   "b": "KeepSEnd_B/@MeshInstance3D@1015",
+   "a": "KeepStS11_B/@MeshInstance3D@1089",
+   "b": "KeepSEnd_B/@MeshInstance3D@1017",
    "depth": 0.2,
    "volume": 2.208
   },
   {
-   "a": "KeepStN11_B/@MeshInstance3D@1063",
-   "b": "KeepNEnd_B/@MeshInstance3D@1013",
+   "a": "KeepStN11_B/@MeshInstance3D@1065",
+   "b": "KeepNEnd_B/@MeshInstance3D@1015",
    "depth": 0.2,
    "volume": 2.208
   },
@@ -564,14 +383,14 @@
    "volume": 1.68
   },
   {
-   "a": "MkWareSt8_R/@MeshInstance3D@3235",
-   "b": "MkWareESeg0_R/@MeshInstance3D@3211",
+   "a": "MkWareSt8_R/@MeshInstance3D@3270",
+   "b": "MkWareESeg0_R/@MeshInstance3D@3246",
    "depth": 0.25,
    "volume": 1.6
   },
   {
-   "a": "MkWareSt8_B/@MeshInstance3D@1812",
-   "b": "MkWareESeg0_B/@MeshInstance3D@1788",
+   "a": "MkWareSt8_B/@MeshInstance3D@1814",
+   "b": "MkWareESeg0_B/@MeshInstance3D@1790",
    "depth": 0.25,
    "volume": 1.6
   },
@@ -582,64 +401,64 @@
    "volume": 1.009
   },
   {
-   "a": "MkSHouseAPlankBal_R/@MeshInstance3D@3319",
-   "b": "MkSHouseAFl_R/@MeshInstance3D@3315",
+   "a": "MkSHouseAPlankBal_R/@MeshInstance3D@3386",
+   "b": "MkSHouseAFl_R/@MeshInstance3D@3382",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "MkNHousePlankBal_R/@MeshInstance3D@3128",
-   "b": "MkNHouseFl_R/@MeshInstance3D@3124",
+   "a": "MkNHousePlankBal_R/@MeshInstance3D@3163",
+   "b": "MkNHouseFl_R/@MeshInstance3D@3159",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "SHouseCPlankBal_R/@MeshInstance3D@2936",
-   "b": "SHouseCFl_R/@MeshInstance3D@2932",
+   "a": "SHouseCPlankBal_R/@MeshInstance3D@2971",
+   "b": "SHouseCFl_R/@MeshInstance3D@2967",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "SHouseBPlankBal_R/@MeshInstance3D@2869",
-   "b": "SHouseBFl_R/@MeshInstance3D@2865",
+   "a": "SHouseBPlankBal_R/@MeshInstance3D@2904",
+   "b": "SHouseBFl_R/@MeshInstance3D@2900",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "NHouseBPlankBal_R/@MeshInstance3D@2632",
-   "b": "NHouseBFl_R/@MeshInstance3D@2628",
+   "a": "NHouseBPlankBal_R/@MeshInstance3D@2667",
+   "b": "NHouseBFl_R/@MeshInstance3D@2663",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "MkSHouseAPlankBal_B/@MeshInstance3D@1896",
-   "b": "MkSHouseAFl_B/@MeshInstance3D@1892",
+   "a": "MkSHouseAPlankBal_B/@MeshInstance3D@1930",
+   "b": "MkSHouseAFl_B/@MeshInstance3D@1926",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "MkNHousePlankBal_B/@MeshInstance3D@1705",
-   "b": "MkNHouseFl_B/@MeshInstance3D@1701",
+   "a": "MkNHousePlankBal_B/@MeshInstance3D@1707",
+   "b": "MkNHouseFl_B/@MeshInstance3D@1703",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "SHouseCPlankBal_B/@MeshInstance3D@1513",
-   "b": "SHouseCFl_B/@MeshInstance3D@1509",
+   "a": "SHouseCPlankBal_B/@MeshInstance3D@1515",
+   "b": "SHouseCFl_B/@MeshInstance3D@1511",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "SHouseBPlankBal_B/@MeshInstance3D@1446",
-   "b": "SHouseBFl_B/@MeshInstance3D@1442",
+   "a": "SHouseBPlankBal_B/@MeshInstance3D@1448",
+   "b": "SHouseBFl_B/@MeshInstance3D@1444",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
-   "a": "NHouseBPlankBal_B/@MeshInstance3D@1209",
-   "b": "NHouseBFl_B/@MeshInstance3D@1205",
+   "a": "NHouseBPlankBal_B/@MeshInstance3D@1211",
+   "b": "NHouseBFl_B/@MeshInstance3D@1207",
    "depth": 0.2,
-   "volume": 0.512
+   "volume": 0.513
   },
   {
    "a": "HallStW7_C/@MeshInstance3D@237",
@@ -654,351 +473,351 @@
    "volume": 0.4
   },
   {
-   "a": "KeepStS11_R/@MeshInstance3D@2510",
-   "b": "KeepRoof_R/@MeshInstance3D@2458",
+   "a": "KeepStS11_R/@MeshInstance3D@2545",
+   "b": "KeepRoof_R/@MeshInstance3D@2493",
    "depth": 0.4,
    "volume": 0.384
   },
   {
-   "a": "KeepStN11_R/@MeshInstance3D@2486",
-   "b": "KeepRoof_R/@MeshInstance3D@2458",
+   "a": "KeepStN11_R/@MeshInstance3D@2521",
+   "b": "KeepRoof_R/@MeshInstance3D@2493",
    "depth": 0.4,
    "volume": 0.384
   },
   {
-   "a": "KeepStS11_B/@MeshInstance3D@1087",
-   "b": "KeepRoof_B/@MeshInstance3D@1035",
+   "a": "KeepStS11_B/@MeshInstance3D@1089",
+   "b": "KeepRoof_B/@MeshInstance3D@1037",
    "depth": 0.4,
    "volume": 0.384
   }
  ],
  "z_fighting": [
   {
-   "a": "WallWalk_R/@MeshInstance3D@2433",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 174.0,
-   "y": null
-  },
-  {
-   "a": "WallWalk_B/@MeshInstance3D@1010",
-   "b": "SkinWallEE-1_C/@MeshInstance3D@884",
-   "axis": "x",
-   "face": "-",
-   "area": 174.0,
-   "y": null
-  },
-  {
-   "a": "SkinWallS_C/@MeshInstance3D@882",
-   "b": "BandS8_C/@MeshInstance3D@626",
-   "axis": "z",
-   "face": "+",
-   "area": 63.96,
-   "y": null
-  },
-  {
-   "a": "SkinWallS_C/@MeshInstance3D@882",
-   "b": "BandS3_C/@MeshInstance3D@624",
-   "axis": "z",
-   "face": "+",
-   "area": 63.96,
-   "y": null
-  },
-  {
-   "a": "SkinWallN_C/@MeshInstance3D@881",
-   "b": "BandN8_C/@MeshInstance3D@625",
-   "axis": "z",
-   "face": "-",
-   "area": 63.96,
-   "y": null
-  },
-  {
-   "a": "SkinWallN_C/@MeshInstance3D@881",
-   "b": "BandN3_C/@MeshInstance3D@623",
-   "axis": "z",
-   "face": "-",
-   "area": 63.96,
-   "y": null
-  },
-  {
-   "a": "BandW8_R/@MeshInstance3D@3433",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 33.6,
-   "y": null
-  },
-  {
-   "a": "BandW3_R/@MeshInstance3D@3432",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 33.6,
-   "y": null
-  },
-  {
-   "a": "BandW8_B/@MeshInstance3D@2010",
-   "b": "SkinWallEE-1_C/@MeshInstance3D@884",
-   "axis": "x",
-   "face": "-",
-   "area": 33.6,
-   "y": null
-  },
-  {
-   "a": "BandW3_B/@MeshInstance3D@2009",
-   "b": "SkinWallEE-1_C/@MeshInstance3D@884",
-   "axis": "x",
-   "face": "-",
-   "area": 33.6,
-   "y": null
-  },
-  {
-   "a": "MkSHouseABelt_R/@MeshInstance3D@3349",
-   "b": "MkSHouseAUp_R/@MeshInstance3D@3323",
+   "a": "MkSHouseABelt_R/@MeshInstance3D@3416",
+   "b": "MkSHouseAUp_R/@MeshInstance3D@3390",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "MkNHouseBelt_R/@MeshInstance3D@3158",
-   "b": "MkNHouseUp_R/@MeshInstance3D@3132",
+   "a": "MkNHouseBelt_R/@MeshInstance3D@3193",
+   "b": "MkNHouseUp_R/@MeshInstance3D@3167",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "SHouseBBelt_R/@MeshInstance3D@2899",
-   "b": "SHouseBUp_R/@MeshInstance3D@2873",
+   "a": "SHouseBBelt_R/@MeshInstance3D@2934",
+   "b": "SHouseBUp_R/@MeshInstance3D@2908",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "SHouseABelt_R/@MeshInstance3D@2835",
-   "b": "SHouseAUp_R/@MeshInstance3D@2809",
+   "a": "SHouseABelt_R/@MeshInstance3D@2870",
+   "b": "SHouseAUp_R/@MeshInstance3D@2844",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "NHouseBBelt_R/@MeshInstance3D@2662",
-   "b": "NHouseBUp_R/@MeshInstance3D@2636",
+   "a": "NHouseBBelt_R/@MeshInstance3D@2697",
+   "b": "NHouseBUp_R/@MeshInstance3D@2671",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "NHouseABelt_R/@MeshInstance3D@2598",
-   "b": "NHouseAUp_R/@MeshInstance3D@2572",
+   "a": "NHouseABelt_R/@MeshInstance3D@2633",
+   "b": "NHouseAUp_R/@MeshInstance3D@2607",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "MkSHouseABelt_B/@MeshInstance3D@1926",
-   "b": "MkSHouseAUp_B/@MeshInstance3D@1900",
+   "a": "MkSHouseABelt_B/@MeshInstance3D@1960",
+   "b": "MkSHouseAUp_B/@MeshInstance3D@1934",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "MkNHouseBelt_B/@MeshInstance3D@1735",
-   "b": "MkNHouseUp_B/@MeshInstance3D@1709",
+   "a": "MkNHouseBelt_B/@MeshInstance3D@1737",
+   "b": "MkNHouseUp_B/@MeshInstance3D@1711",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "SHouseBBelt_B/@MeshInstance3D@1476",
-   "b": "SHouseBUp_B/@MeshInstance3D@1450",
+   "a": "SHouseBBelt_B/@MeshInstance3D@1478",
+   "b": "SHouseBUp_B/@MeshInstance3D@1452",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "SHouseABelt_B/@MeshInstance3D@1412",
-   "b": "SHouseAUp_B/@MeshInstance3D@1386",
+   "a": "SHouseABelt_B/@MeshInstance3D@1414",
+   "b": "SHouseAUp_B/@MeshInstance3D@1388",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "NHouseBBelt_B/@MeshInstance3D@1239",
-   "b": "NHouseBUp_B/@MeshInstance3D@1213",
+   "a": "NHouseBBelt_B/@MeshInstance3D@1241",
+   "b": "NHouseBUp_B/@MeshInstance3D@1215",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "NHouseABelt_B/@MeshInstance3D@1175",
-   "b": "NHouseAUp_B/@MeshInstance3D@1149",
+   "a": "NHouseABelt_B/@MeshInstance3D@1177",
+   "b": "NHouseAUp_B/@MeshInstance3D@1151",
    "axis": "y",
    "face": "-",
    "area": 29.76,
    "y": 3.2
   },
   {
-   "a": "MkSHouseBBelt_R/@MeshInstance3D@3398",
-   "b": "MkSHouseBUp_R/@MeshInstance3D@3372",
+   "a": "MkSHouseBBelt_R/@MeshInstance3D@3465",
+   "b": "MkSHouseBUp_R/@MeshInstance3D@3439",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "SHouseDBelt_R/@MeshInstance3D@3015",
-   "b": "SHouseDUp_R/@MeshInstance3D@2989",
+   "a": "SHouseDBelt_R/@MeshInstance3D@3050",
+   "b": "SHouseDUp_R/@MeshInstance3D@3024",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "SHouseCBelt_R/@MeshInstance3D@2966",
-   "b": "SHouseCUp_R/@MeshInstance3D@2940",
+   "a": "SHouseCBelt_R/@MeshInstance3D@3001",
+   "b": "SHouseCUp_R/@MeshInstance3D@2975",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "MkSHouseBBelt_B/@MeshInstance3D@1975",
-   "b": "MkSHouseBUp_B/@MeshInstance3D@1949",
+   "a": "MkSHouseBBelt_B/@MeshInstance3D@2009",
+   "b": "MkSHouseBUp_B/@MeshInstance3D@1983",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "SHouseDBelt_B/@MeshInstance3D@1592",
-   "b": "SHouseDUp_B/@MeshInstance3D@1566",
+   "a": "SHouseDBelt_B/@MeshInstance3D@1594",
+   "b": "SHouseDUp_B/@MeshInstance3D@1568",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "SHouseCBelt_B/@MeshInstance3D@1543",
-   "b": "SHouseCUp_B/@MeshInstance3D@1517",
+   "a": "SHouseCBelt_B/@MeshInstance3D@1545",
+   "b": "SHouseCUp_B/@MeshInstance3D@1519",
    "axis": "y",
    "face": "-",
    "area": 26.04,
    "y": 3.2
   },
   {
-   "a": "WestPil36_R/@MeshInstance3D@3615",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "MkSHouseAPlankBal_R/@MeshInstance3D@3386",
+   "b": "MkSHouseAFl_R/@MeshInstance3D@3382",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "WestPil24_R/@MeshInstance3D@3612",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "MkNHousePlankBal_R/@MeshInstance3D@3163",
+   "b": "MkNHouseFl_R/@MeshInstance3D@3159",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "WestPil12_R/@MeshInstance3D@3609",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "SHouseCPlankBal_R/@MeshInstance3D@2971",
+   "b": "SHouseCFl_R/@MeshInstance3D@2967",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "WestPil-12_R/@MeshInstance3D@3606",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "SHouseBPlankBal_R/@MeshInstance3D@2904",
+   "b": "SHouseBFl_R/@MeshInstance3D@2900",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "WestPil-24_R/@MeshInstance3D@3603",
-   "b": "SkinWallEE1_C/@MeshInstance3D@886",
-   "axis": "x",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "NHouseBPlankBal_R/@MeshInstance3D@2667",
+   "b": "NHouseBFl_R/@MeshInstance3D@2663",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil70_47_C/@MeshInstance3D@910",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "MkSHouseAPlankBal_B/@MeshInstance3D@1930",
+   "b": "MkSHouseAFl_B/@MeshInstance3D@1926",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil52_47_C/@MeshInstance3D@908",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "MkNHousePlankBal_B/@MeshInstance3D@1707",
+   "b": "MkNHouseFl_B/@MeshInstance3D@1703",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil34_47_C/@MeshInstance3D@906",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "SHouseCPlankBal_B/@MeshInstance3D@1515",
+   "b": "SHouseCFl_B/@MeshInstance3D@1511",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil14_47_C/@MeshInstance3D@904",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "SHouseBPlankBal_B/@MeshInstance3D@1448",
+   "b": "SHouseBFl_B/@MeshInstance3D@1444",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil-14_47_C/@MeshInstance3D@902",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
-   "face": "+",
-   "area": 16.0,
-   "y": null
+   "a": "NHouseBPlankBal_B/@MeshInstance3D@1211",
+   "b": "NHouseBFl_B/@MeshInstance3D@1207",
+   "axis": "y",
+   "face": "-",
+   "area": 1.283,
+   "y": 2.8
   },
   {
-   "a": "NSPil-34_47_C/@MeshInstance3D@900",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
+   "a": "MkSHouseBCh_R/@MeshInstance3D@3443",
+   "b": "MkSHouseBRoof_R/@MeshInstance3D@3442",
+   "axis": "y",
    "face": "+",
-   "area": 16.0,
-   "y": null
+   "area": 0.49,
+   "y": 7.9
   },
   {
-   "a": "NSPil-52_47_C/@MeshInstance3D@898",
-   "b": "SkinWallS_C/@MeshInstance3D@882",
-   "axis": "z",
+   "a": "MkSHouseACh_R/@MeshInstance3D@3394",
+   "b": "MkSHouseARoof_R/@MeshInstance3D@3393",
+   "axis": "y",
    "face": "+",
-   "area": 16.0,
-   "y": null
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "MkNHouseCh_R/@MeshInstance3D@3171",
+   "b": "MkNHouseRoof_R/@MeshInstance3D@3170",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "SHouseDCh_R/@MeshInstance3D@3028",
+   "b": "SHouseDRoof_R/@MeshInstance3D@3027",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "SHouseCCh_R/@MeshInstance3D@2979",
+   "b": "SHouseCRoof_R/@MeshInstance3D@2978",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "SHouseBCh_R/@MeshInstance3D@2912",
+   "b": "SHouseBRoof_R/@MeshInstance3D@2911",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "SHouseACh_R/@MeshInstance3D@2848",
+   "b": "SHouseARoof_R/@MeshInstance3D@2847",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "NHouseBCh_R/@MeshInstance3D@2675",
+   "b": "NHouseBRoof_R/@MeshInstance3D@2674",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "NHouseACh_R/@MeshInstance3D@2611",
+   "b": "NHouseARoof_R/@MeshInstance3D@2610",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "MkSHouseBCh_B/@MeshInstance3D@1987",
+   "b": "MkSHouseBRoof_B/@MeshInstance3D@1986",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "MkSHouseACh_B/@MeshInstance3D@1938",
+   "b": "MkSHouseARoof_B/@MeshInstance3D@1937",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
+  },
+  {
+   "a": "MkNHouseCh_B/@MeshInstance3D@1715",
+   "b": "MkNHouseRoof_B/@MeshInstance3D@1714",
+   "axis": "y",
+   "face": "+",
+   "area": 0.49,
+   "y": 7.9
   }
  ],
  "thin": [],
  "huge": [],
  "texel_density": {
   "tile_2.0m": {
-   "count": 833,
+   "count": 877,
    "px_per_m": [
     16.0,
     64.0
@@ -1006,7 +825,7 @@
    "not_triplanar": 0
   },
   "tile_4.0m": {
-   "count": 1582,
+   "count": 1602,
    "px_per_m": [
     8.0,
     32.0
@@ -1014,14 +833,15 @@
    "not_triplanar": 0
   },
   "untextured": {
-   "count": 604,
+   "count": 608,
    "px_per_m": [],
    "not_triplanar": 0
   }
  },
  "fingerprint": {
   "collision": {
-   "sha256": "f5444245fd52ba961379e1dcf8b9faa03f2cc660fb3609ea8b33c04bcb12e14c",
+   "geometry_sha256": "583e2dd8539f60a89a0690d666c1e1eb0b0af3e4e60f05dfdd3109f453eca627",
+   "sha256": "269c25b3617772563d4ca43875fe911dc328a5f8e17a1c916b6c47c33699f21b",
    "shapes": 876
   },
   "los": {

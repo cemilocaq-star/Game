@@ -1,0 +1,842 @@
+{
+ "summary": {
+  "floating": {},
+  "interpenetration": {
+   "intentional": 103
+  },
+  "z_fighting": {
+   "false-positive": 181
+  }
+ },
+ "bias_entries": 0,
+ "z_fighting_families": [
+  {
+   "class": "false-positive",
+   "families": [
+    "BellPar",
+    "BellPost"
+   ],
+   "pairs": 12
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SkinWallEE",
+    "WestPil"
+   ],
+   "pairs": 12
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "AveTile_7_",
+    "CyTile_9_"
+   ],
+   "pairs": 12
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "AveTile_6_",
+    "CyTile_8_"
+   ],
+   "pairs": 12
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "AveTile_0_",
+    "CyTile_2_"
+   ],
+   "pairs": 12
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BandW",
+    "SkinWall"
+   ],
+   "pairs": 8
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "ClockPil",
+    "ClockShaft"
+   ],
+   "pairs": 8
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "KeepPar",
+    "KeepTur"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BandS",
+    "SkinWallEE"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BandN",
+    "SkinWallEW"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseCGutter",
+    "SHouseCPlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseAGutter",
+    "MkSHouseAPlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseBGutter",
+    "SHouseBPlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkNHouseGutter",
+    "MkNHousePlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseBGutter",
+    "NHouseBPlinth"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BellParW",
+    "BellPost"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BandW",
+    "SkinWallEE"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "BandW",
+    "SkinWallEW"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseABelt",
+    "MkSHouseAUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkNHouseBelt",
+    "MkNHouseUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseBBelt",
+    "SHouseBUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseABelt",
+    "SHouseAUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseBBelt",
+    "NHouseBUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseABelt",
+    "NHouseAUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseBBelt",
+    "MkSHouseBUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseDBelt",
+    "SHouseDUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseCBelt",
+    "SHouseCUp"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseAFl",
+    "MkSHouseAPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkNHouseFl",
+    "MkNHousePlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseCFl",
+    "SHouseCPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseBFl",
+    "SHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseBFl",
+    "NHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseBCh",
+    "MkSHouseBRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseACh",
+    "MkSHouseARoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkNHouseCh",
+    "MkNHouseRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseDCh",
+    "SHouseDRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseCCh",
+    "SHouseCRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseBCh",
+    "SHouseBRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseACh",
+    "SHouseARoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseBCh",
+    "NHouseBRoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseACh",
+    "NHouseARoof"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "CyPave",
+    "GateStS"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "CyPave",
+    "GateStN"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseCGutter",
+    "SHouseCPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkSHouseAGutter",
+    "MkSHouseAPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "SHouseBGutter",
+    "SHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "MkNHouseGutter",
+    "MkNHousePlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "NHouseBGutter",
+    "NHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "false-positive",
+   "families": [
+    "InnChimney",
+    "InnPar"
+   ],
+   "pairs": 1
+  }
+ ],
+ "interpenetration_families": [
+  {
+   "class": "intentional",
+   "families": [
+    "BellPar",
+    "BellPar"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "BellPar",
+    "BellParW"
+   ],
+   "pairs": 4
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "ButtS",
+    "Tower"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "ButtN",
+    "Tower"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "CmpSEnd",
+    "GateEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "CmpNEnd",
+    "GateSeg"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "CmpSSeg",
+    "WallWalk"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "CmpNSeg",
+    "WallWalk"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "BSiteCoverQ",
+    "UbEast"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "KeepSEnd",
+    "KeepStS"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "KeepNEnd",
+    "KeepStN"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkWareESeg",
+    "MkWareSt"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkSHouseAFl",
+    "MkSHouseAPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkNHouseFl",
+    "MkNHousePlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseCFl",
+    "SHouseCPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseBFl",
+    "SHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NHouseBFl",
+    "NHouseBPlankBal"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "KeepRoof",
+    "KeepStS"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "KeepRoof",
+    "KeepStN"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkWareRoof",
+    "MkWareSt"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkSHouseABEnd",
+    "MkSHouseAEEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkSHouseAEEnd",
+    "MkSHouseAFEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkSHouseABSeg",
+    "MkSHouseAWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkSHouseAFSeg",
+    "MkSHouseAWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkNHouseBEnd",
+    "MkNHouseEEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkNHouseEEnd",
+    "MkNHouseFEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkNHouseBSeg",
+    "MkNHouseWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "MkNHouseFSeg",
+    "MkNHouseWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseCBEnd",
+    "SHouseCEEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseCEEnd",
+    "SHouseCFEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseCBSeg",
+    "SHouseCWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseCFSeg",
+    "SHouseCWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseBBEnd",
+    "SHouseBEEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseBEEnd",
+    "SHouseBFEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseBBSeg",
+    "SHouseBWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SHouseBFSeg",
+    "SHouseBWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NHouseBBEnd",
+    "NHouseBEEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NHouseBEEnd",
+    "NHouseBFEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NHouseBBSeg",
+    "NHouseBWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NHouseBFSeg",
+    "NHouseBWEnd"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "CourtPlanter",
+    "CourtTreeT"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "UbPar",
+    "UbPar"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "SYardCrB",
+    "SYardHoard"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "NYardCrB",
+    "NYardHoard"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "BellBase",
+    "CourtTreeT"
+   ],
+   "pairs": 2
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "InnEEnd",
+    "InnStE"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "InnStW",
+    "InnWEnd"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "HallStW",
+    "HallWEnd"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "HallEEnd",
+    "HallStE"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "FountBasin",
+    "FountPillar"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "HallRoof",
+    "HallStW"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "HallRoof",
+    "HallStE"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "InnRoof",
+    "InnStE"
+   ],
+   "pairs": 1
+  },
+  {
+   "class": "intentional",
+   "families": [
+    "InnRoof",
+    "InnStW"
+   ],
+   "pairs": 1
+  }
+ ],
+ "floating": [],
+ "unexplained": []
+}

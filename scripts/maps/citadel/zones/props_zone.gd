@@ -29,4 +29,5 @@ static func build() -> void:
 	K._b("PFenceA", Vector3(5.0, 0.9, 0.12), Vector3(-26.0, 0.45, 20.0), K.C_WOOD_D)
 	K._b("PFenceB", Vector3(5.0, 0.9, 0.12), Vector3(-26.0, 0.45, -18.0), K.C_WOOD_D)
 	for i in range(3):
-		BANNER_MODEL.build("PWallBan%d" % i, -59.4, 7.0, -30.0 + 20.0 * float(i), K._accent(), true)
+		# Flush with the wall skin (face at x = 59.94); it used to hang 0.5 m in front of the wall.
+		BANNER_MODEL.build("PWallBan%d" % i, -59.9, 7.0, -30.0 + 20.0 * float(i), K._accent(), true)

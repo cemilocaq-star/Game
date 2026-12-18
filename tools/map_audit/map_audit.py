@@ -194,8 +194,11 @@ def check(fresh: dict, committed_path: Path, baseline_invariants: Path) -> int:
     if committed_path.exists():
         committed = json.loads(committed_path.read_text(encoding="utf-8"))
         for key in ("collision", "los"):
-            if committed["fingerprint"][key]["sha256"] != fresh["fingerprint"][key]["sha256"]:
-                failures.append(f"{key} fingerprint differs from {committed_path.name}")
+            # Collision compares the path-independent geometry hash when the committed audit has one: the path hash
+            # changes whenever a decoration node renumbers an auto-named sibling, with no shape changed.
+            field = "geometry_sha256" if key == "collision" and "geometry_sha256" in committed["fingerprint"][key] else "sha256"
+            if committed["fingerprint"][key].get(field) != fresh["fingerprint"][key].get(field):
+                failures.append(f"{key} fingerprint ({field}) differs from {committed_path.name}")
     else:
         failures.append(f"{committed_path} is missing")
     if baseline_invariants.exists():

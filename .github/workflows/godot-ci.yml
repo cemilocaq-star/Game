@@ -284,6 +284,11 @@ jobs:
       - name: Test quality profiles
         run: timeout 90s godot --headless --path . --script tests/test_quality_profiles.gd
 
+      - name: Test map classification and z-fight bias
+        run: |
+          python3 tests/test_map_classify.py
+          timeout 120s godot --headless --path . --script tests/test_zfight_bias.gd
+
       - name: Test perf probe (?perf=1)
         run: |
           timeout 90s godot --headless --path . --script tests/test_perf_probe.gd
