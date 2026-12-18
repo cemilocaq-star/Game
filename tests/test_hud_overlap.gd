@@ -14,6 +14,7 @@ const RATIOS := {"4:3": 4.0 / 3.0, "3:2": 1.5, "16:9": 16.0 / 9.0, "18:9": 2.0, 
 ## Counts the requests the HUD would send; nothing goes over a network.
 class FakeNetwork extends "res://scripts/oxenwar_network.gd":
 	var objective_requests := 0
+	var drop_requests := 0
 	func _ready() -> void:
 		pass
 	func _process(_delta: float) -> void:
@@ -22,6 +23,8 @@ class FakeNetwork extends "res://scripts/oxenwar_network.gd":
 		pass
 	func request_objective_interact() -> void:
 		objective_requests += 1
+	func request_objective_drop() -> void:
+		drop_requests += 1
 
 var failures: Array[String] = []
 var checks := 0
@@ -240,16 +243,19 @@ func _test_objective_and_menu() -> void:
 		harness.set("active_map_index", 0)
 		harness.set("active_room_mode", "demolition")
 		harness.set("_local_team_id", "red")
-		harness.set("_objective", {"planted": false, "site": "", "fuse": 0.0, "action": "", "progress": 0.0, "result": "PLANT THE ENERGY CORE"})
+		# IP-3: only the carrier can plant, so the prompt and Use button need the server to name this peer as carrier.
+		harness.set("_local_peer_override", 7)
+		var carry_state := {"planted": false, "site": "", "fuse": 0.0, "action": "", "progress": 0.0, "result": "PLANT THE ENERGY CORE", "carrier": 7, "dropped": false, "drop_position": Vector3.ZERO}
+		harness.set("_objective", carry_state)
 		player.global_position = site + Vector3(30.0, 0.0, 0.0)
 		harness.call("_update_hud")
-		_check(label.text == "PLANT AT A OR B", "%s: attackers away from the sites see their job only (%s)" % [tag, label.text])
+		_check(label.text.begins_with("YOU CARRY THE CORE  •  PLANT AT A OR B"), "%s: the carrier sees the job and that they carry (%s)" % [tag, label.text])
 		var use: Button = harness.get("_touch_use_button")
 		if touch:
 			_check(use != null and not use.visible, "touch: no Use button away from a site")
 		player.global_position = site
 		harness.call("_update_hud")
-		_check(label.text == ("PLANT AT A OR B" if touch else "PLANT AT A OR B  •  PRESS F"), "%s: the prompt appears at a site (%s)" % [tag, label.text])
+		_check(label.text.begins_with("YOU CARRY THE CORE  •  PLANT AT A OR B") and (touch or label.text.contains("PRESS F")), "%s: the prompt appears at a site (%s)" % [tag, label.text])
 		if touch:
 			_check(use.visible, "touch: Use appears at a site")
 			use.button_down.emit()
@@ -257,6 +263,49 @@ func _test_objective_and_menu() -> void:
 			player.global_position = site + Vector3(30.0, 0.0, 0.0)
 			harness.call("_update_hud")
 			_check(not use.visible and not Input.is_action_pressed("objective_interact"), "touch: walking away hides Use and lets the action go")
+		# Somebody else carries: standing at the site does nothing for this attacker.
+		var other := carry_state.duplicate()
+		other["carrier"] = 9
+		harness.set("_objective", other)
+		player.global_position = site
+		harness.call("_update_hud")
+		_check(label.text == "ESCORT THE CORE CARRIER", "%s: a non-carrier is told to escort (%s)" % [tag, label.text])
+		if touch:
+			_check(not use.visible, "touch: no Use at a site for a non-carrier")
+			_check(not (harness.get("_touch_drop_button") as Button).visible, "touch: no Drop button for a non-carrier")
+		# The core lies near this attacker: pick-up prompt; far away: no Use.
+		var dropped := carry_state.duplicate()
+		dropped["carrier"] = 0
+		dropped["dropped"] = true
+		dropped["drop_position"] = player.global_position + Vector3(1.0, 0.0, 0.0)
+		harness.set("_objective", dropped)
+		harness.call("_update_hud")
+		_check(label.text.begins_with("CORE DROPPED  •  PICK IT UP"), "%s: a dropped core nearby offers the pick-up (%s)" % [tag, label.text])
+		if touch:
+			_check(use.visible, "touch: Use appears next to a dropped core")
+		dropped["drop_position"] = player.global_position + Vector3(25.0, 0.0, 0.0)
+		harness.set("_objective", dropped)
+		harness.call("_update_hud")
+		_check(not bool(harness.call("_can_use_objective")), "%s: far from the dropped core there is nothing to use" % tag)
+		if touch:
+			# The carrier gets a Drop button that asks the server; it goes away with the core.
+			harness.set("_objective", carry_state)
+			harness.call("_update_hud")
+			var drop_button: Button = harness.get("_touch_drop_button")
+			_check(drop_button.visible, "touch: the carrier has a Drop button")
+			drop_button.button_down.emit()
+			_check(fake.drop_requests == 1, "touch: Drop asks the server (%d requests)" % fake.drop_requests)
+			harness.set("_objective", dropped)
+			harness.call("_update_hud")
+			_check(not drop_button.visible, "touch: Drop is hidden once the core is dropped")
+		# The dropped core is drawn where the snapshot says, and only while it is dropped.
+		var snap := {"mode": "demolition", "bomb_carry": {"carrier": 0, "dropped": true, "position": Vector3(3, 1, 4)}}
+		harness.call("_update_dropped_core", snap)
+		var marker: Node3D = harness.get("_dropped_core_marker")
+		_check(marker != null and marker.global_position.distance_to(Vector3(3, 1, 4)) < 0.01 and marker.get_child_count() == 2, "%s: the dropped core is marked at the server's position with two meshes" % tag)
+		snap["bomb_carry"] = {"carrier": 7, "dropped": false, "position": Vector3.ZERO}
+		harness.call("_update_dropped_core", snap)
+		_check(harness.get("_dropped_core_marker") == null, "%s: the marker goes away when somebody carries the core" % tag)
 		harness.set("_local_team_id", "blue")
 		harness.set("_objective", {"planted": true, "site": "A", "fuse": 22.4, "action": "defuse", "progress": 1.5, "result": "ENERGY CORE PLANTED • SITE A"})
 		player.global_position = site

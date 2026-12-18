@@ -269,6 +269,9 @@ jobs:
       - name: Test Bomb Rush plant and defuse state machine
         run: timeout 45s godot --headless --path . --script tests/test_bomb_rush_objective.gd
 
+      - name: Test Energy Core carry, drop, pick-up and fuzz
+        run: timeout 90s godot --headless --path . --script tests/test_bomb_carry.gd
+
       - name: Test Energy Core budget, states and clients agreeing
         run: timeout 45s godot --headless --path . --script tests/test_energy_core.gd
 

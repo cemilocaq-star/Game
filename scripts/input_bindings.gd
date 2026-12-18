@@ -3,6 +3,7 @@ extends RefCounted
 static func ensure() -> void:
 	_add_key_action("throw_grenade", KEY_G)
 	_add_key_action("objective_interact", KEY_F)
+	_add_key_action("objective_drop", KEY_H)
 	_add_key_action("match_ready", KEY_ENTER)
 	_add_key_action("match_ready", KEY_F4)
 	_add_key_action("weapon_next", KEY_E)

@@ -22,6 +22,8 @@ const OX_TOWN := preload("res://scripts/ox/ox_town.gd")
 const NOTICE_CENTER := preload("res://scripts/ui/notice_center.gd")
 ## How close (m) to a site or the planted core the "plant / defuse" prompt appears; the server checks 3.0.
 const OBJECTIVE_REACH := 3.2
+## A little more than the server's BombCarry.PICKUP_RANGE (2.5): the button shows when the request can succeed.
+const CORE_PICKUP_REACH := 2.3
 var _sunshine_fx: Node3D
 var _stampede_fx: Node3D
 ## Clock, bell, tower crests and tribune crowd of the Citadel (client-only decoration, see scripts/ox/ox_town.gd).
@@ -287,6 +289,9 @@ var lobby_button: Button
 var lobby_panel: Control
 var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
+var _touch_drop_button: Button
+var _local_peer_override := 0
+var _dropped_core_marker: Node3D
 var _last_touch_jump_ms := 0
 var _grenade_used_ms := -100000
 ## Round-based competitive match state from the server (CompetitiveMatch.to_dict), the local bank and loadout.
@@ -833,7 +838,9 @@ func _on_network_room_state(state: Dictionary) -> void:
 				COMBAT_FX_SCRIPT.grenade_explosion(self, MAP_WORLD_SCRIPT.objective_site(active_map_index, blast_site) + Vector3.UP * 0.5)
 			_last_objective_result = result
 			_objective = {"planted": planted, "site": str(state.get("bomb_site", "")), "fuse": float(state.get("bomb_fuse", 0.0)),
-				"action": str(state.get("objective_action", "")), "progress": float(state.get("objective_progress", 0.0)), "result": result}
+				"action": str(state.get("objective_action", "")), "progress": float(state.get("objective_progress", 0.0)), "result": result,
+				"carrier": int((state.get("bomb_carry", {}) as Dictionary).get("carrier", 0)), "dropped": bool((state.get("bomb_carry", {}) as Dictionary).get("dropped", false)),
+				"drop_position": (state.get("bomb_carry", {}) as Dictionary).get("position", Vector3.ZERO)}
 			if active_room_mode == "competitive":
 				_comp_phase_left = round_left
 		else:
@@ -920,7 +927,11 @@ func _bomb_line() -> String:
 		return result
 	match _local_team_id:
 		"red":
-			return "PLANT AT A OR B" + prompt
+			if _local_carries_core():
+				return "YOU CARRY THE CORE  •  PLANT AT A OR B" + prompt + ("" if UI_PLATFORM.is_touch() else "  •  H DROPS")
+			if bool(_objective.get("dropped", false)):
+				return "CORE DROPPED  •  PICK IT UP" + prompt
+			return "ESCORT THE CORE CARRIER" if int(_objective.get("carrier", 0)) > 0 else "PLANT AT A OR B"
 		"blue":
 			return "DEFEND A AND B"
 	return ""
@@ -941,19 +952,97 @@ func _can_use_objective() -> bool:
 		return _local_team_id == "blue" and at.distance_to(site) <= OBJECTIVE_REACH
 	if _local_team_id != "red":
 		return false
+	if bool(_objective.get("dropped", false)):
+		return at.distance_to(_objective.get("drop_position", Vector3.ZERO)) <= CORE_PICKUP_REACH
+	if not _local_carries_core():
+		return false
 	for site_name in ["A", "B"]:
 		if at.distance_to(MAP_WORLD_SCRIPT.objective_site(active_map_index, site_name) + above) <= OBJECTIVE_REACH:
 			return true
 	return false
 
 
-## F and the phone's Use button: ask the server to plant or defuse.
+## True while the server says this player carries the Energy Core (the server decides; this only mirrors it).
+func _local_carries_core() -> bool:
+	var carrier := int(_objective.get("carrier", 0))
+	return is_instance_valid(network) and network.is_authenticated and carrier > 0 and carrier == _local_peer_id()
+
+
+## This client's peer id; `_local_peer_override` is a hook so HUD tests can play a peer without a connection.
+func _local_peer_id() -> int:
+	if _local_peer_override > 0:
+		return _local_peer_override
+	return multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+
+
+## H and the phone's Drop button: ask the server to put the core down.
+func _request_core_drop() -> void:
+	if _local_carries_core():
+		network.request_objective_drop()
+
+
+## F and the phone's Use button: ask the server to plant, defuse or pick the core up.
 func _request_objective() -> void:
 	if is_instance_valid(network) and network.is_authenticated:
 		network.request_objective_interact()
 
 
+## A dropped Energy Core lies on the floor as a glowing orb with a tall beam so attackers can find it. Two meshes,
+## only while the server says it is dropped; its place comes from the snapshot, never from the client.
+func _update_dropped_core(state: Dictionary) -> void:
+	var carry: Dictionary = state.get("bomb_carry", {})
+	var dropped := bool(carry.get("dropped", false)) and str(state.get("mode", "")) in ["demolition", "competitive"]
+	if not dropped:
+		if is_instance_valid(_dropped_core_marker):
+			_dropped_core_marker.queue_free()
+		_dropped_core_marker = null
+		return
+	var at: Vector3 = carry.get("position", Vector3.ZERO)
+	if not is_instance_valid(_dropped_core_marker):
+		_dropped_core_marker = Node3D.new()
+		_dropped_core_marker.name = "DroppedCore"
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = UI_THEME.WARM
+		glow.emission_enabled = true
+		glow.emission = UI_THEME.WARM
+		glow.emission_energy_multiplier = 2.0
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var orb := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.24
+		sphere.height = 0.48
+		sphere.radial_segments = 12
+		sphere.rings = 6
+		orb.mesh = sphere
+		orb.material_override = glow
+		orb.position.y = 0.35
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dropped_core_marker.add_child(orb)
+		var beam_material := StandardMaterial3D.new()
+		beam_material.albedo_color = Color(UI_THEME.WARM, 0.28)
+		beam_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var beam := MeshInstance3D.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.07
+		tube.bottom_radius = 0.07
+		tube.height = 9.0
+		tube.radial_segments = 6
+		tube.rings = 1
+		tube.cap_top = false
+		tube.cap_bottom = false
+		beam.mesh = tube
+		beam.material_override = beam_material
+		beam.position.y = 4.5
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dropped_core_marker.add_child(beam)
+		add_child(_dropped_core_marker)
+	_dropped_core_marker.global_position = at
+
+
 func _update_objective_core(state: Dictionary) -> void:
+	_update_dropped_core(state)
 	# The Energy Core's look comes only from the room snapshot (planting, armed, defusing, defused); see
 	# scripts/objective/energy_core_visual.gd. Phones get no dynamic light, only the glow quad and ground ring.
 	var phase: String = ENERGY_CORE_VISUAL.phase_of(state) if str(state.get("mode", "")) in ["demolition", "competitive"] else ENERGY_CORE_VISUAL.PHASE_HIDDEN
@@ -1569,6 +1658,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("objective_interact") and is_instance_valid(network) and network.is_authenticated:
 		_request_objective()
+	if event.is_action_pressed("objective_drop"):
+		_request_core_drop()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
@@ -2548,6 +2639,12 @@ func _build_touch_controls(root: Control) -> void:
 	GAME_HUD.place(use_button, 0.5, 1.0, -m * 0.7, -(96.0 + gap + m), m * 1.4, m)
 	use_button.visible = false
 	_touch_use_button = use_button
+	# The carrier can also put the core down: a small button left of Use, shown only while carrying.
+	_add_touch_button(root, "objective_drop", "interact", "Drop", Vector2(0.0, 0.0), Vector2(m * 1.1, m), false, UI_THEME.ACCENT)
+	var drop_button: Button = root.find_child("Touch_objective_drop", false, false)
+	GAME_HUD.place(drop_button, 0.5, 1.0, -m * 0.7 - gap - m * 1.1, -(96.0 + gap + m), m * 1.1, m)
+	drop_button.visible = false
+	_touch_drop_button = drop_button
 	# Two small switches in the top-right corner, under the system icons.
 	var row_top := m + 26.0
 	var row_x := edge
@@ -2588,7 +2685,7 @@ func _on_touch_jump_down() -> void:
 func _release_all_touch_actions() -> void:
 	if is_instance_valid(_touch_aim_button) and _touch_aim_button.button_pressed:
 		_touch_aim_button.button_pressed = false
-	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "dash", "sprint", "slide", "fire", "throw_grenade", "objective_interact"]:
+	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "dash", "sprint", "slide", "fire", "throw_grenade", "objective_interact", "objective_drop"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
@@ -2715,6 +2812,8 @@ func _add_touch_button(root: Control, action: String, icon: String, caption: Str
 		if action == "objective_interact":
 			# Input.action_press() raises no input event, so _unhandled_input never sees this button.
 			button.button_down.connect(_request_objective)
+		if action == "objective_drop":
+			button.button_down.connect(_request_core_drop)
 		if action == "jump":
 			button.button_down.connect(_on_touch_jump_down)
 		if action == "fire":
@@ -3110,5 +3209,13 @@ func _update_hud() -> void:
 				Input.action_release("objective_interact")
 				if _touch_use_button.has_method("release"):
 					_touch_use_button.call("release")
+	if is_instance_valid(_touch_drop_button):
+		var can_drop := _local_carries_core() and waiting.is_empty() and not bool(_objective.get("planted", false))
+		if _touch_drop_button.visible != can_drop:
+			_touch_drop_button.visible = can_drop
+			if not can_drop:
+				Input.action_release("objective_drop")
+				if _touch_drop_button.has_method("release"):
+					_touch_drop_button.call("release")
 	if is_instance_valid(lobby_button):
 		lobby_button.badge = UI_THEME.OK if is_instance_valid(network) and network.is_authenticated else UI_THEME.WARM

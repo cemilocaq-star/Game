@@ -21,6 +21,9 @@ var _room_code := ""
 var _match: Dictionary = {}
 var _phases_seen: Array[String] = []
 var _local: Dictionary = {}
+var _carry: Dictionary = {}
+var _carry_ever_mine_while_blue := false
+var _my_peer := 0
 var _others: Dictionary = {}
 var _other_peer := -1
 var _fx: Array = []
@@ -150,6 +153,10 @@ func _tick() -> void:
 func _on_room_state(state: Dictionary) -> void:
 	if not str(state.get("code", "")).is_empty():
 		_room_code = str(state.code)
+	if state.has("bomb_carry"):
+		_carry = state["bomb_carry"]
+		if role == "B" and int(_carry.get("carrier", 0)) == net.multiplayer.get_unique_id():
+			_carry_ever_mine_while_blue = true
 	if state.has("match"):
 		_match = state["match"]
 		if _phases_seen.is_empty() or _phases_seen[-1] != _phase():
@@ -238,6 +245,7 @@ func _run_red() -> void:
 	net.request_buy_weapon("smg")
 	await _wait(0.5)
 	_check(not _owned().has("smg"), "buying is closed in a live round")
+	await _check_carry_red()
 	aim = await _face_other()
 	fx_before = _fx.size()
 	net.request_blaster_fire("revolver", aim, false)
@@ -269,6 +277,30 @@ func _run_red() -> void:
 	_note("phases %s money %d shots %d" % [str(_phases_seen), _money(), shots])
 
 
+## IP-3 over the wire: the only attacker carries the core, malformed requests change nothing, the carrier drops it
+## and picks it up again, and the snapshot tells everybody where it is.
+func _check_carry_red() -> void:
+	var me: int = net.multiplayer.get_unique_id()
+	_check(await _wait_until(func(): return int(_carry.get("carrier", 0)) == me, 3.0), "the only attacker carries the Energy Core in the live round: %s" % str(_carry))
+	_check(not bool(_carry.get("dropped", true)), "and it is not on the ground")
+	# Malformed requests: wrong argument counts and types must not crash the server or change the state.
+	net.rpc_id(1, "_server_objective_drop", 123, "junk", Vector3(NAN, 0, 0))
+	net.rpc_id(1, "_server_objective_interact", {"x": 1})
+	net.rpc_id(1, "_server_objective_drop", null)
+	await _wait(0.6)
+	_check(int(_carry.get("carrier", 0)) == me and not bool(_carry.get("dropped", true)), "malformed carry requests changed nothing: %s" % str(_carry))
+	var here: Vector3 = _local.position
+	net.request_objective_drop()
+	_check(await _wait_until(func(): return bool(_carry.get("dropped", false)), 3.0), "the carrier's drop request puts the core on the ground")
+	_check(int(_carry.get("carrier", -1)) == 0, "nobody carries it then")
+	_check(_flat_distance(_carry.get("position", Vector3.ZERO), here) < 1.5, "it lies where the carrier stood: %s vs %s" % [str(_carry.get("position")), str(here)])
+	net.request_objective_drop()
+	await _wait(0.4)
+	_check(bool(_carry.get("dropped", false)), "dropping twice does nothing")
+	net.request_objective_interact()
+	_check(await _wait_until(func(): return int(_carry.get("carrier", 0)) == me and not bool(_carry.get("dropped", true)), 3.0), "the same key picks it up again within range")
+
+
 func _run_blue() -> void:
 	_check_freeze_start()
 	_check(str(_local.get("team_id", "")) == "blue", "the second player is blue")
@@ -280,6 +312,12 @@ func _run_blue() -> void:
 	_check(_flat_distance(_local.position, start) < 0.3, "I cannot walk during freeze time either")
 	# Stand still through the live round; the red player shoots me.
 	_check(await _wait_until(func(): return _phase() == COMP.PHASE_LIVE, COMP.FREEZE_SECONDS + 3.0), "freeze time ended in a live round")
+	# A defender asks for everything the carrier can do: nothing may come of it.
+	for _i in range(6):
+		net.request_objective_drop()
+		net.request_objective_interact()
+		await _wait(0.2)
+	_check(not _carry_ever_mine_while_blue, "a defender never ends up carrying the core")
 	var walked_from: Vector3 = _local.position
 	Input.action_press("move_right")
 	await _wait(0.4)
@@ -287,6 +325,7 @@ func _run_blue() -> void:
 	_check(_flat_distance(_local.position, walked_from) > 0.5, "in the live round walking works again")
 	_check(await _wait_until(func(): return bool(_local.get("dead", false)), 25.0), "I was killed in the live round")
 	_check(await _wait_until(func(): return _phase() == COMP.PHASE_ROUND_END, 3.0), "the round ended")
+	_check(not _carry_ever_mine_while_blue, "still: no carry for a defender at any point")
 	_check(not _kill_feed.is_empty() and str(_kill_feed[0][1]) == "TestB", "the kill feed names me as the victim")
 	var expected := COMP.START_MONEY + COMP.loss_reward(1)
 	_check(await _wait_until(func(): return _money() == expected, 2.0), "loss bonus: expected %d, got %d" % [expected, _money()])

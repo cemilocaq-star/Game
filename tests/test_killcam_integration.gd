@@ -119,6 +119,11 @@ func _release_game() -> void:
 		game.queue_free()
 	for frame in range(4):
 		await process_frame
+	# The audio thread drops a stopped playback on its next mix, and pending timers of the freed game finish: give
+	# both a moment of real time so nothing is still alive when the engine shuts down.
+	await create_timer(0.5).timeout
+	for frame in range(2):
+		await process_frame
 
 
 func _finish() -> void:

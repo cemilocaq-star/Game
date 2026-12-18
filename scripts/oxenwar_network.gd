@@ -34,6 +34,7 @@ const XP_ROUND_WIN := 100
 const XP_MATCH_CAP := 50000
 const FULL_STATE_EVERY := 10 # every Nth snapshot carries the slow fields (names, colours, xp...); the rest only the fast ones
 const NET_SYNC := preload("res://scripts/net_sync.gd")
+const BOMB_CARRY := preload("res://scripts/objective/bomb_carry.gd")
 const WEAPON_FEEL := preload("res://scripts/weapon_feel.gd")
 const ROOM_GRACE_SECONDS := 30.0
 const ROUND_SECONDS := 300.0
@@ -508,7 +509,10 @@ func request_objective_interact() -> void:
 func _server_objective_interact() -> void:
 	if not multiplayer.is_server():
 		return
-	var peer_id := multiplayer.get_remote_sender_id()
+	_objective_interact_for(multiplayer.get_remote_sender_id())
+
+## The rules of one interact request (plant / defuse / pick up); the RPC above only supplies the sender.
+func _objective_interact_for(peer_id: int) -> void:
 	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
 		return
 	var user_id := str(_peer_users[peer_id])
@@ -530,7 +534,14 @@ func _server_objective_interact() -> void:
 			return
 		room.objective_action = "defuse"
 	else:
-		if team != "red":
+		if team != BOMB_CARRY.ATTACKER_TEAM:
+			return
+		# A dropped core is picked up with the same key; only the carrier can start a plant.
+		if BOMB_CARRY.is_dropped(room):
+			if BOMB_CARRY.try_pickup(room, _server_players, peer_id):
+				_rooms[room_code] = room
+			return
+		if not BOMB_CARRY.may_plant(room, peer_id):
 			return
 		var site_map := int(room.get("map_index", 0))
 		var site_a: Vector3 = ARENA_LAYOUT.objective_site(site_map, "A") + Vector3(0.0, 1.5, 0.0)
@@ -544,9 +555,38 @@ func _server_objective_interact() -> void:
 	room.objective_progress = 0.0
 	_rooms[room_code] = room
 
+func request_objective_drop() -> void:
+	if is_authenticated and not is_dedicated_server:
+		rpc_id(1, "_server_objective_drop")
+
+## The carrier puts the Energy Core down where they stand (the same rules as the pick-up: server only decides).
+@rpc("any_peer", "call_remote", "reliable")
+func _server_objective_drop() -> void:
+	if not multiplayer.is_server():
+		return
+	_objective_drop_for(multiplayer.get_remote_sender_id())
+
+func _objective_drop_for(peer_id: int) -> void:
+	if not _peer_users.has(peer_id) or not _server_players.has(peer_id):
+		return
+	var room_code := str(_user_rooms.get(str(_peer_users[peer_id]), ""))
+	if room_code.is_empty() or not _rooms.has(room_code):
+		return
+	var room: Dictionary = _rooms[room_code]
+	if not is_objective_mode(str(room.get("mode", ""))) or bool(room.get("round_finished", false)) or room_in_prematch(room):
+		return
+	if room.has("match") and str(room["match"].phase) != COMPETITIVE_MATCH.PHASE_LIVE:
+		return
+	if BOMB_CARRY.try_drop(room, _server_players, peer_id):
+		room.objective_interactor = 0
+		room.objective_action = ""
+		room.objective_progress = 0.0
+		_rooms[room_code] = room
+
 func _server_step_objective(room_code: String, room: Dictionary, delta: float) -> Dictionary:
 	if not is_objective_mode(str(room.get("mode", ""))) or bool(room.get("round_finished", false)):
 		return room
+	BOMB_CARRY.step(room, _server_players)
 	var red_alive := 0
 	var blue_alive := 0
 	var red_total := 0
@@ -599,7 +639,7 @@ func _server_step_objective(room_code: String, room: Dictionary, delta: float) -
 		valid = bool(room.get("bomb_planted", false)) and str(actor.team_id) == "blue" and actor.global_position.distance_to(planted_position) <= 3.0
 	else:
 		var site: Vector3 = ARENA_LAYOUT.objective_site(int(room.get("map_index", 0)), "A" if action == "plant_a" else "B") + Vector3(0.0, 1.5, 0.0)
-		valid = not bool(room.get("bomb_planted", false)) and str(actor.team_id) == "red" and actor.global_position.distance_to(site) <= 3.0
+		valid = not bool(room.get("bomb_planted", false)) and str(actor.team_id) == "red" and actor.global_position.distance_to(site) <= 3.0 and BOMB_CARRY.may_plant(room, peer_id)
 	if not valid:
 		room.objective_interactor = 0
 		room.objective_action = ""
@@ -1775,6 +1815,7 @@ static func _initial_round_left(mode: String) -> float:
 func _new_room(code: String, owner_uid: String, public_room: bool, mode: String = "ffa", map_index: int = 4) -> Dictionary:
 	map_index = ARENA_LAYOUT.sanitize_map(map_index)
 	var room := _new_room_base(code, owner_uid, public_room, mode, map_index)
+	BOMB_CARRY.fresh(room)
 	if prematch_enabled:
 		room["prematch"] = PRE_MATCH.new()
 	if _sanitize_mode(mode) == "competitive":
@@ -2315,6 +2356,7 @@ func _reset_round_state(room: Dictionary) -> void:
 	room.objective_interactor = 0
 	room.objective_action = ""
 	room.objective_progress = 0.0
+	BOMB_CARRY.assign(room, _server_players)
 	room.hill_control = 0.0
 	room.hill_points_red = 0.0
 	room.hill_points_blue = 0.0
@@ -2459,6 +2501,7 @@ func _comp_prepare_round(code: String, room: Dictionary) -> Dictionary:
 	room.objective_action = ""
 	room.objective_progress = 0.0
 	room["comp_planted"] = false
+	BOMB_CARRY.fresh(room) # the core is handed out by the first live tick, after everybody is back on a spawn
 	room.grenades = []
 	room.round_id = str(Time.get_unix_time_from_system()) + "-" + code + "-r" + str(int(room.match.round_no))
 	var slots := {"red": 0, "blue": 0}
@@ -2775,7 +2818,7 @@ func _broadcast_snapshot(code: String) -> void:
 		var peer_id := int(room.members[user_id])
 		if peer_id > 0:
 			rpc_id(peer_id, "_client_receive_snapshot", states, str(room.event_id),
-				float(room.event_left), float(room.round_left), str(room.code), str(room.mode), float(room.hill_control), float(room.hill_points_red), float(room.hill_points_blue), bool(room.get("bomb_planted", false)), str(room.get("bomb_site", "")), float(room.get("bomb_fuse", 0.0)), float(room.get("objective_progress", 0.0)), str(room.get("objective_action", "")), str(room.get("objective_result", "PLANT THE ENERGY CORE")), _meme_snapshot(room))
+				float(room.event_left), float(room.round_left), str(room.code), str(room.mode), float(room.hill_control), float(room.hill_points_red), float(room.hill_points_blue), bool(room.get("bomb_planted", false)), str(room.get("bomb_site", "")), float(room.get("bomb_fuse", 0.0)), float(room.get("objective_progress", 0.0)), str(room.get("objective_action", "")), str(room.get("objective_result", "PLANT THE ENERGY CORE")), _meme_snapshot(room), BOMB_CARRY.public_state(room))
 
 func _broadcast_room_state(code: String) -> void:
 	if not _rooms.has(code):
@@ -2926,7 +2969,7 @@ func _client_room_invite(owner_name: String, room_code: String) -> void:
 		invite_received.emit(owner_name, room_code)
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: float, round_left: float, room_code: String, mode: String, hill_control: float, hill_points_red: float, hill_points_blue: float, bomb_planted: bool, bomb_site: String, bomb_fuse: float, objective_progress: float, objective_action: String, objective_result: String, meme: Dictionary = {}) -> void:
+func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: float, round_left: float, room_code: String, mode: String, hill_control: float, hill_points_red: float, hill_points_blue: float, bomb_planted: bool, bomb_site: String, bomb_fuse: float, objective_progress: float, objective_action: String, objective_result: String, meme: Dictionary = {}, bomb_carry: Dictionary = {}) -> void:
 	if multiplayer.is_server():
 		return
 	# The reliable roster selects the active room. An in-flight snapshot from
@@ -2958,8 +3001,15 @@ func _client_receive_snapshot(states: Dictionary, event_id: String, event_left: 
 		"round_left": round_left, "mode": mode,
 		"hill_control": hill_control, "hill_points_red": hill_points_red, "hill_points_blue": hill_points_blue,
 		"bomb_planted": bomb_planted, "bomb_site": bomb_site, "bomb_fuse": bomb_fuse,
-		"objective_progress": objective_progress, "objective_action": objective_action, "objective_result": objective_result
+		"objective_progress": objective_progress, "objective_action": objective_action, "objective_result": objective_result,
+		"bomb_carry": _sanitize_carry(bomb_carry)
 	})
+
+## The carry dictionary as the server sent it, reduced to the three fields with the right types.
+static func _sanitize_carry(raw: Dictionary) -> Dictionary:
+	var position = raw.get("position", Vector3.ZERO)
+	return {"carrier": int(raw.get("carrier", 0)) if raw.get("carrier", 0) is int else 0, "dropped": bool(raw.get("dropped", false)) if raw.get("dropped", false) is bool else false,
+		"position": position if position is Vector3 and (position as Vector3).is_finite() else Vector3.ZERO}
 
 @rpc("authority", "call_remote", "reliable")
 func _client_peer_left(peer_id: int) -> void:
