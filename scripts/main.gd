@@ -2575,7 +2575,7 @@ func _apply_map_variant() -> void:
 		get_viewport().use_occlusion_culling = OS.get_environment("OXENWAR_OCCLUSION") != "0"
 		# Water and waterfalls are client-side visuals with their own shaders; the merge below leaves them alone.
 		# Ripple follows the quality tier (graphics_manager.gd); phones never get it.
-		preload("res://scripts/maps/water_visuals.gd").apply(map_root, not bool(graphics.settings().water_ripple))
+		preload("res://scripts/maps/water_visuals.gd").apply(map_root, not bool(graphics.settings().water_ripple), float(graphics.settings().water_detail_range))
 		# Plinth and cornice: render-only pieces that the merge below folds into the walls' own batches.
 		preload("res://scripts/maps/trim_visuals.gd").apply(map_root, int(graphics.settings().trim))
 		# Water sound and pooled spray; the limits follow the quality tier, also when it changes mid-match.

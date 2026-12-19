@@ -89,7 +89,7 @@ func _check_model(model_name: String) -> void:
 	_check(body != null and body.skin != null and body.mesh != null and body.mesh.get_surface_count() >= 2 and body.mesh.get_surface_count() <= 3, "%s soldier body is one skinned mesh with %d surfaces" % [model_name, body.mesh.get_surface_count() if body != null else 0])
 	var stray := 0
 	for child in avatar.skeleton.get_children():
-		if child is MeshInstance3D and child != body:
+		if child is MeshInstance3D and child != body and not String(child.name).begins_with(SOLDIER.BODY_NAME + "_LOD"):
 			stray += 1
 	_check(stray == 0, "%s keeps no leftover fantasy mesh (%d)" % [model_name, stray])
 	var foot := avatar.skeleton.find_bone("foot.r")

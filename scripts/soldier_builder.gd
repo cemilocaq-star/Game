@@ -57,6 +57,9 @@ const STYLES := {
 
 const ATTACH_PREFIX := "Soldier_"
 const BODY_NAME := "SoldierBody"
+## Distances (metres) where the body mesh switches: full detail up to the first, silhouette beyond the last.
+const LOD_RANGES := [22.0, 55.0]
+const LOD_LEVELS := 3
 const HEAD_SCALE_NODE := "HeadScale"
 
 ## look -> {mesh, kinds, parts, body_tubes, triangles, vertices}; one mesh per look is shared by every soldier.
@@ -71,17 +74,19 @@ static func look_for_outfit(outfit_id: String) -> String:
 
 
 ## The shared geometry of a look (built once, then cached). Also what the mesh tests inspect.
-static func mesh_data(skeleton: Skeleton3D, look: String) -> Dictionary:
-	if _mesh_cache.has(look):
-		return _mesh_cache[look]
+static func mesh_data(skeleton: Skeleton3D, look: String, lod: int = 0) -> Dictionary:
+	var cache_key := look if lod == 0 else "%s#lod%d" % [look, lod]
+	if _mesh_cache.has(cache_key):
+		return _mesh_cache[cache_key]
 	var kit := KIT.new()
+	kit.lod = lod
 	LOOKS_BUILDER.build(kit, skeleton, look, STYLES[look])
 	var result: Dictionary = kit.finish()
 	result["parts"] = kit.parts
 	result["body_tubes"] = kit.body_tubes
 	result["triangles"] = kit.triangle_count()
 	result["vertices"] = kit.vertex_count()
-	_mesh_cache[look] = result
+	_mesh_cache[cache_key] = result
 	return result
 
 
@@ -103,22 +108,30 @@ static func build(skeleton: Skeleton3D, outfit_id: String, team_color: Color) ->
 	var style: Dictionary = STYLES[look]
 	var ctx := {"skeleton": skeleton, "style": style, "team": team_color, "look": look, "mats": {}, "team_mats": [], "count": 0, "attach": {}}
 	var data := mesh_data(skeleton, look)
-	var body := MeshInstance3D.new()
-	body.name = BODY_NAME
-	body.mesh = data.mesh
-	body.skeleton = NodePath("..")
-	body.skin = skeleton.create_skin_from_rest_transforms()
-	body.extra_cull_margin = 0.3
-	skeleton.add_child(body)
+	# Real mesh LOD chain: three separate skinned meshes of the same look, exactly one of them drawn at any distance
+	# (visibility ranges). Level 0 is the full body, 1 drops straps and buckles and uses fewer ring segments, 2 is the silhouette.
+	var skin := skeleton.create_skin_from_rest_transforms()
+	for level in range(LOD_LEVELS):
+		var level_data := data if level == 0 else mesh_data(skeleton, look, level)
+		var body := MeshInstance3D.new()
+		body.name = BODY_NAME if level == 0 else "%s_LOD%d" % [BODY_NAME, level]
+		body.mesh = level_data.mesh
+		body.skeleton = NodePath("..")
+		body.skin = skin
+		body.extra_cull_margin = 0.3
+		body.visibility_range_begin = 0.0 if level == 0 else float(LOD_RANGES[level - 1])
+		body.visibility_range_end = float(LOD_RANGES[level]) if level < LOD_LEVELS - 1 else 0.0
+		skeleton.add_child(body)
+		var level_kinds: Array = level_data.kinds
+		for surface in level_kinds.size():
+			match int(level_kinds[surface]):
+				0:
+					body.set_surface_override_material(surface, _atlas_material(look, style))
+				1:
+					body.set_surface_override_material(surface, _glow_material(look, style))
+				2:
+					body.set_surface_override_material(surface, _team_mat(ctx, 0.1, 0.5))
 	var kinds: Array = data.kinds
-	for surface in kinds.size():
-		match int(kinds[surface]):
-			0:
-				body.set_surface_override_material(surface, _atlas_material(look, style))
-			1:
-				body.set_surface_override_material(surface, _glow_material(look, style))
-			2:
-				body.set_surface_override_material(surface, _team_mat(ctx, 0.1, 0.5))
 	ctx.count = kinds.size()
 	_face(ctx)
 	skeleton.set_meta("team_materials", ctx.team_mats)
@@ -348,6 +361,22 @@ static func _team_mat(ctx: Dictionary, metallic: float, roughness: float) -> Sta
 	material.emission_energy_multiplier = 0.5
 	(ctx.team_mats as Array).append(material)
 	return material
+
+
+## Re-times the body LOD chain: `scale` 1 = the normal ranges, below 1 = the levels switch closer (low quality). Cheap; only writes on change.
+static func set_lod_scale(skeleton: Skeleton3D, scale: float) -> void:
+	if skeleton == null:
+		return
+	for level in range(LOD_LEVELS):
+		var body := skeleton.get_node_or_null(BODY_NAME if level == 0 else "%s_LOD%d" % [BODY_NAME, level]) as MeshInstance3D
+		if body == null:
+			continue
+		var begin := 0.0 if level == 0 else float(LOD_RANGES[level - 1]) * scale
+		var end := float(LOD_RANGES[level]) * scale if level < LOD_LEVELS - 1 else 0.0
+		if not is_equal_approx(body.visibility_range_begin, begin):
+			body.visibility_range_begin = begin
+		if not is_equal_approx(body.visibility_range_end, end):
+			body.visibility_range_end = end
 
 
 ## Recolours every team-coloured part (arm bands, chest stripe, pack flag, visor trim, crest) of a built soldier.

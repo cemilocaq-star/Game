@@ -60,6 +60,9 @@ func _triangles(skeleton: Node) -> Dictionary:
 		var mesh := (node as MeshInstance3D).mesh
 		if mesh == null:
 			continue
+		# The body's LOD chain holds three meshes of which one is drawn at a time: count the full-detail (near) one only.
+		if String(node.name).begins_with(AVATAR.SOLDIER.BODY_NAME + "_LOD"):
+			continue
 		var visible_now := (node as MeshInstance3D).is_visible_in_tree()
 		for s in range(mesh.get_surface_count()):
 			var arrays := mesh.surface_get_arrays(s)

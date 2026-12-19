@@ -201,6 +201,8 @@ func update_now(listener: Vector3, tracer: Callable) -> void:
 
 
 func _aim(system: CPUParticles3D, source: Dictionary) -> void:
+	if not SPRAY.has(source.kind):
+		return
 	var spec: Dictionary = SPRAY[source.kind]
 	system.global_position = source.position
 	system.initial_velocity_min = float((spec.velocity as Vector2).x)

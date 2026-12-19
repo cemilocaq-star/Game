@@ -278,6 +278,9 @@ jobs:
       - name: Test water sound and pooled spray (tier limits, sound paths, seamless loops)
         run: timeout 90s godot --headless --path . --script tests/test_water_effects.gd
 
+      - name: Test LOD chains (water twins and ranges, spray pool reach)
+        run: timeout 90s godot --headless --path . --script tests/test_lod_chains.gd
+
       - name: Test Energy Core budget, states and clients agreeing
         run: timeout 45s godot --headless --path . --script tests/test_energy_core.gd
 

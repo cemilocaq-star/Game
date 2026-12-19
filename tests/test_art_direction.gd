@@ -17,7 +17,8 @@ const CAPSULE_HEIGHT := 1.8
 const MAX_BODY_TRIANGLES := 6500
 const MAX_RING_TRIANGLES := 400
 const MAX_FIGURE_TRIANGLES := 9500 ## near: body + team ring + the face parts (eyes, rims, pupils, brows)
-const MAX_FAR_FIGURE_TRIANGLES := 7000 ## beyond the face LOD distance the face parts are off
+const MAX_FAR_FIGURE_TRIANGLES := 3000 ## beyond the second LOD range: silhouette body, face parts off, team ring
+const MAX_MID_FIGURE_TRIANGLES := 6600 ## between the LOD ranges: simplified body + ring + the face parts (they stay to 70 m)
 const MIN_TEAM_AREA_SHARE := 0.02
 
 var failures: Array[String] = []
@@ -42,17 +43,59 @@ static func _surface_area(mesh: ArrayMesh, surface: int) -> float:
 	return area
 
 
-func _triangles(node: Node) -> int:
+## Triangles drawn for a viewer `distance` metres away: visibility ranges (the body's LOD chain) are honoured.
+func _triangles(node: Node, distance: float = 0.0) -> int:
 	var total := 0
 	for n in node.find_children("*", "MeshInstance3D", true, false):
-		var mesh := (n as MeshInstance3D).mesh
-		if mesh == null or not (n as MeshInstance3D).is_visible_in_tree() or n.is_queued_for_deletion():
+		var instance := n as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null or not instance.is_visible_in_tree() or n.is_queued_for_deletion():
+			continue
+		if distance < instance.visibility_range_begin or (instance.visibility_range_end > 0.0 and distance >= instance.visibility_range_end):
 			continue
 		for s in range(mesh.get_surface_count()):
 			var arrays := mesh.surface_get_arrays(s)
 			var idx = arrays[Mesh.ARRAY_INDEX]
 			total += (idx.size() if idx != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	return total
+
+
+## The body's LOD chain: ranges tile the distance axis without gaps or overlaps (exactly one body mesh is drawn at any distance),
+## every level keeps the team surface, the skin and the overall size, and the shared look materials.
+func _lod_checks(avatar: Node3D, look: String, data: Dictionary) -> void:
+	var bodies: Array[MeshInstance3D] = []
+	for child in avatar.skeleton.get_children():
+		if child is MeshInstance3D and String(child.name).begins_with(SOLDIER.BODY_NAME):
+			bodies.append(child)
+	_check(bodies.size() == SOLDIER.LOD_LEVELS, "%s: %d body LOD meshes (got %d)" % [look, SOLDIER.LOD_LEVELS, bodies.size()])
+	for distance in [0.0, 1.0, 10.0, 21.9, 22.0, 30.0, 54.9, 55.0, 90.0, 400.0]:
+		var drawn := 0
+		for body in bodies:
+			if distance >= body.visibility_range_begin and (body.visibility_range_end <= 0.0 or distance < body.visibility_range_end):
+				drawn += 1
+		_check(drawn == 1, "%s: exactly one body mesh at %.1f m (got %d)" % [look, distance, drawn])
+	avatar.set_face_distance(10.0, true)
+	_check(is_equal_approx(bodies[1].visibility_range_begin, float(SOLDIER.LOD_RANGES[0]) * 0.6) and is_equal_approx(bodies[2].visibility_range_begin, float(SOLDIER.LOD_RANGES[1]) * 0.6), "%s: low quality moves the LOD ranges closer" % look)
+	avatar.set_face_distance(10.0, false)
+	_check(is_equal_approx(bodies[1].visibility_range_begin, float(SOLDIER.LOD_RANGES[0])), "%s: normal quality restores the ranges" % look)
+	var reference := (bodies[0].mesh as ArrayMesh).get_aabb()
+	var previous_triangles := 1 << 30
+	for body in bodies:
+		var mesh := body.mesh as ArrayMesh
+		var has_team := false
+		var tris := 0
+		for surface in range(mesh.get_surface_count()):
+			var material := body.get_surface_override_material(surface) as StandardMaterial3D
+			_check(material != null, "%s %s: surface %d has its material" % [look, body.name, surface])
+			if material != null and (avatar.skeleton.get_meta("team_materials") as Array).has(material):
+				has_team = true
+			tris += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		_check(has_team, "%s %s keeps the team-colour surface" % [look, body.name])
+		_check(body.skin != null and body.skeleton == NodePath(".."), "%s %s is skinned to the same skeleton" % [look, body.name])
+		_check(tris < previous_triangles, "%s %s: %d triangles, fewer than the level before (%d)" % [look, body.name, tris, previous_triangles])
+		previous_triangles = tris
+		var aabb := mesh.get_aabb()
+		_check(aabb.size.distance_to(reference.size) < reference.size.length() * 0.06, "%s %s: size stays within 6%% of the full body (%s vs %s)" % [look, body.name, str(aabb.size), str(reference.size)])
 
 
 ## Model-space positions of the bones that describe a pose.
@@ -106,12 +149,17 @@ func _run() -> void:
 		var body_tris := int(data.triangles)
 		var ring := avatar.get_node("TeamRing") as MeshInstance3D
 		var ring_tris := (ring.mesh as TorusMesh).rings * (ring.mesh as TorusMesh).ring_segments * 2
-		var figure := _triangles(avatar)
+		var figure := _triangles(avatar, 5.0)
 		_check(body_tris <= MAX_BODY_TRIANGLES, "%s: body %d <= %d triangles" % [look, body_tris, MAX_BODY_TRIANGLES])
 		_check(ring_tris <= MAX_RING_TRIANGLES, "%s: team ring %d <= %d triangles (it was 4096 with the default torus)" % [look, ring_tris, MAX_RING_TRIANGLES])
 		avatar.set_face_distance(120.0)
-		var far_figure := _triangles(avatar)
+		var far_figure := _triangles(avatar, 120.0)
+		avatar.set_face_distance(35.0)
+		var mid_figure := _triangles(avatar, 35.0)
 		avatar.set_face_distance(2.0)
+		_check(mid_figure <= MAX_MID_FIGURE_TRIANGLES, "%s: mid-distance figure (LOD 1) %d <= %d triangles" % [look, mid_figure, MAX_MID_FIGURE_TRIANGLES])
+		_check(mid_figure < figure * 0.75 and far_figure < mid_figure * 0.75, "%s: each LOD step is at least 25%% cheaper (%d -> %d -> %d)" % [look, figure, mid_figure, far_figure])
+		_lod_checks(avatar, look, data)
 		_check(far_figure <= MAX_FAR_FIGURE_TRIANGLES, "%s: far figure (face LOD off) %d <= %d triangles" % [look, far_figure, MAX_FAR_FIGURE_TRIANGLES])
 		_check(figure <= MAX_FIGURE_TRIANGLES, "%s: whole visible figure %d <= %d triangles" % [look, figure, MAX_FIGURE_TRIANGLES])
 

@@ -15,6 +15,8 @@ const SPLASH_SHADER := preload("res://shaders/water_splash.gdshader")
 const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
 
 const NOISE_SIZE := 64
+const FAR_PREFIX := "LodFar_"
+const RIPPLE_SHARE := 0.6
 const ROOT_NAME := "WaterVisuals"
 ## Surfaces by node-name prefix: flow in m/s (world x, z), noise repeats per metre, foam width in metres.
 const SURFACES := {
@@ -80,7 +82,9 @@ static func _hash(x: int, y: int, salt: int) -> float:
 
 
 ## Applies the water look under `map_root`. Returns {"surfaces", "waterfalls", "nodes"}.
-static func apply(map_root: Node3D, phone: bool = UI_PLATFORM.is_touch()) -> Dictionary:
+## `detail_range` (metres, 0 = off) is the water's LOD chain: the falls, spray discs and foam are not drawn beyond it, and where the
+## surface ripple is on (not `phone`) every surface is swapped for a flat twin beyond 60 % of it (same mesh, no ripple, cheaper pixels).
+static func apply(map_root: Node3D, phone: bool = UI_PLATFORM.is_touch(), detail_range: float = 0.0) -> Dictionary:
 	var old := map_root.get_node_or_null(ROOT_NAME)
 	if old != null:
 		map_root.remove_child(old)
@@ -89,17 +93,36 @@ static func apply(map_root: Node3D, phone: bool = UI_PLATFORM.is_touch()) -> Dic
 	var has_fountain := false
 	var has_weir := false
 	for node in map_root.find_children("*Water*", "Node3D", true, false):
+		if not is_instance_valid(node):
+			continue
 		var host := node as Node3D
 		var prefix := _prefix(host.name)
 		if prefix.is_empty():
 			continue
+		# Twins made by an earlier apply go first, so they are replaced and never stacked.
+		for stale in host.get_children():
+			if String(stale.name).begins_with(FAR_PREFIX):
+				host.remove_child(stale)
+				stale.free()
 		for child in host.get_children():
 			var piece := child as MeshInstance3D
-			if piece == null or piece.mesh == null:
+			if piece == null or piece.mesh == null or String(piece.name).begins_with(FAR_PREFIX):
 				continue
 			piece.material_override = surface_material(prefix, piece, phone)
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			surfaces += 1
+			if piece.has_meta("water_twin"):
+				piece.remove_meta("water_twin")
+			piece.visibility_range_end = 0.0
+			if detail_range > 0.0 and not phone:
+				var far := piece.duplicate() as MeshInstance3D
+				far.name = FAR_PREFIX + str(piece.get_instance_id())
+				far.set_meta("twin_of", piece.get_instance_id())
+				piece.set_meta("water_twin", far.get_instance_id())
+				far.material_override = surface_material(prefix, piece, true)
+				far.visibility_range_begin = detail_range * RIPPLE_SHARE
+				piece.visibility_range_end = detail_range * RIPPLE_SHARE
+				host.add_child(far)
 		if prefix == "FountWater":
 			has_fountain = true
 		if prefix == "CanalWater":
@@ -113,6 +136,11 @@ static func apply(map_root: Node3D, phone: bool = UI_PLATFORM.is_touch()) -> Dic
 	if has_weir:
 		group.add_child(_weir_overflow(phone))
 		waterfalls += 1
+	if detail_range > 0.0:
+		for effect in group.find_children("*", "MeshInstance3D", true, false):
+			# The weir crest is a water surface, not an effect: it keeps being drawn.
+			if effect.name != "Crest":
+				(effect as MeshInstance3D).visibility_range_end = detail_range
 	map_root.add_child(group)
 	return {"surfaces": surfaces, "waterfalls": waterfalls, "nodes": group.find_children("*", "MeshInstance3D", true, false).size()}
 

@@ -28,6 +28,15 @@ const TILE := 0.45
 ## scaled; mirrored limbs use a negative X scale).
 var frame := Transform3D.IDENTITY
 
+## Level of detail of the mesh being built: 0 = everything; 1 = fewer ring segments and no small straps/buckles;
+## 2 = silhouette (even fewer segments, only gear bigger than a pouch). The team and glow trims and the base body
+## are never dropped, so every level keeps the same colours and proportions.
+var lod := 0
+const LOD1_MIN_RADIUS := 0.035
+const LOD2_MIN_RADIUS := 0.07
+## Gear that defines the silhouette (hands, feet, head gear, torso kit) stays in every level whatever its size.
+const LOD_KEEP := ["Fist", "Thumb", "Boot", "Shoe", "Sole", "Helmet", "Carrier", "PlateFront", "Backpack", "Collar"]
+
 class Surf:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -135,6 +144,14 @@ static func _dome(c: PackedVector3Array, a: PackedFloat32Array, b: PackedFloat32
 ## base body, which the clearance tests treat as the thing gear must not sink into).
 func tube(centers: PackedVector3Array, ra: PackedFloat32Array, rb: PackedFloat32Array, o: Dictionary = {}) -> void:
 	var seg: int = o.get("seg", 10)
+	if lod > 0:
+		var reach := 0.0
+		for k in range(ra.size()):
+			reach = maxf(reach, maxf(ra[k], rb[k]))
+		var protected: bool = bool(o.get("body", false)) or int(o.get("mat", Cell.CLOTH)) == TEAM or int(o.get("mat", Cell.CLOTH)) == GLOW or LOD_KEEP.has(String(o.get("name", "")))
+		if not protected and reach < (LOD1_MIN_RADIUS if lod == 1 else LOD2_MIN_RADIUS):
+			return
+		seg = clampi(roundi(float(seg) * (0.6 if lod == 1 else 0.5)), 5, seg)
 	var exponent: float = o.get("n", 2.0)
 	var fwd: Vector3 = o.get("fwd", Vector3(0, 0, 1))
 	var mat: int = o.get("mat", Cell.CLOTH)

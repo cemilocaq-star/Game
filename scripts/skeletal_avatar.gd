@@ -503,6 +503,8 @@ func _update_face(delta: float, emote_id: String, grounded: bool = true, speed: 
 func set_face_distance(distance: float, low_quality: bool = false) -> void:
 	var lod: Dictionary = FACE.lod(distance, low_quality, face.has_detail())
 	face.set_lod(bool(lod.detail), float(lod.interval))
+	# The body's mesh LOD chain steps down together with the face on low quality.
+	SOLDIER.set_lod_scale(skeleton, FACE.LOD_LOW_SCALE if low_quality else 1.0)
 
 
 ## How often the body's clips need to advance for a figure this far away (seconds; 0 = every frame). Follows the

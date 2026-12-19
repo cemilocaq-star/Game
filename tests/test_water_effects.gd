@@ -153,7 +153,7 @@ func _run() -> void:
 	var original: Array[Dictionary] = crowded.sources.duplicate()
 	var fake: Array[Dictionary] = []
 	for i in range(5):
-		fake.append({"kind": "canal", "position": Vector3(float(i), 0.0, 0.0), "voice": true, "spray": i < 4})
+		fake.append({"kind": "fountain" if i < 4 else "canal", "position": Vector3(float(i), 0.0, 0.0), "voice": true, "spray": i < 4})
 	crowded.sources = fake
 	crowded.configure(tiers["LOWtrue"])
 	crowded.update_now(Vector3(2.0, 1.7, 2.0), _clear_tracer)

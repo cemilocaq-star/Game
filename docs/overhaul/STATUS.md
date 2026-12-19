@@ -64,3 +64,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-6 (2-ci keçid)
 * `scripts/maps/water_effects.gd`: sintez olunmuş tikişsiz su loop-u, 4 mövqeli səs mənbəyi (sound-path divar modeli ilə), pooled `CPUParticles3D` spray (pillə başına sabit sistem/hissəcik sayı). `GraphicsManager.settings_for()`: `water_voices`, `splash_systems`, `splash_amount`. `tests/test_water_effects.gd` (CI, mutasiya yoxlamalı). Sübut `Evidence/overhaul/ip6-water-fx/` (əvvəl/sonra şəkillər, per-pillə render müqayisəsi). Büdcə d705aae-yə qarşı (cəm): Mobile-Low draws +0.8 % / prims −6.4 %, Mid +0.6 % / −4.1 %. Səviyyə: VERIFIED-AUTO + VERIFIED-DESKTOP; **CODE COMPLETE — ANDROID NOT VERIFIED** (real səs çıxışı və cihaz performansı yoxlanmayıb).
+
+## İP-7 (2-ci keçid)
+* Personaj gövdəsi: 3 səviyyəli real mesh LOD (`soldier_mesh_kit.gd` `lod`, `soldier_builder.gd` `LOD_RANGES`, `set_lod_scale`), su LOD (`water_visuals.gd` `detail_range`, ripple → yastı əkiz), spray pool tavanı. Testlər: `test_art_direction.gd` (genişləndi), `tests/test_lod_chains.gd` (CI). Sübut `Evidence/overhaul/ip7-lod/`. d705aae-yə qarşı Mobile-Low draws −0.1 % / prims −24.6 %, Mid +0.2 % / −19.5 % (kadr cəmi); seyrək kadrda Low +5.8 %, Mid +9.2 % prim (bəyan olunub). Trim üçün məsafə LOD-u ölçüldü, rədd edildi. **CODE COMPLETE — ANDROID NOT VERIFIED.**
