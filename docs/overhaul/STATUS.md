@@ -3,16 +3,18 @@
 Branch: `competitive-rounds`. Başlanğıc: `471a20a` (tag `pre-visual-overhaul`, işçi ağac təmiz idi, snapshot commit lazım olmadı).
 Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox, referans şəkil yox**.
 
-| İP | Ad | Status | Doğrulama | Commit | Sübut | Açıq problemlər |
-|---|---|---|---|---|---|---|
-| 0 | Hazırlıq: toolchain, baseline, invariantlar, sənədlər | DONE | VERIFIED-AUTO | (bu commit) | `baseline/`, `tools/verify_invariants/` | Android ölçüsü/export CI-yə qalır |
-| 1 | Personajlar | BLOCKED | — | — | — | referans şəkil verilməyib; pilot başlamaq olar, amma keyfiyyət standartı referanssız təsdiqlənə bilməz |
-| 2 | Birinci şəxs viewmodel | PARTIAL | VERIFIED-AUTO (`test_viewmodel`) + VERIFIED-DESKTOP (software GL, 48 yoxlama, aspect matrisi, 10 silah) | bu commit | `Evidence/overhaul/ip2-viewmodel/`, `docs/overhaul/viewmodel.md` | funksional hədəflər (ayrı qollar, sabit FOV, divar kəsilməsi yox) ödənir; keyfiyyət rubric orta ≈3.2 (<4); tək əlli silahlarda da iki əl; Android NOT VERIFIED |
-| 3 | Bomba obyekti | PARTIAL | VERIFIED-AUTO (büdcə, vəziyyət, 2 client eyni pose) + VERIFIED-DESKTOP (software GL şəkillər) | bu commit | `Evidence/overhaul/ip3-bomb/`, `docs/overhaul/bomb_core.md` | daşıma/düşmə NOT IMPLEMENTED (server state yox); real 2-client şəbəkə NOT VERIFIED; Android NOT VERIFIED; 40 m oxunuşu zəif |
-| 4 | Xəritə vizual auditi | PARTIAL | VERIFIED-AUTO (alət + `tests/test_map_audit.py`, real xəritədə işlədi) | bu commit | `maps/citadel/audit.json`, `docs/overhaul/map_audit.md` | alət və audit.json hazır; tapıntılar vizual təsdiqlənməyib və düzəldilməyib (İP-5-də); fırlanmış 90 mesh təhlildən kənar |
-| 5 | Kərpic / daş / döşəmə | PARTIAL | VERIFIED-AUTO (`test_wall_textures`, batcher testi, audit `--check`) + VERIFIED-DESKTOP (software GL) | bu commit | `Evidence/overhaul/ip5-masonry/`, `docs/overhaul/masonry.md` | trim/karniz həndəsəsi NOT IMPLEMENTED; Android NOT VERIFIED; rubric orta ≈3.6 |
-| 6 | Su və şəlalə | NOT STARTED | — | — | — | şəlalə hazırda yoxdur (ASSUMPTIONS №6) |
-| 7 | İşıq, material, LOD, profillər | NOT STARTED | — | — | — | |
+| İP | Ad | Status | Doğrulama | Commit | Sübut |
+|---|---|---|---|---|---|
+| 0 | Hazırlıq, perf probe | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO | `19aef33`, `37226c5` | `baseline/`, `Evidence/overhaul/INDEX.md` |
+| 1 | Personajlar / art direction / komanda rəngi | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `5cf6708` | `ip1-characters/` |
+| 2 | Viewmodel qol rig | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `dc86ecb` | `ip2-viewmodel/` |
+| 3 | Energy Core daşıma/atma | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO (headless + UDP) | `3239625` | `ip3-carry/` |
+| 4 | Xəritə audit və düzəlişlər | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO | `df604ff` | `ip4-map/` |
+| 5 | Masonry trim | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `7d8914e` | `ip5-trim/` |
+| 6 | Su səsi + spray | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `3510584` | `ip6-water-fx/` |
+| 7 | LOD zəncirləri | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `9fd8d1e` | `ip7-lod/` |
+
+Heç bir paket DONE deyil (Android cihaz yoxlaması yoxdur). Cədvəldən aşağıdakı bölmələr tarixi jurnaldır; ən yeni vəziyyət "(2-ci keçid)" bölmələrindədir və `FINAL_REPORT.md`-də.
 
 ## Hazırlıq nəticələri (İP 0)
 * Mövcud testlər: **91/92 keçir**; `live_proxy` yalnız `godot` PATH-da olmadığı üçün düşmüşdü, PATH ilə keçir. 6 testdə əvvəldən engine `ERROR:` sətirləri var (exit 0), toxunulmayıb: `baseline/README.md`.
