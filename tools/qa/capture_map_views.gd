@@ -29,6 +29,11 @@ const VIEWS := [
 	["blue_gate", Vector3(-48.0, 1.7, 3.0), Vector3(-62.0, 3.5, 0.0)],
 	["wall_closeup", Vector3(-30.0, 1.7, 9.0), Vector3(-30.0, 2.0, 18.0)],
 	["wall_oblique", Vector3(-34.0, 1.7, 10.0), Vector3(-26.0, 2.5, 20.0)],
+	["hall_facade", Vector3(-3.0, 1.7, -14.0), Vector3(-8.0, 2.6, -23.0)],
+	["inn_facade", Vector3(3.0, 1.7, 28.0), Vector3(0.0, 2.6, 37.0)],
+	["gate_towers", Vector3(-46.0, 1.7, -6.0), Vector3(-56.0, 3.0, -14.0)],
+	["keep_corner", Vector3(-62.0, 1.7, -2.0), Vector3(-73.5, 3.0, -9.0)],
+	["outer_wall", Vector3(-66.0, 1.7, 4.0), Vector3(-79.0, 6.0, 0.0)],
 ]
 
 

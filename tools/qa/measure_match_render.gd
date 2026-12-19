@@ -60,6 +60,17 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(output)
 	var profile := "phone" if OS.get_environment("OXENWAR_FORCE_TOUCH") == "1" else "desktop"
 	root.size = Vector2i(1280, 720)
+	# OXENWAR_MEASURE_TIER=LOW|MEDIUM|HIGH starts the match IN that tier (map-time choices such as wall trim follow it) and only that
+	# tier's rows are meaningful; the quality setting file is restored afterwards.
+	var forced_tier := OS.get_environment("OXENWAR_MEASURE_TIER")
+	var settings_backup := ""
+	var settings_path: String = preload("res://scripts/graphics_manager.gd").SETTINGS_PATH
+	if not forced_tier.is_empty():
+		settings_backup = FileAccess.get_file_as_string(settings_path) if FileAccess.file_exists(settings_path) else ""
+		var forced := ConfigFile.new()
+		forced.load(settings_path)
+		forced.set_value("graphics", "quality", forced_tier)
+		forced.save(settings_path)
 	var started := Time.get_ticks_usec()
 	game = Game.new()
 	root.add_child(game)
@@ -83,7 +94,7 @@ func _run() -> void:
 	game.add_child(camera)
 	camera.far = 400.0
 	camera.current = true
-	for tier in ["LOW", "MEDIUM", "HIGH"]:
+	for tier in (["LOW", "MEDIUM", "HIGH"] if forced_tier.is_empty() else [forced_tier]):
 		game.get("graphics").set_quality(tier)
 		await create_timer(0.3).timeout
 		for view: String in VIEWS:
@@ -116,4 +127,11 @@ func _run() -> void:
 	print("RENDER %s remote_update_us_per_frame=%.0f (10 players)" % [profile, float(total_us) / 120.0])
 	print("RENDER %s nodes=%d static_memory_mb=%.1f video_memory_mb=%.1f" % [profile, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	game.free()
+	if not forced_tier.is_empty():
+		if settings_backup.is_empty():
+			DirAccess.remove_absolute(settings_path)
+		else:
+			var restore := FileAccess.open(settings_path, FileAccess.WRITE)
+			restore.store_string(settings_backup)
+			restore.close()
 	quit()

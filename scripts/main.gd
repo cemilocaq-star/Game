@@ -2574,6 +2574,8 @@ func _apply_map_variant() -> void:
 		# Water and waterfalls are client-side visuals with their own shaders; the merge below leaves them alone.
 		# Ripple follows the quality tier (graphics_manager.gd); phones never get it.
 		preload("res://scripts/maps/water_visuals.gd").apply(map_root, not bool(graphics.settings().water_ripple))
+		# Plinth and cornice: render-only pieces that the merge below folds into the walls' own batches.
+		preload("res://scripts/maps/trim_visuals.gd").apply(map_root, int(graphics.settings().trim))
 		preload("res://scripts/static_world_batcher.gd").merge_static(map_root)
 
 func _spawn_meteor_shower() -> void:

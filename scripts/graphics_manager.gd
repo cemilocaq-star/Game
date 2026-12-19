@@ -43,6 +43,8 @@ static func settings_for(quality: String, touch: bool) -> Dictionary:
 		"crowd": float(CROWD_DETAIL.get(quality, 1.0)),
 		# Water ripple is the one extra per-pixel step of the water shader: desktop above the lowest tier only.
 		"water_ripple": not touch and quality != "LOW",
+		# Wall trim (maps/trim_visuals.gd): 1 = cornice only, 2 = plinth and cornice. Built with the map, so it follows the tier the match starts in.
+		"trim": 1 if quality == "LOW" else 2,
 	}
 
 

@@ -28,3 +28,13 @@ Status: **PARTIAL**: tekstura, bond, AO və normal map IMPLEMENTED (VERIFIED-AUT
 * Normal map-in işıq istiqaməti həqiqi cihazda yoxlanmayıb; yalnız software GL.
 * Texture yaddaşı: +0.3 MB desktop (3 normal map + 128 px tekstura), telefonda ≈ +0.1 MB.
 * Özünü qiymətləndirmə (referans və müstəqil rəyçi yox): material oxunuşu 4, detal sıxlığı 4, OxenWar kimliyi 3, texniki təmizlik 4, silhuet (trimsiz) 3. Orta ≈ 3.6 → DONE deyil.
+
+## İP-5 (2-ci keçid): trim / karniz — `scripts/maps/trim_visuals.gd`
+Status: **CODE COMPLETE — ANDROID NOT VERIFIED.**
+
+* **Nə:** hər kərpic/daş/suvaq divar qutusuna (0.3–3 m qalınlıq, ≥1 m uzunluq) plinth (0.5 m hündür, 9 sm çıxıntı, tünd ton ×0.58, yalnız yerdən qalxan ≥2 m divarlar) və cornice (0.3 m, 16 sm çıxıntı, açıq ton ×1.2, divar üstündən 12 sm aşağı, qapı lintelləri üstündən də keçir). Kollinear bitişik qutular bir parçaya birləşdirilir (daxildə gömülü uc üzləri yoxdur). Pilləkən blokları (hündürlüyü fərqli qonşu, eyni en) və taxta/çiçək/dam materialı istisnadır.
+* **Necə:** `main.gd`-də xəritə qurulduqdan sonra, batcher-dən əvvəl çağırılır; hər parça divarın öz materialının (eyni tekstura/look) rəngi dəyişdirilmiş nüsxəsidir → batcher onları divarın mövcud batch-inə qatır (yeni draw call yoxdur). Collision shape, body, işıq, hissəcik əlavə olunmur. Server (collision-only) bu yolu işlətmir.
+* **Pillələr:** `GraphicsManager.settings_for().trim`: LOW = yalnız cornice və yalnız ≥4 m uzunluqlu parçalar, MEDIUM/HIGH = plinth + cornice (≥1 m). Trim xəritə ilə birlikdə qurulur, yəni matçın başladığı pilləyə uyğundur (AUTO-nun sonradan endirməsi trimi dəyişmir).
+* **Büdcə:** `Evidence/overhaul/ip5-trim/results.md` (draw +0.5…0.7 %, primitive cəmi −4…−6 % d705aae-yə qarşı; seyrək kadrda +5.8/+9.2 %, Qərarlar №27).
+* **Öz tənqidim (ən zəif 3):** (1) mavi komanda daşlarında plinth tonu kontrastı aşağıdır (rəng divardan törədilir; sabit daş palitrası daha oxunaqlı, amma qonşu rəngli parçalarda z-fight riski gətirərdi); (2) dam (prism) saçaqları və tikinti künclərində (pilaster) trim yoxdur: siluet yalnız divar xəttində zənginləşir; (3) qapı yanlarında plinth açılışa 9 sm girir (vizual, kapsul keçir), yaxından baxanda qapı bir az dar görünür.
+* **Rubric (özüm, referanssız):** oxunuş 4, silhuet 3.5, texniki təmizlik 4, büdcə 3.5 (seyrək kadr sapması). Orta ≈ 3.75.

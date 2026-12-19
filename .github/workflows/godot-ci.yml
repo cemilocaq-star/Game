@@ -272,6 +272,9 @@ jobs:
       - name: Test Energy Core carry, drop, pick-up and fuzz
         run: timeout 90s godot --headless --path . --script tests/test_bomb_carry.gd
 
+      - name: Test wall trim (plinth, cornice): visual only, no collision, no new draw calls
+        run: timeout 90s godot --headless --path . --script tests/test_trim_visuals.gd
+
       - name: Test Energy Core budget, states and clients agreeing
         run: timeout 45s godot --headless --path . --script tests/test_energy_core.gd
 

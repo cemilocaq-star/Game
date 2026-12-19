@@ -58,3 +58,6 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 
 ## İP-3 (2-ci keçid)
 * Server-authoritative Energy Core daşıma/atma/götürmə/plant: `bomb_carry.gd`, `oxenwar_network.gd` (`_objective_interact_for`, `_objective_drop_for`, snapshot `bomb_carry`), `main.gd` (F pick-up/plant, H drop, telefonda Drop, HUD, yerdəki nüvə işarəsi). Sübut: `Evidence/overhaul/ip3-carry/results.md` — `test_bomb_carry` (49 + fuzz), 4 mutasiya yoxlaması, real UDP online test keçir. Bot yoxdur (sənədləşdirildi). Səviyyə: VERIFIED-AUTO (headless + localhost UDP); **CODE COMPLETE — ANDROID NOT VERIFIED** (telefon düyməsi cihazda yoxlanmayıb).
+
+## İP-5 (2-ci keçid)
+* `scripts/maps/trim_visuals.gd`: plinth + cornice, collision-suz, divarın öz batch-inə birləşir (draw artımı 0). `tests/test_trim_visuals.gd` (CI), `tools/qa/compare_render.py`, `measure_tiers.sh` (hər pillə ayrıca matç, `OXENWAR_MEASURE_TIER`), `trim_stats.gd`. Sübut `Evidence/overhaul/ip5-trim/` (13 nöqtə əvvəl/sonra desktop+telefon, render ölçüləri, results.md). Büdcə d705aae-yə qarşı (cəm): Mobile-Low draws +0.7 % / prims −6.4 %, Mobile-Mid +0.5 % / −4.1 %; seyrək "facing_wall" kadrında prims +5.8 / +9.2 % (bəyan olunub, ASSUMPTIONS №27). collision/LOS audit və invariants 29/29 dəyişməyib. Səviyyə: VERIFIED-AUTO + VERIFIED-DESKTOP; **CODE COMPLETE — ANDROID NOT VERIFIED**.
