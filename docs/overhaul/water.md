@@ -21,3 +21,11 @@ Status: **PARTIAL**. Axan su shader-i, fəvvarə şəlaləsi, bənd (weir) aşma
 * Səs (şəlalə audiosu) section-11 əlavəsidir, edilmədi.
 * Android real cihazda yoxlanmayıb: NOT VERIFIED. Software GL kadr tezliyi ölçüsü deyil.
 * Öz qiymətləndirmə ≈3.6/5 (su oxunaqlı və hərəkətlidir; bənd aşması kiçik, bir neçə kamera bucağında zəif görünür).
+
+## İP-6 (2-ci keçid): səs və hissəcik splash — `scripts/maps/water_effects.gd`
+Status: **CODE COMPLETE — ANDROID NOT VERIFIED.**
+
+* **Səs:** fayl yoxdur; 2 s tikişsiz loop kodda sintez olunur (süzülmüş küy + 2/3/5 tam dövrlü titrəyiş). Mənbələr: fəvvarə, bənd, kanalın iki hissəsi. Hər səs `PATHS.resolve/apply` (divar arxasında tutqun və sakit, küncdən açıqlıqdan gəlir), SFX bus-u. Eşitmə radiusu 30 m, yeniləmə 4 Hz, eyni anda ən çox `water_voices` səs (Low 2 / Mid 3 / High 4).
+* **Splash:** `CPUParticles3D` **pool**-u: sistem sayı (`splash_systems` 1/2/3) və hissəcik sayı (`splash_amount` 8 / 12–14 / 18–28) pillədən asılıdır və xəritədəki mənbə sayından asılı deyil; pool listener-ə ən yaxın spray mənbələrinə (fəvvarə halqası, bənd köpüyü) verilir. Hissəciklər 30 fps sabit, kölgəsiz, 40 m-dən uzaqda görünmür. Pillə dəyişəndə (`quality_changed`) pool yenidən qurulur.
+* **Qərarlar:** nə əlavə damage/boğulma, nə oyun məntiqi, nə şəbəkə. Səs `--server`-də qurulmur (client bloku).
+* **Öz tənqidim (ən zəif 3):** (1) hissəciklər kvadrat low-poly parçalardır, yumşaq damcı yox, Android büdcəsinə görə sayları az olduğu üçün fəvvarə dibində yalnız seyrək ağ nöqtələr; (2) səs sintezdir: real su qeydindən daha "küylü" eşidilir, real cihazda qulaqla yoxlanmayıb; (3) kanal səsləri yalnız iki sabit nöqtədir, kanal boyu hərəkət edəndə yaxınlaşma-uzaqlaşma kobud ola bilər.

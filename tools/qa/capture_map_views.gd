@@ -34,6 +34,8 @@ const VIEWS := [
 	["gate_towers", Vector3(-46.0, 1.7, -6.0), Vector3(-56.0, 3.0, -14.0)],
 	["keep_corner", Vector3(-62.0, 1.7, -2.0), Vector3(-73.5, 3.0, -9.0)],
 	["outer_wall", Vector3(-66.0, 1.7, 4.0), Vector3(-79.0, 6.0, 0.0)],
+	["fountain_spray", Vector3(4.5, 1.8, 4.5), Vector3(0.0, 1.6, 0.0), 1.2],
+	["weir_spray", Vector3(4.2, -0.5, -39.2), Vector3(0.6, -1.7, -39.5), 1.2],
 ]
 
 
@@ -64,6 +66,9 @@ func _run() -> void:
 		camera.look_at(view[2])
 		for _i in range(6):
 			await process_frame
+		# an optional fourth entry waits that many seconds (spray needs a moment to fill the air)
+		if view.size() > 3:
+			await create_timer(float(view[3])).timeout
 		await RenderingServer.frame_post_draw
 		var file := "%s_%s.png" % [profile, view[0]]
 		root.get_texture().get_image().save_png(out.path_join(file))

@@ -45,6 +45,10 @@ static func settings_for(quality: String, touch: bool) -> Dictionary:
 		"water_ripple": not touch and quality != "LOW",
 		# Wall trim (maps/trim_visuals.gd): 1 = cornice only, 2 = plinth and cornice. Built with the map, so it follows the tier the match starts in.
 		"trim": 1 if quality == "LOW" else 2,
+		# Water sound and spray (maps/water_effects.gd): simultaneous voices, pooled spray systems, particles per system. Fixed per tier, whatever the map holds.
+		"water_voices": 2 if quality == "LOW" else (3 if quality == "MEDIUM" else 4),
+		"splash_systems": 1 if quality == "LOW" else (2 if (quality == "MEDIUM" or touch) else 3),
+		"splash_amount": 8 if quality == "LOW" else ((12 if touch else 14) if quality == "MEDIUM" else (18 if touch else 28)),
 	}
 
 

@@ -193,6 +193,8 @@ var graphics_option: OptionButton
 var arena_meshes: Array[MeshInstance3D] = []
 var arena_colors: Array[Color] = []
 var map_extras: Array[Node3D] = []
+var _water_effects: Node3D
+
 var arena_bodies: Array[Node] = []
 var _touch_aim_button: Button
 var active_map_index := 0
@@ -2576,7 +2578,16 @@ func _apply_map_variant() -> void:
 		preload("res://scripts/maps/water_visuals.gd").apply(map_root, not bool(graphics.settings().water_ripple))
 		# Plinth and cornice: render-only pieces that the merge below folds into the walls' own batches.
 		preload("res://scripts/maps/trim_visuals.gd").apply(map_root, int(graphics.settings().trim))
+		# Water sound and pooled spray; the limits follow the quality tier, also when it changes mid-match.
+		_water_effects = preload("res://scripts/maps/water_effects.gd").attach(map_root, graphics.settings())
+		if not graphics.quality_changed.is_connected(_refresh_water_effects):
+			graphics.quality_changed.connect(_refresh_water_effects)
 		preload("res://scripts/static_world_batcher.gd").merge_static(map_root)
+
+func _refresh_water_effects(_quality: String = "") -> void:
+	if is_instance_valid(_water_effects) and is_instance_valid(graphics):
+		_water_effects.configure(graphics.settings())
+
 
 func _spawn_meteor_shower() -> void:
 	for i in range(7):
