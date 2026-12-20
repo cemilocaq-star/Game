@@ -27,6 +27,8 @@ Cavabı "B1: bəli, B2: xeyir (qısa izahat)…" formasında yazmaq kifayətdir.
 | B8 | **Su sprey.** Fəvvarə dibinə və bəndin köpük hissəsinə baxın | Ağ kvadrat damcılar görünür və kadr donmur |
 | B9 | **Uzaq personaj LOD.** Uzaq oyunçuya yaxınlaşıb-uzaqlaşın (≈20 m və ≈50 m ətrafında) | Modelin birdən **dəyişməsi (pop)** narahat edici deyil; əl, ayaq, dəbilqə və komanda rəngi hər məsafədə yerindədir |
 | B10 | **Su LOD.** Kanalın və fəvvarənin uzaqdan görünüşü | Uzaqdan su düz mavi qalır, yanıb-sönmə yoxdur |
+| B12 | **Real kərpic/daş/plitə.** Qırmızı kərpic evə və daş divara 3–6 m yaxınlaşın, döşəməyə baxın | Kərpiclər və plitələr **qabarıq** görünür (kənarları işıqlanır), mortar çatlarında titrəmə yoxdur, uzaqlaşanda qabarıqlıq ani itir, amma narahat etmir |
+| B13 | **Su.** Fəvvarə hövzəsinə (yaxından və yuxarıdan) və kanala baxın | Hövzədə **su görünür** (dalğa, parıltı, kənarda köpük), şəlalənin damcıları **yumru**dur (kvadrat deyil), kanalda axın hiss olunur |
 | B11 | **İstilik/akıcılıq.** PERF TEST-dən sonra telefon | Həddindən artıq qızmayıb, oyun donmadı |
 
 ## Nəticəni necə qiymətləndirəcəyəm

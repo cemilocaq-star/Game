@@ -179,6 +179,22 @@ static func _separate_coplanar_faces(instance: MeshInstance3D, host_name: String
 	instance.scale = Vector3.ONE + (high + low) / size
 
 
+## Visual-only ring (a basin rim): outer radius `radius`, hole of `inner` metres radius, never solid.
+static func _ring(nm: String, radius: float, inner: float, height: float, pos: Vector3, color: Color) -> Node3D:
+	if not _full:
+		return null
+	var host := Node3D.new()
+	host.name = "%s_%s" % [nm, _tag]
+	host.position = _p(pos)
+	var instance := MeshInstance3D.new()
+	instance.mesh = STYLE.low_ring(inner / radius)
+	instance.scale = Vector3(radius, height, radius)
+	instance.material_override = _mat(color)
+	host.add_child(instance)
+	_root.add_child(host)
+	return host
+
+
 static func _cyl(nm: String, radius: float, height: float, pos: Vector3, color: Color, solid: bool = true) -> Node3D:
 	if not solid and not _full:
 		return null

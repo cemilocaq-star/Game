@@ -152,3 +152,15 @@ Soruşmadan, öz mühakimə ilə qəbul edilən qərarlar (tam əsaslandırma `d
 9. **Perf probe telefonda** yalnız pauza menyusundakı **PERF TEST** düyməsi ilə başlayır (URL/argument telefonda yoxdur); default-off.
 10. **Hər görünüşə DONE verilmədi:** meyar "icra ilə PASS + cihaz". Kod hazır, cihaz qalıb → CODE COMPLETE — ANDROID NOT VERIFIED.
 11. **Sənədləşdirmə dili:** hesabat Azərbaycan dilində, kod/fayl/commit adları ingilis dilində.
+
+---
+
+## Əlavə (2026-12-20): istifadəçi sorğusu — real kərpic relyefi + oyun keyfiyyətli su
+
+* **Real relyef:** divar və yerdəki kərpic/daş/plitə artıq yalnız tekstura deyil: kameraya yaxın xanalarda hər vahid real qabarıq həndəsədir (`scripts/maps/relief_visuals.gd`, teksturanın öz şəbəkəsi ilə hizalı, `wall_textures.units()`). Radius pillə üzrə LOW 6 / MEDIUM 9 / HIGH 16 m. Render-only: collision, LOS, hitbox dəyişməyib (`map_audit --check`).
+* **Su:** yeni shader (dalğa normalları — telefonda da, dərinlik rəngi, şəffaflıq, Fresnel, günəş parıltısı, köpük), yumru spray damcıları, daha canlı şəlalə. **Xəritə bug-ı tapıldı:** `FountRim` bütöv disk idi və fəvvarə suyunu tam örtürdü; halqa ilə əvəz olundu (yalnız vizual).
+* **Testlər:** `test_relief_visuals` (yeni), `test_water_visuals` (genişləndi); tam reqressiya 109 yoxlama, uğursuz yoxdur, yeni engine xətası yoxdur; `map_audit --check` dəyişməyib.
+* **Büdcə (software GL, nisbi):** 6 görünüşün cəmi d705aae-yə qarşı telefon Low draw +2.8 %, primitive −21.7 %; telefon Mid +3.0 % / −17.1 %. **Bəyan olunan kənarlaşma:** yaxın divar kadrında (`facing_wall`) telefon Low draw +7.5 %, primitive +42.7 % (relyef ən çox orada görünür). Qərar: ASSUMPTIONS №33–36.
+* **NOT VERIFIED:** Android-də görünüş, kadr vaxtı, yaddaş; relyef və suyun subyektiv keyfiyyəti istinadla müqayisə olunmayıb. Checklist-ə B12 (relyef) və B13 (su) əlavə olundu.
+* Sübut: `Evidence/overhaul/relief/`, `Evidence/overhaul/water-pro/`.
+

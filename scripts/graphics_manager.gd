@@ -47,6 +47,8 @@ static func settings_for(quality: String, touch: bool) -> Dictionary:
 		"trim": 1 if quality == "LOW" else 2,
 		# Water LOD (maps/water_visuals.gd): metres beyond which falls, spray discs and foam are not drawn; the ripple surface turns flat at 60 % of it.
 		"water_detail_range": 45.0 if quality == "LOW" else (75.0 if quality == "MEDIUM" else 120.0),
+		# Real brick / ashlar / paving relief around the camera (maps/relief_visuals.gd): metres within which units are real geometry.
+		"relief_range": 6.0 if quality == "LOW" else 9.0 if quality == "MEDIUM" else (12.0 if touch else 16.0),
 		# Water sound and spray (maps/water_effects.gd): simultaneous voices, pooled spray systems, particles per system. Fixed per tier, whatever the map holds.
 		"water_voices": 2 if quality == "LOW" else (3 if quality == "MEDIUM" else 4),
 		"splash_systems": 1 if quality == "LOW" else (2 if (quality == "MEDIUM" or touch) else 3),

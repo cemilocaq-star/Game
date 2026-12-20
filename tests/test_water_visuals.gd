@@ -98,6 +98,51 @@ func _run() -> void:
 		inner_gap += absf(image.get_pixel(w / 2, y).r - image.get_pixel(w / 2 + 1, y).r)
 	_check(wrap_gap / w <= inner_gap / w * 1.5 + 0.02, "noise wraps seamlessly (edge %.3f vs inner %.3f)" % [wrap_gap / w, inner_gap / w])
 
+	# --- wave map (RG tilt, B height) wraps seamlessly and is not flat
+	var waves := WATER.wave_texture().get_image()
+	var ww := waves.get_width()
+	var wave_wrap := 0.0
+	var wave_inner := 0.0
+	var spread := 0.0
+	for y in range(ww):
+		wave_wrap += absf(waves.get_pixel(0, y).b - waves.get_pixel(ww - 1, y).b)
+		wave_inner += absf(waves.get_pixel(ww / 2, y).b - waves.get_pixel(ww / 2 + 1, y).b)
+		spread += absf(waves.get_pixel(y, y).r - 0.5)
+	_check(wave_wrap / ww <= wave_inner / ww * 1.5 + 0.01, "wave map wraps seamlessly (edge %.4f vs inner %.4f)" % [wave_wrap / ww, wave_inner / ww])
+	_check(spread / ww > 0.01, "wave map carries normal tilt (%.3f)" % (spread / ww))
+	_check(WATER.noise_texture() != WATER.wave_texture(), "wave map is its own texture")
+
+	# --- the fountain rim is a ring: the water inside it is visible from above, and the ring is wound outward
+	var rim_holder := Node3D.new()
+	root.add_child(rim_holder)
+	var rim_world: Node3D = MAP_WORLD.build(rim_holder, 0)
+	var rim := rim_world.find_child("FountRim_C", true, false)
+	_check(rim != null, "FountRim exists")
+	if rim != null:
+		var rim_mesh := (rim.get_child(0) as MeshInstance3D).mesh as ArrayMesh
+		var arrays := rim_mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var inner_min := 1.0
+		var wrong := 0
+		for i in range(0, verts.size(), 3):
+			var n := (verts[i + 1] - verts[i]).cross(verts[i + 2] - verts[i]).normalized()
+			var centre := (verts[i] + verts[i + 1] + verts[i + 2]) / 3.0
+			var radial := Vector3(centre.x, 0.0, centre.z)
+			if n.y > 0.9 or n.y < -0.9:
+				wrong += 1 if n.y > 0.0 else 0          # top faces: clockwise from above gives a downward cross product
+			else:
+				var outward := n.dot(radial.normalized())
+				# outer wall faces away from the centre, inner wall towards it; the cross product is the inward side of a clockwise triangle
+				if radial.length() > 0.9:
+					wrong += 1 if outward > 0.0 else 0
+				else:
+					wrong += 1 if outward < 0.0 else 0
+			inner_min = minf(inner_min, Vector2(centre.x, centre.z).length())
+		_check(inner_min < 0.85, "rim has a hole (inner face at %.2f of the radius)" % inner_min)
+		_check(wrong == 0, "rim triangles are wound clockwise from outside (%d wrong)" % wrong)
+		_check(rim.find_children("*", "CollisionObject3D", true, false).is_empty(), "rim has no collision")
+	rim_holder.queue_free()
+
 	# --- real Citadel: look applied, collision untouched
 	var holder := Node3D.new()
 	root.add_child(holder)

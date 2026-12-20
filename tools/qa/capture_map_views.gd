@@ -34,6 +34,8 @@ const VIEWS := [
 	["gate_towers", Vector3(-46.0, 1.7, -6.0), Vector3(-56.0, 3.0, -14.0)],
 	["keep_corner", Vector3(-62.0, 1.7, -2.0), Vector3(-73.5, 3.0, -9.0)],
 	["outer_wall", Vector3(-66.0, 1.7, 4.0), Vector3(-79.0, 6.0, 0.0)],
+	["brick_closeup", Vector3(-7.4, 1.6, 18.0), Vector3(-9.0, 1.8, 22.0)],
+	["brick_oblique", Vector3(-6.0, 1.7, 15.5), Vector3(-9.0, 2.0, 25.0)],
 	["fountain_spray", Vector3(4.5, 1.8, 4.5), Vector3(0.0, 1.6, 0.0), 1.2],
 	["weir_spray", Vector3(4.2, -0.5, -39.2), Vector3(0.6, -1.7, -39.5), 1.2],
 ]
@@ -61,11 +63,16 @@ func _run() -> void:
 	camera.far = 400.0
 	camera.fov = 75.0
 	camera.current = true
+	var only := OS.get_environment("OXENWAR_CAPTURE_ONLY")
 	for view: Array in VIEWS:
+		if not only.is_empty() and not only.split(",").has(view[0]):
+			continue
 		camera.position = view[1]
 		camera.look_at(view[2])
 		for _i in range(6):
 			await process_frame
+		# streamed pieces (relief) refill on a 4 Hz tick after the camera jumps
+		await create_timer(0.7).timeout
 		# an optional fourth entry waits that many seconds (spray needs a moment to fill the air)
 		if view.size() > 3:
 			await create_timer(float(view[3])).timeout

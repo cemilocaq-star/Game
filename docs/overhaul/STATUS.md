@@ -14,7 +14,7 @@ Mühit: bulud workspace, Godot 4.4.1 headless + software GL; **Android cihaz yox
 | 6 | Su səsi + spray | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `3510584` | `ip6-water-fx/` |
 | 7 | LOD zəncirləri | CODE COMPLETE — ANDROID NOT VERIFIED | VERIFIED-AUTO + VERIFIED-DESKTOP | `9fd8d1e` | `ip7-lod/` |
 
-Heç bir paket DONE deyil (Android cihaz yoxlaması yoxdur). Cədvəldən aşağıdakı bölmələr tarixi jurnaldır; ən yeni vəziyyət "(2-ci keçid)" bölmələrindədir və `FINAL_REPORT.md`-də.
+Heç bir paket DONE deyil (Android cihaz yoxlaması yoxdur). 2026-12-20: istifadəçi sorğusu ilə əlavə iki iş — real kərpic/daş/plitə relyefi (`relief_visuals.gd`) və oyun keyfiyyətli su (shader + fəvvarə halqası); hər ikisi CODE COMPLETE — ANDROID NOT VERIFIED. Cədvəldən aşağıdakı bölmələr tarixi jurnaldır; ən yeni vəziyyət "(2-ci keçid)" bölmələrindədir və `FINAL_REPORT.md`-də.
 
 ## Hazırlıq nəticələri (İP 0)
 * Mövcud testlər: **91/92 keçir**; `live_proxy` yalnız `godot` PATH-da olmadığı üçün düşmüşdü, PATH ilə keçir. 6 testdə əvvəldən engine `ERROR:` sətirləri var (exit 0), toxunulmayıb: `baseline/README.md`.

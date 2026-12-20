@@ -20,9 +20,9 @@ const RIPPLE_SHARE := 0.6
 const ROOT_NAME := "WaterVisuals"
 ## Surfaces by node-name prefix: flow in m/s (world x, z), noise repeats per metre, foam width in metres.
 const SURFACES := {
-	"CanalWater": {"flow": Vector2(0.9, 0.0), "scale": 0.30, "foam": 0.35},
-	"FountWater": {"flow": Vector2(0.10, 0.06), "scale": 0.45, "foam": 0.45},
-	"WellWater": {"flow": Vector2(0.03, 0.02), "scale": 0.7, "foam": 0.18},
+	"CanalWater": {"flow": Vector2(0.9, 0.0), "scale": 0.30, "foam": 0.35, "fade": 1.3},
+	"FountWater": {"flow": Vector2(0.10, 0.06), "scale": 0.45, "foam": 0.45, "fade": 1.0},
+	"WellWater": {"flow": Vector2(0.03, 0.02), "scale": 0.7, "foam": 0.18, "fade": 0.5},
 }
 ## Fountain cascade: sheet from just under the crown to the basin surface, and the splash disc where it lands.
 const CASCADE_TOP := Vector3(0.0, 3.12, 0.0)
@@ -38,6 +38,8 @@ const WEIR_HALF_LENGTH := 0.7
 const WEIR_DROP := 0.22
 
 static var _noise: ImageTexture
+static var _waves: ImageTexture
+const WAVE_SIZE := 128
 
 
 ## Tileable two-channel value noise (R and G independent), 64 px, built once.
@@ -73,6 +75,49 @@ static func noise_texture() -> ImageTexture:
 		image.generate_mipmaps()
 		_noise = ImageTexture.create_from_image(image)
 	return _noise
+
+
+## Tileable wave map for the surface shader: RG = normal tilt (0.5 flat), B = height. Three octaves of periodic value noise
+## (4, 8 and 16 cells per tile), built once. Seamless: every octave wraps, and so do the finite differences.
+static func wave_texture() -> ImageTexture:
+	if _waves == null:
+		var height := PackedFloat32Array()
+		height.resize(WAVE_SIZE * WAVE_SIZE)
+		var octaves := [[4, 1.0, 5], [8, 0.5, 11], [16, 0.25, 23]]
+		var total := 0.0
+		for octave: Array in octaves:
+			total += float(octave[1])
+			var cells: int = octave[0]
+			var grid := PackedFloat32Array()
+			grid.resize(cells * cells)
+			for i in range(cells * cells):
+				grid[i] = _hash(i % cells, i / cells, int(octave[2]))
+			var cell_px := float(WAVE_SIZE) / float(cells)
+			for y in range(WAVE_SIZE):
+				for x in range(WAVE_SIZE):
+					var fx := float(x) / cell_px
+					var fy := float(y) / cell_px
+					var x0 := int(floor(fx))
+					var y0 := int(floor(fy))
+					var tx := smoothstep(0.0, 1.0, fx - x0)
+					var ty := smoothstep(0.0, 1.0, fy - y0)
+					var a := grid[(y0 % cells) * cells + (x0 % cells)]
+					var b := grid[(y0 % cells) * cells + ((x0 + 1) % cells)]
+					var c := grid[((y0 + 1) % cells) * cells + (x0 % cells)]
+					var d := grid[((y0 + 1) % cells) * cells + ((x0 + 1) % cells)]
+					height[y * WAVE_SIZE + x] += lerpf(lerpf(a, b, tx), lerpf(c, d, tx), ty) * float(octave[1])
+		for i in range(height.size()):
+			height[i] /= total
+		var image := Image.create(WAVE_SIZE, WAVE_SIZE, false, Image.FORMAT_RGB8)
+		for y in range(WAVE_SIZE):
+			for x in range(WAVE_SIZE):
+				var dx := height[y * WAVE_SIZE + posmod(x + 1, WAVE_SIZE)] - height[y * WAVE_SIZE + posmod(x - 1, WAVE_SIZE)]
+				var dy := height[posmod(y + 1, WAVE_SIZE) * WAVE_SIZE + x] - height[posmod(y - 1, WAVE_SIZE) * WAVE_SIZE + x]
+				var tilt := Vector2(-dx, -dy) * 5.0
+				image.set_pixel(x, y, Color(clampf(tilt.x * 0.5 + 0.5, 0.0, 1.0), clampf(tilt.y * 0.5 + 0.5, 0.0, 1.0), clampf(height[y * WAVE_SIZE + x], 0.0, 1.0)))
+		image.generate_mipmaps()
+		_waves = ImageTexture.create_from_image(image)
+	return _waves
 
 
 static func _hash(x: int, y: int, salt: int) -> float:
@@ -156,10 +201,11 @@ static func surface_material(prefix: String, piece: MeshInstance3D, phone: bool)
 	var spec: Dictionary = SURFACES[prefix]
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE_SHADER
-	material.set_shader_parameter("noise", noise_texture())
+	material.set_shader_parameter("waves", wave_texture())
 	material.set_shader_parameter("flow", spec.flow)
 	material.set_shader_parameter("noise_scale", spec.scale)
 	material.set_shader_parameter("foam_width", spec.foam)
+	material.set_shader_parameter("depth_fade", spec.fade)
 	material.set_shader_parameter("ripple", 0.0 if phone else 1.0)
 	var box := piece.mesh is BoxMesh
 	material.set_shader_parameter("shape", 0 if box else 1)

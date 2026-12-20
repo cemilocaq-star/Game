@@ -214,6 +214,43 @@ static func low_cylinder() -> ArrayMesh:
 	return _cylinder
 
 
+static var _rings: Dictionary = {}
+
+
+## Flat-shaded 7-sided ring (outer radius 1, height 1, centred like low_cylinder) with a hole of radius `inner`: top, outer and inner walls.
+static func low_ring(inner: float) -> ArrayMesh:
+	var key := snappedf(inner, 0.001)
+	if _rings.has(key):
+		return _rings[key]
+	var segments := 7
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(segments):
+		var a0 := TAU * float(i) / float(segments)
+		var a1 := TAU * float(i + 1) / float(segments)
+		var o0 := Vector3(cos(a0), 0.0, sin(a0))
+		var o1 := Vector3(cos(a1), 0.0, sin(a1))
+		var top := Vector3(0.0, 0.5, 0.0)
+		var bottom := Vector3(0.0, -0.5, 0.0)
+		var mid := (o0 + o1).normalized()
+		_quad(tool, o0 + top, o1 + top, o1 * inner + top, o0 * inner + top, Vector3.UP)
+		_quad(tool, o0 + bottom, o1 + bottom, o1 + top, o0 + top, mid)
+		_quad(tool, o0 * inner + bottom, o1 * inner + bottom, o1 * inner + top, o0 * inner + top, -mid)
+	var mesh := tool.commit()
+	_rings[key] = mesh
+	return mesh
+
+
+## One quad with the given outward normal, wound clockwise seen from outside (Godot's front face).
+static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+	var order := [a, b, c, a, c, d]
+	if (b - a).cross(c - a).dot(outward) > 0.0:
+		order = [a, c, b, a, d, c]
+	tool.set_normal(outward)
+	for corner: Vector3 in order:
+		tool.add_vertex(corner)
+
+
 static func _flat(source: PrimitiveMesh) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.create_from(source, 0)

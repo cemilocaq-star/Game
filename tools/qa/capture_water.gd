@@ -23,6 +23,8 @@ class Game extends "res://scripts/main.gd":
 const STILLS := [
 	["fountain_cascade", Vector3(0.0, 2.1, -8.5), Vector3(0.0, 1.9, 0.0)],
 	["fountain_close", Vector3(1.0, 1.7, -5.2), Vector3(0.0, 1.8, 0.0)],
+	["fountain_top", Vector3(0.0, 5.2, -6.5), Vector3(0.0, 1.0, 0.0)],
+	["canal_top", Vector3(-6.0, 4.0, -33.0), Vector3(2.0, -1.6, -39.5)],
 	["canal_flow", Vector3(-14.0, 1.7, -34.0), Vector3(4.0, -1.6, -39.5)],
 	["canal_downstream", Vector3(14.0, 1.7, -34.5), Vector3(-6.0, -1.6, -39.5)],
 	["weir", Vector3(13.0, 2.4, -33.0), Vector3(0.7, -2.0, -39.8)],

@@ -147,3 +147,33 @@ static func _cobble(x: int, y: int) -> Dictionary:
 	var dy := minf(float(by - JOINT) + 0.5, float(SLAB - by) - 0.5)
 	# calm floor: low contrast so the large ground area does not shimmer (see citadel_style.gd)
 	return _unit(minf(dx, dy), 4.0, row * 4 + column, 41, 0.87, 0.045, 0.012, 0.74, 0.20, x, y)
+
+
+## The raised bodies of one tile, as pixel rectangles (Rect2, tile space 0..SIZE, joints excluded), exactly where
+## `_brick`, `_stone` and `_cobble` draw a unit. A body may run past the tile edge (it wraps), so a consumer repeats the list
+## for neighbouring tiles. relief_visuals.gd builds real geometry from these, so geometry and texture can never disagree.
+static func units(kind: String) -> Array[Rect2]:
+	var found: Array[Rect2] = []
+	match kind:
+		"brick":
+			for row in range(SIZE / 16):
+				var shift := 16 if row % 2 == 1 else 0
+				for column in range(4):
+					var start := column * 32 - shift + (SIZE if column * 32 - shift < 0 else 0)
+					found.append(Rect2(start + 2, row * 16 + 2, 30, 14))
+		"stone":
+			const COURSES := [[0, 40, [48, 40, 40]], [40, 32, [32, 56, 40]], [72, 28, [60, 68]], [100, 28, [36, 44, 48]]]
+			for course_index in range(COURSES.size()):
+				var course: Array = COURSES[course_index]
+				var cursor := (course_index * 19) % SIZE
+				var start := 0
+				for width: int in course[2]:
+					found.append(Rect2(cursor + start + 2, int(course[0]) + 2, width - 2, int(course[1]) - 2))
+					start += width
+		_:
+			for row in range(SIZE / 32):
+				var shift := 16 if row % 2 == 1 else 0
+				for column in range(4):
+					var start := column * 32 - shift + (SIZE if column * 32 - shift < 0 else 0)
+					found.append(Rect2(start + 3, row * 32 + 3, 29, 29))
+	return found

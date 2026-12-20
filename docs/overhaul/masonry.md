@@ -38,3 +38,18 @@ Status: **CODE COMPLETE — ANDROID NOT VERIFIED.**
 * **Büdcə:** `Evidence/overhaul/ip5-trim/results.md` (draw +0.5…0.7 %, primitive cəmi −4…−6 % d705aae-yə qarşı; seyrək kadrda +5.8/+9.2 %, Qərarlar №27).
 * **Öz tənqidim (ən zəif 3):** (1) mavi komanda daşlarında plinth tonu kontrastı aşağıdır (rəng divardan törədilir; sabit daş palitrası daha oxunaqlı, amma qonşu rəngli parçalarda z-fight riski gətirərdi); (2) dam (prism) saçaqları və tikinti künclərində (pilaster) trim yoxdur: siluet yalnız divar xəttində zənginləşir; (3) qapı yanlarında plinth açılışa 9 sm girir (vizual, kapsul keçir), yaxından baxanda qapı bir az dar görünür.
 * **Rubric (özüm, referanssız):** oxunuş 4, silhuet 3.5, texniki təmizlik 4, büdcə 3.5 (seyrək kadr sapması). Orta ≈ 3.75.
+
+## Real brick / ashlar / paving relief (2026-12-20) — `scripts/maps/relief_visuals.gd`
+
+İstifadəçi qeydi: yerdəki və divardakı kərpic tərzi hissələr yalnız teksturadır. İndi kameranın yanında **hər kərpic, daş blok və döşəmə plitəsi real həndəsədir** (qabarıq gövdə), teksturanın öz vahid şəbəkəsi üzərində.
+
+* **Hizalanma:** `wall_textures.gd.units(kind)` teksturanın çəkdiyi hər vahidin piksel düzbucaqlısını verir (mortar çıxarılıb); relyef bu siyahıdan qurulur və dünya-triplanar UV düsturu ilə (Z üzü: u=x, v=−y; X üzü: u=−z, v=−y; döşəmə: u=x, v=z) dünya koordinatına çevrilir. Test: hər vahidin mərkəzi qabarıq gövdədə, sol/üst qonşu piksel mortardadır.
+* **Hansı səthlər:** kərpic və daş qutuların 4 şaquli üzü; döşəmə: `cobble`/`brick`/`stone` qutuların üstü, yalnız yer səviyyəsində (üst ≤ 0.7 m). Qabarma: kərpic 5 sm, daş 7 sm, plitə 3.5 sm. Ön üz divarın öz materialı (tekstura + rəng), 4 yan üz vertex rəngi ilə 22 % tünd; mesh = 10 üçbucaq.
+* **Nə atlanır:** başqa qutunun içində qalan vahid (divar-divar birləşməsi, döşəmədə obyekt), eyni müstəvidə üst-üstə düşən qutuların təkrarı, `trim_visuals.gd`-in plinth/karniz zolaqları, 8 sm-dən kiçik və sahəsi <25 % olan kənar qırıntıları.
+* **Büdcə:** xəritə bir dəfə düz məlumata skan olunur; 6 m-lik xanalar yalnız kameraya `relief_range` metr qalanda qurulur (yenilənmə 4 Hz, ilk dolum 24 xana, sonra 2 xana/yenilənmə, kamera tullananda yenidən doldurma), 14 m uzaqlaşanda azad olunur. Hər (xana, material) üçün bir `MultiMeshInstance3D`. Radius pillə üzrə: LOW 6 m, MEDIUM 9 m, HIGH 16 m (telefon 12 m) — `graphics_manager.gd` `relief_range`.
+* **Toxunulmaz:** collision, LOS, hitbox (collision obyekti yoxdur, kölgə atmır; `map_audit --check` dəyişməyib).
+* **Sübut:** `Evidence/overhaul/relief/` (`compare_*.jpg`, `brick_*.jpg`, `render_summary.txt`, `render_final/`).
+
+Render (6 görünüşün cəmi, software GL): telefon Low draw +2.8 % / primitive −21.7 %, Mid +3.0 % / −17.1 % (d705aae-yə qarşı); relyefin və suyun bu günkü artımı (əvvəlki HEAD-ə qarşı) Low +2.9 % / +3.8 %. Ən pis tək görünüş (yaxın divar, `facing_wall`): d705aae-yə qarşı telefon Low draw +7.5 %, primitive +42.7 % — bu, relyefin ən çox göründüyü kadrdır və **bəyan olunmuş kənarlaşmadır** (ASSUMPTIONS №33). Android-də real kadr vaxtı ölçülməyib: **NOT VERIFIED**.
+
+Dürüst qeydlər: yan üzlər düz qutudur (letkalı deyil); uzaqdan relyef yoxdur (radiusdan sonra yalnız tekstura + normal map); relyefli kərpicin ön üzündəki bevel-AO teksturadan gəlir; kənar qırıntılar atılır, divarın tam ucunda 1–2 kərpik boşluğu qala bilər.

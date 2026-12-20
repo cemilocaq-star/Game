@@ -1,0 +1,24 @@
+RENDER phone LOW plaza draws=340 primitives=107419 objects=464
+RENDER phone LOW blue_spawn draws=365 primitives=105912 objects=481
+RENDER phone LOW avenue_west draws=369 primitives=106510 objects=487
+RENDER phone LOW south_alley draws=219 primitives=57935 objects=337
+RENDER phone LOW facing_wall draws=157 primitives=33299 objects=281
+RENDER phone LOW overview draws=392 primitives=123152 objects=516
+RENDER phone MEDIUM plaza draws=356 primitives=126425 objects=480
+RENDER phone MEDIUM plaza occlusion_off draws=359 primitives=126441 objects=483
+RENDER phone MEDIUM blue_spawn draws=397 primitives=119491 objects=513
+RENDER phone MEDIUM blue_spawn occlusion_off draws=440 primitives=132457 objects=556
+RENDER phone MEDIUM avenue_west draws=394 primitives=121153 objects=512
+RENDER phone MEDIUM avenue_west occlusion_off draws=420 primitives=128361 objects=538
+RENDER phone MEDIUM south_alley draws=232 primitives=69871 objects=350
+RENDER phone MEDIUM south_alley occlusion_off draws=233 primitives=70207 objects=351
+RENDER phone MEDIUM facing_wall draws=155 primitives=34101 objects=279
+RENDER phone MEDIUM facing_wall occlusion_off draws=188 primitives=44765 objects=312
+RENDER phone MEDIUM overview draws=391 primitives=134600 objects=515
+RENDER phone MEDIUM overview occlusion_off draws=391 primitives=134600 objects=515
+RENDER phone HIGH plaza draws=506 primitives=250427 objects=630
+RENDER phone HIGH blue_spawn draws=519 primitives=198381 objects=635
+RENDER phone HIGH avenue_west draws=540 primitives=224309 objects=658
+RENDER phone HIGH south_alley draws=323 primitives=140457 objects=441
+RENDER phone HIGH facing_wall draws=222 primitives=81301 objects=346
+RENDER phone HIGH overview draws=415 primitives=159116 objects=539

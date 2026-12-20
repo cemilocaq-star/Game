@@ -119,8 +119,9 @@ func _build_pool() -> void:
 		system.scale_amount_min = 0.6
 		system.scale_amount_max = 1.2
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.12, 0.12)
+		quad.size = Vector2(0.24, 0.24)
 		var material := StandardMaterial3D.new()
+		material.albedo_texture = droplet_texture()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -135,6 +136,25 @@ func _build_pool() -> void:
 		system.color_ramp = fade
 		add_child(system)
 		_pool.append(system)
+
+
+static var _droplet: GradientTexture2D
+
+
+## Round soft droplet sprite (white, alpha falls off from the middle): spray reads as drops and mist, not as square chips.
+static func droplet_texture() -> GradientTexture2D:
+	if _droplet == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.0)])
+		_droplet = GradientTexture2D.new()
+		_droplet.gradient = gradient
+		_droplet.fill = GradientTexture2D.FILL_RADIAL
+		_droplet.fill_from = Vector2(0.5, 0.5)
+		_droplet.fill_to = Vector2(1.0, 0.5)
+		_droplet.width = 32
+		_droplet.height = 32
+	return _droplet
 
 
 func _process(delta: float) -> void:

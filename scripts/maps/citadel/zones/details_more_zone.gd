@@ -12,7 +12,8 @@ static func build_center() -> void:
 		return
 	K._side(1.0, "C")
 	# Fountain: rim, spouts.
-	K._cyl("FountRim", 3.6, 0.15, Vector3(0.0, 0.97, 0.0), K.C_STONE.lightened(0.1), false)
+	# a ring: the old full disc sat over the water and hid it; the hole is wider than the water (radius 3.0 at its foot)
+	K._ring("FountRim", 3.6, 2.55, 0.15, Vector3(0.0, 0.97, 0.0), K.C_STONE.lightened(0.1))
 	for k in range(4):
 		var ang := PI * 0.5 * float(k)
 		K._b("FountSpout%d" % k, Vector3(0.22, 0.22, 0.5), Vector3(sin(ang) * 0.8, 2.6, cos(ang) * 0.8), K.C_TEAL, false).rotation.y = ang

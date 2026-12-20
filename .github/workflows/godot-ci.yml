@@ -275,6 +275,9 @@ jobs:
       - name: Test wall trim (plinth, cornice): visual only, no collision, no new draw calls
         run: timeout 90s godot --headless --path . --script tests/test_trim_visuals.gd
 
+      - name: Relief (real brick, ashlar and paving geometry near the camera)
+        run: timeout 180s godot --headless --path . --script tests/test_relief_visuals.gd
+
       - name: Test water sound and pooled spray (tier limits, sound paths, seamless loops)
         run: timeout 90s godot --headless --path . --script tests/test_water_effects.gd
 
