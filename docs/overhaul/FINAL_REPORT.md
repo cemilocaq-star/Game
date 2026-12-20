@@ -164,3 +164,10 @@ Soruşmadan, öz mühakimə ilə qəbul edilən qərarlar (tam əsaslandırma `d
 * **NOT VERIFIED:** Android-də görünüş, kadr vaxtı, yaddaş; relyef və suyun subyektiv keyfiyyəti istinadla müqayisə olunmayıb. Checklist-ə B12 (relyef) və B13 (su) əlavə olundu.
 * Sübut: `Evidence/overhaul/relief/`, `Evidence/overhaul/water-pro/`.
 
+## Əlavə (2026-12-21): xəritədə pis görünən yerlərin düzəlişi
+
+* **Tapıntılar (kadr turu ilə):** suvaq divarlarda görünən piksel kvadratları, hamar qəhvəyi taxta, ağacların altında neon-yaşıl sərt disk, parlaq planter üstlüyü.
+* **Düzəliş:** suvaq/taxta/kirəmit üçün yeni 128 px tikişsiz proseduraldı teksturalar, ağac altlığı yosun rəngli yamaq + torpaq halqası, planter üstlüyü yumşaldıldı. Yalnız render; collision/LOS/hitbox dəyişməyib (`map_audit --check`, 29/29 invariant).
+* **Büdcə (software GL, nisbi):** 6 görünüşün cəmi d705aae-yə qarşı Low draw +2.7 %, Mid +3.4 % (telefon); prim −15…−21 %. Ən pis tək kadr `facing_wall` əvvəlki kimi bəyan olunub.
+* **NOT VERIFIED:** Android-də görünüş, tekstura yaddaşı, kadr vaxtı. Qərarlar: ASSUMPTIONS №37–40.
+* Sübut: `Evidence/overhaul/map-polish/`.

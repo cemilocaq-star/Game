@@ -58,6 +58,9 @@ static func texture_material(material: StandardMaterial3D, kind: String) -> void
 		material.metallic = 0.0
 		material.metallic_specular = 0.2
 		material.albedo_color = calm_ground(material.albedo_color)
+	elif WALL_TEXTURES.SURFACE_KINDS.has(kind):
+		# plaster, planks and roof tiles are 128 px generated textures too: soft filtering, no big squares
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	elif has_detail_texture(kind):
 		# 64 px/m bricks and 32 px/m ashlar are fine enough to filter softly (mortar and bevels stay readable)
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -107,6 +110,10 @@ static func texture(kind: String) -> ImageTexture:
 		var detail := ImageTexture.create_from_image(generated.albedo)
 		_textures[kind] = detail
 		return detail
+	if WALL_TEXTURES.SURFACE_KINDS.has(kind):
+		var surface := ImageTexture.create_from_image(WALL_TEXTURES.generate_surface(kind))
+		_textures[kind] = surface
+		return surface
 	# Ground is seen close up and everywhere, so it gets four times the detail (128 px per 4 m).
 	var size := GROUND_TEX_SIZE if is_ground(kind) else TEX_SIZE
 	var image := Image.create(size, size, false, Image.FORMAT_RGB8)

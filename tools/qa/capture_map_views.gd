@@ -63,8 +63,15 @@ func _run() -> void:
 	camera.far = 400.0
 	camera.fov = 75.0
 	camera.current = true
+	var views: Array = VIEWS
+	var views_file := OS.get_environment("OXENWAR_VIEWS_FILE")
+	if not views_file.is_empty():
+		# [[name, [ex, ey, ez], [lx, ly, lz]], ...] survey tours without editing this script
+		views = []
+		for entry: Array in JSON.parse_string(FileAccess.get_file_as_string(views_file)):
+			views.append([entry[0], Vector3(entry[1][0], entry[1][1], entry[1][2]), Vector3(entry[2][0], entry[2][1], entry[2][2])])
 	var only := OS.get_environment("OXENWAR_CAPTURE_ONLY")
-	for view: Array in VIEWS:
+	for view: Array in views:
 		if not only.is_empty() and not only.split(",").has(view[0]):
 			continue
 		camera.position = view[1]

@@ -53,3 +53,7 @@ Status: **CODE COMPLETE — ANDROID NOT VERIFIED.**
 Render (6 görünüşün cəmi, software GL): telefon Low draw +2.8 % / primitive −21.7 %, Mid +3.0 % / −17.1 % (d705aae-yə qarşı); relyefin və suyun bu günkü artımı (əvvəlki HEAD-ə qarşı) Low +2.9 % / +3.8 %. Ən pis tək görünüş (yaxın divar, `facing_wall`): d705aae-yə qarşı telefon Low draw +7.5 %, primitive +42.7 % — bu, relyefin ən çox göründüyü kadrdır və **bəyan olunmuş kənarlaşmadır** (ASSUMPTIONS №33). Android-də real kadr vaxtı ölçülməyib: **NOT VERIFIED**.
 
 Dürüst qeydlər: yan üzlər düz qutudur (letkalı deyil); uzaqdan relyef yoxdur (radiusdan sonra yalnız tekstura + normal map); relyefli kərpicin ön üzündəki bevel-AO teksturadan gəlir; kənar qırıntılar atılır, divarın tam ucunda 1–2 kərpik boşluğu qala bilər.
+
+## Suvaq / taxta / kirəmit teksturaları (2026-12-21) — `wall_textures.gd.generate_surface()`
+
+Xəritə turunda (36 göz səviyyəsi kadr) ən çox gözə çarpan qüsur səthlərin özü idi: suvaq divarlarda 12 sm-lik piksel kvadratları, taxta panellər və qutular hamar qəhvəyi idi. `plaster`, `wood`, `tile` artıq 128 px proseduraldır (periodik dəyər küyü ilə tikişsiz, `LINEAR_WITH_MIPMAPS`): suvaqda ləkələnmə + mala izləri, taxtada lövhə/lif/düyün, kirəmitdə ofsetli sıralar. Draw/primitive sayı dəyişməyib. Sübut: `Evidence/overhaul/map-polish/` (solda əvvəl, sağda sonra).

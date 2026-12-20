@@ -177,3 +177,92 @@ static func units(kind: String) -> Array[Rect2]:
 					var start := column * 32 - shift + (SIZE if column * 32 - shift < 0 else 0)
 					found.append(Rect2(start + 3, row * 32 + 3, 29, 29))
 	return found
+
+
+## ---- plaster, wood planks and roof tiles (map polish pass) ----------------------------------------------------------------
+## The old 32 px versions put one texel on 12 cm (plaster) and 6 cm (planks): big visible squares on the stucco houses and flat
+## brown boards. These are 128 px tiles like the masonry above (plaster 32 px/m, planks and roof tiles 64 px/m), neutral grey
+## albedo (the palette colour multiplies it), seamless, filtered softly instead of with nearest sampling.
+
+const SURFACE_KINDS := ["plaster", "wood", "tile"]
+
+
+## RGB8 image with mipmaps for "plaster", "wood" or "tile".
+static func generate_surface(kind: String) -> Image:
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	for y in range(SIZE):
+		for x in range(SIZE):
+			var v := clampf(_surface_shade(kind, x, y), 0.0, 1.0)
+			image.set_pixel(x, y, Color(v, v, v))
+	image.generate_mipmaps()
+	return image
+
+
+## Periodic smooth value noise: `cx` x `cy` lattice cells across the tile.
+static func _noise(x: int, y: int, cx: int, cy: int, salt: int) -> float:
+	var fx := float(x) * cx / SIZE
+	var fy := float(y) * cy / SIZE
+	var x0 := int(floor(fx))
+	var y0 := int(floor(fy))
+	var tx := smoothstep(0.0, 1.0, fx - x0)
+	var ty := smoothstep(0.0, 1.0, fy - y0)
+	var a := _hash(posmod(x0, cx), posmod(y0, cy), salt)
+	var b := _hash(posmod(x0 + 1, cx), posmod(y0, cy), salt)
+	var c := _hash(posmod(x0, cx), posmod(y0 + 1, cy), salt)
+	var d := _hash(posmod(x0 + 1, cx), posmod(y0 + 1, cy), salt)
+	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), ty)
+
+
+static func _surface_shade(kind: String, x: int, y: int) -> float:
+	match kind:
+		"plaster":
+			# soft mottling at three scales, trowel streaks, fine grain, a few dark specks; stays within ~0.88..1.0
+			var v := 0.95
+			v += (_noise(x, y, 4, 4, 31) - 0.5) * 0.11
+			v += (_noise(x, y, 16, 16, 32) - 0.5) * 0.07
+			v += (_noise(x, y, 4, 16, 33) - 0.5) * 0.05
+			v += (_hash(x, y, 34) - 0.5) * 0.025
+			if _hash(x, y, 35) > 0.994:
+				v -= 0.07
+			return v
+		"wood":
+			# vertical planks 8 px (12.5 cm) wide: seam, soft edge shadow, per-plank tone, long grain, butt joints, knots
+			var plank := x / 8
+			var u := x % 8
+			var tone := 0.80 + 0.14 * _hash(plank, 0, 41)
+			var grain := (_noise(x, y, 64, 3, 42) - 0.5) * 0.13 + (_hash(x, y / 6, 43) - 0.5) * 0.04
+			var v := tone + grain
+			if u == 0:
+				v *= 0.55
+			elif u == 1:
+				v *= 0.82
+			elif u == 7:
+				v *= 1.05
+			var joint := int(_hash(plank, 1, 44) * SIZE)
+			if absi(posmod(y - joint, SIZE / 2)) == 0:
+				v *= 0.6
+			if _hash(plank, 2, 45) > 0.78:
+				var kx := 3.5 - float(u)
+				var ky := float(posmod(y - int(_hash(plank, 3, 46) * SIZE), SIZE))
+				ky = minf(ky, SIZE - ky) * 0.45
+				var ring := sqrt(kx * kx + ky * ky)
+				if ring < 3.2:
+					v *= 0.72 + 0.1 * sin(ring * 2.6)
+			return v
+		_:
+			# "tile": 16 x 16 px roof tiles (0.25 m), alternate rows shifted half a tile, lit top edge, dark shadow under each row
+			var row := y / 16
+			var shift := 8 if row % 2 == 1 else 0
+			var column := (x + shift) / 16
+			var tx := (x + shift) % 16
+			var ty := y % 16
+			var base := 0.86 + 0.12 * _hash(column, row, 51)
+			var v := base * (1.0 - 0.22 * float(ty) / 15.0)
+			if ty == 0:
+				v = base * 1.06
+			if ty >= 14:
+				v *= 0.7
+			if tx == 0:
+				v *= 0.82
+			v += (_hash(x, y, 52) - 0.5) * 0.03
+			return v
