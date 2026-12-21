@@ -47,6 +47,10 @@ Run the game normally and sign in. Enter the server's LAN/public hostname in the
 
 The default `127.0.0.1` is only valid when the game client and server run on the same device.
 
+## Status endpoint
+
+`GET /status` (same host as `/health`) returns counts only: players, free slots, rooms by phase and mode, uptime and the `protocol` version; never room codes, ids or names. See `docs/overhaul/SERVER_247.md` for monitoring and keeping the free instance awake.
+
 ## Required server secret
 
 The Supabase Edge Function is deployed with JWT verification enabled, but it also requires a second secret shared only by the game server and the Edge Function.

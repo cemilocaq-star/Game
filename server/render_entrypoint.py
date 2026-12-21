@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import signal
 import subprocess
@@ -13,6 +14,8 @@ PUBLIC_PORT = int(os.environ.get("PORT", "10000"))
 BACKEND_HOST = "127.0.0.1"
 BACKEND_PORT = int(os.environ.get("OXENWAR_PORT", "8081"))
 GAME_PATH = os.environ.get("OXENWAR_GAME_PATH", "/game")
+STATUS_FILE = os.environ.get("OXENWAR_STATUS_FILE", "/tmp/oxenwar_status.json")
+STATUS_MAX_AGE_SECONDS = 30.0
 GAME_COMMAND = [
     "godot",
     "--headless",
@@ -61,6 +64,26 @@ def _log_rejected_upgrade(header_names: list[str]) -> None:
         print("proxy: rejected incomplete WebSocket upgrade, headers=" + ",".join(header_names), flush=True)
 
 
+def _status_body() -> bytes:
+    """GET /status: what the game server wrote (players, rooms, protocol) or a 'starting' stub.
+
+    The Godot server rewrites the file every 5 s. A file older than STATUS_MAX_AGE_SECONDS means the game
+    process is stuck, so the endpoint says "stale" instead of repeating old numbers. No room codes or names.
+    """
+    try:
+        age = time.time() - os.path.getmtime(STATUS_FILE)
+        with open(STATUS_FILE, "r", encoding="utf-8") as handle:
+            data = json.loads(handle.read())
+        if not isinstance(data, dict):
+            raise ValueError("status is not an object")
+        data["age_seconds"] = round(age, 1)
+        if age > STATUS_MAX_AGE_SECONDS:
+            data["status"] = "stale"
+    except (OSError, ValueError):
+        data = {"status": "starting", "service": "oxenwar"}
+    return (json.dumps(data, separators=(",", ":")) + "\n").encode("utf-8")
+
+
 async def _copy_stream(source: asyncio.StreamReader, destination: asyncio.StreamWriter) -> None:
     try:
         while True:
@@ -85,6 +108,19 @@ async def _handle_client(
     try:
         header = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10)
         request_line = header.split(b"\r\n", 1)[0].decode("latin-1", errors="replace")
+        if request_line.startswith("GET /status "):
+            body = _status_body()
+            writer.write(
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: application/json\r\n"
+                b"Cache-Control: no-store\r\n"
+                b"Access-Control-Allow-Origin: *\r\n"
+                + f"Content-Length: {len(body)}\r\n".encode("ascii")
+                + b"Connection: close\r\n\r\n"
+                + body
+            )
+            await writer.drain()
+            return
         if request_line.startswith("GET /health "):
             body = b'{"status":"ok","service":"oxenwar"}\n'
             writer.write(

@@ -21,6 +21,9 @@ signal skins_confirmed(accepted: Dictionary)
 signal killstreak_received(player_name: String, streak: int, bonus: int)
 
 const PORT := 2456
+## Bumped whenever a change makes old clients and servers unable to play together; shown by GET /status.
+const PROTOCOL_VERSION := 1
+const STATUS_WRITE_SECONDS := 5.0
 const MAX_CLIENTS := 32
 const ROOM_CAPACITY := 8
 const SNAPSHOT_INTERVAL := 0.033 # 30 snapshots/s (was 20): smoother interpolation, still cheap with partial snapshots
@@ -205,6 +208,45 @@ func start_server(open_server: bool = false) -> bool:
 		else:
 			print("OxenWar server directory address: %s" % _directory_host)
 	return true
+
+## What GET /status shows (server/render_entrypoint.py serves the file below). No room codes, user ids or names:
+## private rooms stay private, and the endpoint is public.
+static func build_status(player_count: int, max_players: int, rooms: Dictionary, uptime_seconds: int, open_server: bool) -> Dictionary:
+	var by_phase := {}
+	var by_mode := {}
+	var in_rooms := 0
+	for code in rooms:
+		var room: Dictionary = rooms[code]
+		var phase := str(room.get("phase", "playing"))
+		var mode := str(room.get("mode", "ffa"))
+		by_phase[phase] = int(by_phase.get(phase, 0)) + 1
+		by_mode[mode] = int(by_mode.get(mode, 0)) + 1
+		in_rooms += (room.get("members", {}) as Dictionary).size()
+	return {
+		"status": "ok", "service": "oxenwar", "protocol": PROTOCOL_VERSION,
+		"players": player_count, "players_in_rooms": in_rooms, "max_players": max_players, "free_slots": maxi(0, max_players - player_count),
+		"rooms": rooms.size(), "rooms_by_phase": by_phase, "rooms_by_mode": by_mode,
+		"uptime_seconds": uptime_seconds, "open_mode": open_server,
+		"written_at": int(Time.get_unix_time_from_system()),
+	}
+
+var _status_timer := STATUS_WRITE_SECONDS
+var _status_path := ""
+
+func _server_write_status(delta: float) -> void:
+	_status_timer += delta
+	if _status_timer < STATUS_WRITE_SECONDS:
+		return
+	_status_timer = 0.0
+	if _status_path.is_empty():
+		_status_path = OS.get_environment("OXENWAR_STATUS_FILE").strip_edges()
+		if _status_path.is_empty():
+			_status_path = "/tmp/oxenwar_status.json"
+	var status := build_status(_server_players.size(), MAX_CLIENTS, _rooms, int(Time.get_ticks_msec() / 1000.0), open_mode)
+	var file := FileAccess.open(_status_path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(status))
+		file.close()
 
 ## OXENWAR_PREMATCH=0 turns warm-up and countdown off (matches start the moment a player enters).
 func _default_prematch_enabled() -> bool:
@@ -715,6 +757,7 @@ func _process(delta: float) -> void:
 		_server_process_rooms(delta)
 		_server_drop_unauthenticated(delta)
 		_server_process_directory(delta)
+		_server_write_status(delta)
 		_poll_lan_responder()
 		_check_idle_quit(delta)
 		return

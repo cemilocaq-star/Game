@@ -47,6 +47,53 @@ async def test_health_endpoint() -> None:
         await server.wait_closed()
 
 
+async def _get(port: int, path: str) -> bytes:
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode("ascii"))
+    await writer.drain()
+    response = await asyncio.wait_for(reader.read(), timeout=3.0)
+    writer.close()
+    await writer.wait_closed()
+    return response
+
+
+async def test_status_endpoint() -> None:
+    import json
+    import os
+    import tempfile
+    import time
+    directory = tempfile.mkdtemp()
+    path = os.path.join(directory, "status.json")
+    old_file = ENTRYPOINT.STATUS_FILE
+    ENTRYPOINT.STATUS_FILE = path
+    server = await asyncio.start_server(ENTRYPOINT._handle_client, "127.0.0.1", 0)
+    port = int(server.sockets[0].getsockname()[1])
+    try:
+        # No file yet: the server process is still starting.
+        response = await _get(port, "/status")
+        assert response.startswith(b"HTTP/1.1 200 OK"), response
+        assert json.loads(response.split(b"\r\n\r\n", 1)[1])["status"] == "starting"
+        # A fresh file is served with its age.
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"status": "ok", "service": "oxenwar", "protocol": 1, "players": 3, "rooms": 1}, handle)
+        data = json.loads((await _get(port, "/status")).split(b"\r\n\r\n", 1)[1])
+        assert data["status"] == "ok" and data["players"] == 3 and data["protocol"] == 1 and data["age_seconds"] < 5, data
+        # An old file means the game process stopped writing: say so instead of repeating old numbers.
+        old = time.time() - 120
+        os.utime(path, (old, old))
+        data = json.loads((await _get(port, "/status")).split(b"\r\n\r\n", 1)[1])
+        assert data["status"] == "stale", data
+        # Garbage in the file never breaks the endpoint.
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        data = json.loads((await _get(port, "/status")).split(b"\r\n\r\n", 1)[1])
+        assert data["status"] == "starting", data
+    finally:
+        ENTRYPOINT.STATUS_FILE = old_file
+        server.close()
+        await server.wait_closed()
+
+
 async def test_plain_http_is_not_forwarded() -> None:
     # Nothing listens on the backend port: a forwarded request would get 503, a locally answered one 200.
     old_backend_port = ENTRYPOINT.BACKEND_PORT
@@ -202,11 +249,12 @@ async def test_backend_unavailable() -> None:
 
 async def main() -> None:
     await test_health_endpoint()
+    await test_status_endpoint()
     await test_plain_http_is_not_forwarded()
     await test_incomplete_upgrade_is_not_forwarded()
     await test_websocket_tunnel()
     await test_backend_unavailable()
-    print("PASS: Render /health endpoint bidirectional WebSocket tunnel and unavailable-backend response")
+    print("PASS: Render /health and /status endpoints, bidirectional WebSocket tunnel and unavailable-backend response")
 
 
 if __name__ == "__main__":

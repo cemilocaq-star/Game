@@ -278,6 +278,9 @@ jobs:
       - name: Relief (real brick, ashlar and paving geometry near the camera)
         run: timeout 180s godot --headless --path . --script tests/test_relief_visuals.gd
 
+      - name: Server status data (counts only, no room codes or ids)
+        run: timeout 120s godot --headless --path . --script tests/test_server_status.gd
+
       - name: Practice bots (hit maths, walking graph on the real collision, simulated fight)
         run: timeout 300s godot --headless --path . --script tests/test_practice_bots.gd
 
