@@ -3,9 +3,10 @@
 #
 # * branch: the service builds this branch. When competitive-rounds is merged into main, delete the
 #   `branch:` line (the service then follows the branch the Blueprint is linked to).
-# * plan: 0.5c-512mb is the "Starter" instance type (0.5 CPU, 512 MB, always on, no sleep, about 7 USD per
-#   month). The server process needs about 190 MB when idle (measured), so 512 MB is enough. Set it back to
-#   `free` for the free instance, which sleeps after 15 idle minutes.
+# * plan: `free` sleeps after 15 idle minutes. For an always-on server set `plan: 0.5c-512mb` (the "Starter"
+#   instance type: 0.5 CPU, 512 MB, about 7 USD per month). The server process needs about 190 MB when idle
+#   (measured), so 512 MB is enough. Render refuses a paid plan until a payment method is on file in the
+#   workspace billing settings ("need_payment_info"), so this stays `free` until then.
 # * OXENWAR_SERVER_SECRET is never written here (sync: false). It must be identical on the Render service
 #   and in the Supabase Edge Function secret. Render keeps the value that is already set on an existing
 #   service and ignores sync: false on updates.
@@ -13,7 +14,7 @@ services:
   - type: web
     name: oxenwar-game-server
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
     region: frankfurt
     branch: competitive-rounds
     dockerfilePath: ./Dockerfile
