@@ -24,6 +24,8 @@ const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 signal collected(points: int)
 signal reload_requested(weapon_id: String)
+## An offline shot (no server): origin, aimed direction (spread applied) and weapon, for the practice bots to judge.
+signal offline_shot(origin: Vector3, direction: Vector3, weapon_id: String)
 
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 9.0
@@ -833,6 +835,7 @@ func _fire_blaster() -> void:
 		net.call("request_blaster_fire", selected_weapon_id, aim_direction, aiming_now)
 	else:
 		_show_blaster_beam(origin, endpoint)
+		offline_shot.emit(origin, direction, selected_weapon_id)
 	if is_instance_valid(_blaster_audio):
 		# A different layered variant each shot, so repeated fire never sounds identical.
 		_blaster_audio.stream = WEAPON_AUDIO.stream(selected_weapon_id, WEAPON_AUDIO.OWN, randi() % WEAPON_AUDIO.VARIANTS)

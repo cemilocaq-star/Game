@@ -29,6 +29,7 @@ Cavabı "B1: bəli, B2: xeyir (qısa izahat)…" formasında yazmaq kifayətdir.
 | B10 | **Su LOD.** Kanalın və fəvvarənin uzaqdan görünüşü | Uzaqdan su düz mavi qalır, yanıb-sönmə yoxdur |
 | B12 | **Real kərpic/daş/plitə.** Qırmızı kərpic evə və daş divara 3–6 m yaxınlaşın, döşəməyə baxın | Kərpiclər və plitələr **qabarıq** görünür (kənarları işıqlanır), mortar çatlarında titrəmə yoxdur, uzaqlaşanda qabarıqlıq ani itir, amma narahat etmir |
 | B13 | **Su.** Fəvvarə hövzəsinə (yaxından və yuxarıdan) və kanala baxın | Hövzədə **su görünür** (dalğa, parıltı, kənarda köpük), şəlalənin damcıları **yumru**dur (kvadrat deyil), kanalda axın hiss olunur |
+| B14 | **Botlarla məşq.** Serverə qoşulmadan START basın, 30 saniyə gəzin və atəş edin | Xəritədə **7 bot** (3 komanda yoldaşı, 4 düşmən) gəzir və atəş edir; onlara dəyəndə zərbə işarəsi çıxır, sağlamlıq azalır, ölüb 4 saniyə sonra doğulursunuz; PERF TEST-də kadr sürəti bot olmayan kadrdan çox düşmür |
 | B11 | **İstilik/akıcılıq.** PERF TEST-dən sonra telefon | Həddindən artıq qızmayıb, oyun donmadı |
 
 ## Nəticəni necə qiymətləndirəcəyəm

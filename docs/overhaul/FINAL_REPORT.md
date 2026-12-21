@@ -171,3 +171,10 @@ Soruşmadan, öz mühakimə ilə qəbul edilən qərarlar (tam əsaslandırma `d
 * **Büdcə (software GL, nisbi):** 6 görünüşün cəmi d705aae-yə qarşı Low draw +2.7 %, Mid +3.4 % (telefon); prim −15…−21 %. Ən pis tək kadr `facing_wall` əvvəlki kimi bəyan olunub.
 * **NOT VERIFIED:** Android-də görünüş, tekstura yaddaşı, kadr vaxtı. Qərarlar: ASSUMPTIONS №37–40.
 * Sübut: `Evidence/overhaul/map-polish/`.
+
+## Əlavə (2026-12-21): oyunun ən zəif nöqtəsi — serversiz oyun — və botlarla oflayn məşq
+
+* **Tapıntı:** server tapılmayanda START boş arena açırdı (düşmən, zərər, ölüm yox). Telefonda tək oynayan üçün oyunun əsas hissi yox idi.
+* **Düzəliş:** 4 v 4 oflayn bot döyüşü (müştəri tərəfində; server kodu, collision/LOS/hitbox, raund dövrü, skelet, stamina dəyişməyib). Detallar: `docs/overhaul/practice_bots.md`, qərarlar ASSUMPTIONS №41–45.
+* **VERIFIED-AUTO:** `test_practice_bots` (hər qraf kənarı real collision-a qarşı, 150 s simulyasiya), `test_practice_integration` (real `main.gd`); **VERIFIED-DESKTOP:** software-GL kadrları (`Evidence/overhaul/practice-bots/`).
+* **NOT VERIFIED:** Android-də kadr sürəti və bot balansı; botların çətinlik seçimi menyuda yoxdur (parametr `practice/bot_level`).

@@ -5,6 +5,7 @@ const COMPETITIVE_THEME := preload("res://scripts/competitive_theme.gd")
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARSENAL_PREVIEW := preload("res://scripts/arsenal_preview.gd")
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const PRACTICE_BOTS := preload("res://scripts/bots/practice_bots.gd")
 const SFX_DIRECTOR = preload("res://scripts/sfx_director.gd")
 const WEAPON_AUDIO = preload("res://scripts/weapon_audio.gd")
 const WORLD_AUDIO = preload("res://scripts/world_audio.gd")
@@ -90,6 +91,7 @@ var _is_loading := false
 var _world_built := false
 var _room_joined := false
 var _offline := false
+var _practice: Node ## offline bots (scripts/bots/practice_bots.gd), only while there is no online room
 var _room_code := ""
 var _loaded_sent_room := ""
 var _match_start = MATCH_START_VIEW.new()
@@ -420,6 +422,8 @@ func _check_loading_done() -> void:
 	if is_instance_valid(player):
 		player.ui_blocked = false
 	_report_match_loaded()
+	if _offline and not _room_joined:
+		_start_practice()
 
 ## Tells the server this player can see the match (once per room).
 func _report_match_loaded() -> void:
@@ -453,8 +457,66 @@ func _apply_prematch(state: Dictionary) -> void:
 		_on_match_start()
 	if not code.is_empty():
 		_room_joined = true
+		_stop_practice()
 		_check_loading_done()
 		_report_match_loaded()
+
+## ---- Offline practice (bots) ------------------------------------------------------------------------
+
+## With no online room the arena is not empty: a 4 v 4 bot fight runs on this device only.
+func _start_practice() -> void:
+	if is_instance_valid(_practice) or not is_instance_valid(player) or OS.get_environment("OXENWAR_NO_BOTS") == "1":
+		return
+	if active_map_index != 0:
+		return
+	var level := str(USER_SETTINGS.read_value("practice", "bot_level", "normal"))
+	_practice = PRACTICE_BOTS.new()
+	_practice.name = "PracticeBots"
+	add_child(_practice)
+	_practice.setup(self, player, level)
+	if not _practice.start():
+		_practice.queue_free()
+		_practice = null
+		return
+	player.offline_shot.connect(_practice.on_player_shot)
+	_notice("PRACTICE vs BOTS • 4 v 4 • the match is offline", NOTICE_CENTER.IMPORTANT)
+
+## An online room appeared (late connection): the bots leave.
+func _stop_practice() -> void:
+	if not is_instance_valid(_practice):
+		return
+	_practice.stop()
+	for bot in _practice.bots:
+		var node: Node = remote_players.get(bot.id)
+		if is_instance_valid(node):
+			node.queue_free()
+		remote_players.erase(bot.id)
+		_remote_states.erase(bot.id)
+		match_stats.erase(bot.id)
+	match_stats.erase(LOCAL_MATCH_PLAYER)
+	if is_instance_valid(player) and player.offline_shot.is_connected(_practice.on_player_shot):
+		player.offline_shot.disconnect(_practice.on_player_shot)
+	_practice.queue_free()
+	_practice = null
+	_queue_scoreboard_refresh()
+
+## The practice fight's view of the local player, shaped like the server's state but without movement or
+## stamina (those stay local): health, deaths, score and hit feedback only.
+func _apply_practice_state(state: Dictionary) -> void:
+	if not is_instance_valid(player):
+		return
+	player.score = int(state.get("score", player.score))
+	_on_local_streak(int(state.get("kill_streak", 0)))
+	_update_player_match_stats(local_player_name, state)
+	_update_combat_feedback(state)
+	player.apply_server_health(float(state.get("health", player.health)))
+	player.set_combat_dead(bool(state.get("dead", false)))
+	player.respawn_left = float(state.get("respawn_left", 0.0))
+	if is_instance_valid(team_label):
+		var team := str(state.get("team_id", ""))
+		team_label.text = team.to_upper() if team in ["red", "blue"] else ""
+		team_label.add_theme_color_override("font_color", UI_THEME.team_color(team) if team in ["red", "blue"] else UI_THEME.MUTED)
+	_update_hud()
 
 ## Warm-up is over: clear what happened in it and mark the start.
 func _on_match_start() -> void:

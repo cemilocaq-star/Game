@@ -278,6 +278,12 @@ jobs:
       - name: Relief (real brick, ashlar and paving geometry near the camera)
         run: timeout 180s godot --headless --path . --script tests/test_relief_visuals.gd
 
+      - name: Practice bots (hit maths, walking graph on the real collision, simulated fight)
+        run: timeout 300s godot --headless --path . --script tests/test_practice_bots.gd
+
+      - name: Practice bots in the real game script (offline start, avatars, kill cam, stop on online room)
+        run: timeout 180s godot --headless --path . --script tests/test_practice_integration.gd
+
       - name: Test water sound and pooled spray (tier limits, sound paths, seamless loops)
         run: timeout 90s godot --headless --path . --script tests/test_water_effects.gd
 
