@@ -9,6 +9,15 @@
 * `GET /status` (`server/render_entrypoint.py` + `oxenwar_network.gd: build_status`): oyunçu sayı, boş yer, otaq sayı (faza/rejim üzrə), uptime, `protocol` versiyası. **Otaq kodu, istifadəçi ID-si və ad yoxdur** (endpoint açıqdır). Fayl 5 saniyədən bir yenilənir; 30 saniyədən köhnədirsə `"stale"` deyir (oyun prosesi donub). `tests/test_server_status.gd` və `tests/test_render_entrypoint.py` yoxlayır.
 * Bu endpoint monitorinq və "yatmasın" pinqi üçün də yararlıdır.
 
+## Üç variantın hamısı (istək: 2026-12-21) — nə edildi, nə sənin əlindədir
+| Variant | Mənim tərəfim | Sənin tərəfin (Render paneli) |
+|---|---|---|
+| 1. Canlı serveri yenilə | `competitive-rounds` kodu hazırdır və testlərdən keçir | Render API-də branch seçimi və "commit ilə deploy" yoxdur (`trigger_deploy` yalnız xidmətin cari branch-ının sonuncu commit-ini qurur, yəni `main`-i). **Settings → Branch = `competitive-rounds`**, sonra **Manual Deploy** |
+| 2. Kodu gücləndir | `/status`, **versiya yoxlaması** (client serveri qoşulmazdan əvvəl `/status` ilə yoxlayır: protokol uyğunsuzluğu, dolu və ya donmuş server → keçir və ya oflayn bot məşqinə düşür), köhnə serverlər bloklanmır | yoxdur |
+| 3. 7/24 | Pulsuz pinqer təlimatı (Yol A) hazırdır | Yol B üçün **Settings → Instance Type → Starter**; yeni xidmət açmaq üçün də lazım olan `OXENWAR_SERVER_SECRET` dəyərini Render mənə göstərmir (açar yalnız adlarla görünür), onu söhbətə yazmaq da olmaz |
+
+Niyə yeni pullu xidmət açmadım: `OXENWAR_SERVER_SECRET` Supabase ilə eyni olmalıdır. Mövcud xidmətin dəyərini API oxumaz; yeni dəyər yaratsam Supabase-də və köhnə serverdə də dəyişməli olardım, bu isə canlı autentifikasiyanı sındırar. Mövcud xidmətin iki parametrini (Branch, Instance Type) dəyişmək daha sadə və təhlükəsizdir.
+
 ## Yol A — pulsuz, praktiki olaraq 7/24 (pul yox)
 Render free plan ayda 750 saat verir; bir xidmət bütün ayı (≈744 saat) qapalı qala bilər, **əgər 15 dəqiqədən tez-tez sorğu gəlsə**.
 1. Pulsuz xarici pinqer qur (məsələn UptimeRobot və ya cron-job.org).

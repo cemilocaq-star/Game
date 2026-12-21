@@ -15,6 +15,7 @@ const NETWORK_SCRIPT = preload("res://scripts/oxenwar_network.gd")
 const LAN_DISCOVERY := preload("res://scripts/lan_discovery.gd")
 const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const SERVER_LIST := preload("res://scripts/server_list.gd")
+const SERVER_STATUS := preload("res://scripts/server_status.gd")
 const LAN_HOST := preload("res://scripts/lan_host.gd")
 const SUNSHINE_FX := preload("res://scripts/sunshine_fx.gd")
 const STAMPEDE_FX := preload("res://scripts/ox/ox_stampede_fx.gd")
@@ -657,7 +658,8 @@ func _resolve_server_target() -> Dictionary:
 				var found_host := str(found.get("host", ""))
 				if bool(found.get("stale", false)):
 					await _wake_server(found_host)
-				return {"host": found_host, "guest": not signed_in}
+				if await _server_is_compatible(found_host):
+					return {"host": found_host, "guest": not signed_in}
 	_on_network_status_changed("Looking for servers on this network...")
 	var servers: Array = await LAN_DISCOVERY.scan(get_tree(), 1.2, LAN_DISCOVERY.PORT, code)
 	if not code.is_empty():
@@ -729,11 +731,37 @@ func _probe_server(host: String) -> bool:
 	request.timeout = 50.0
 	add_child(request)
 	var status := 0
-	if request.request("https://" + host.trim_prefix("wss://") + "/health") == OK:
+	var body := ""
+	if request.request("https://" + host.trim_prefix("wss://") + "/status") == OK:
 		var response: Array = await request.request_completed
 		status = int(response[1])
+		body = (response[3] as PackedByteArray).get_string_from_utf8()
 	request.queue_free()
-	return status >= 200 and status < 300
+	if status < 200 or status >= 300:
+		return false
+	return _status_allows_play(status, body)
+
+## Can this game play on that server? (protocol number, full, stuck). Unknown answers never block.
+func _status_allows_play(code: int, body: String) -> bool:
+	var verdict: Dictionary = SERVER_STATUS.check(code, body, NETWORK_SCRIPT.PROTOCOL_VERSION)
+	if not bool(verdict.compatible):
+		_on_network_status_changed(str(verdict.reason))
+	return bool(verdict.compatible)
+
+## A server found through the directory: one /status request before connecting (only for hosted wss:// servers).
+func _server_is_compatible(host: String) -> bool:
+	if not host.begins_with("wss://"):
+		return true
+	var request := HTTPRequest.new()
+	request.timeout = 8.0
+	add_child(request)
+	var allowed := true
+	if request.request("https://" + host.trim_prefix("wss://") + "/status") == OK:
+		var response: Array = await request.request_completed
+		if int(response[0]) == HTTPRequest.RESULT_SUCCESS:
+			allowed = _status_allows_play(int(response[1]), (response[3] as PackedByteArray).get_string_from_utf8())
+	request.queue_free()
+	return allowed
 
 func _start_lan_host() -> bool:
 	if is_instance_valid(lan_host):
