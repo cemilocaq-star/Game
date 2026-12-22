@@ -885,6 +885,11 @@ func _on_custom_server_toggled() -> void:
 ## servers on this network. Runs every time the play tab is shown.
 func _check_auto_server() -> void:
 	var render_token := _render_id
+	if OS.get_environment("OXENWAR_OFFLINE") == "1":
+		# Automated tests: no lookup, so nothing reaches the live directory (see main.gd is_offline_only).
+		auto_server_state = "none"
+		_refresh_server_state(server_host)
+		return
 	if auto_server_state == "unknown":
 		auto_server_state = "checking"
 		_refresh_server_state(server_host)

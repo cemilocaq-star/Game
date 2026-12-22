@@ -644,6 +644,15 @@ func _resolve_server_target() -> Dictionary:
 	var manual := _configured_server_host()
 	if not manual.is_empty():
 		return {"host": manual, "guest": not signed_in}
+	if is_offline_only():
+		# OXENWAR_OFFLINE=1 (the automated tests set it): no directory, LAN or hosted-list lookup at all, so a
+		# test run can never reach the live service. CREATE ROOM still hosts on this device; anything else
+		# opens the offline training arena.
+		if pending_launch_action == "create_room" and _start_lan_host():
+			return {"host": "127.0.0.1", "guest": true}
+		_on_network_status_changed("Offline mode")
+		pending_launch_action = "practice"
+		return {"host": "", "guest": false}
 	var code := pending_launch_room_code.strip_edges().to_upper() if pending_launch_action == "join_room" else ""
 	if backend != null:
 		if not code.is_empty():
@@ -688,6 +697,11 @@ func _resolve_server_target() -> Dictionary:
 		_on_network_status_changed("No online server found")
 	pending_launch_action = "practice"
 	return {"host": "", "guest": false}
+
+## True when the environment says the game must not look for any server (OXENWAR_OFFLINE=1). A typed or
+## configured server address still wins; this only switches the automatic lookup off.
+static func is_offline_only() -> bool:
+	return OS.get_environment("OXENWAR_OFFLINE") == "1"
 
 func _default_servers() -> PackedStringArray:
 	var configured: Variant = ProjectSettings.get_setting("oxenwar/default_servers", PackedStringArray())

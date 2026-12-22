@@ -33,6 +33,7 @@ func _run() -> void:
 	var riot := CHARACTER.build(host, "outfit_neon", Color.WHITE)
 	for piece in [pilot.get_node("PilotScarfTailMesh"), riot.get_node("RiotShield")]:
 		_check(not piece.find_children("*", "MeshInstance3D", true, false).is_empty(), "imported costume part")
+	OS.set_environment("OXENWAR_OFFLINE", "1") # hermetic: the game never looks for, or joins, the live server
 	var game := MAIN.new()
 	var ui := Control.new()
 	host.add_child(ui)
