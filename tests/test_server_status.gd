@@ -28,6 +28,10 @@ func _initialize() -> void:
 			failures.append("the public status leaks %s" % secret)
 	if int(NETWORK.build_status(40, 32, {}, 0, false).free_slots) != 0:
 		failures.append("free slots never go negative")
+	if NETWORK.build_status(0, 32, {}, 0, true, true).status != "draining":
+		failures.append("a draining server says so")
+	if NETWORK.build_status(0, 32, {}, 0, true).status != "ok":
+		failures.append("a normal server says ok")
 	if failures.is_empty():
 		print("PASS: server status (counts, protocol, no room codes or ids)")
 		quit(0)

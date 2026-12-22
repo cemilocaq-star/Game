@@ -1,42 +1,45 @@
-# 7/24 server: hazırkı vəziyyət və nə etmək lazımdır
+# 7/24 server: vəziyyət, nə edildi, nə qaldı
 
-**Yoxlanmış vəziyyət (2026-12-21, Render API ilə, yalnız oxuma):**
-* Xidmət `oxenwar-game-server` (Frankfurt, **free** plan) `main` branch-ından qurulur; canlı deploy **5 dekabr** commit-idir (`0e678c1`). `competitive-rounds` (raund rejimi, bomba daşıma, yeni xəritə) orada **yoxdur**.
-* Free plan 15 dəqiqə sorğu gəlməyəndə yatır; son 7 gündə heç bir log yoxdur, yəni server yatıb. Oyun ilk qoşulmada `/health` ilə onu oyadır (təxminən 1 dəqiqə).
-* `autoDeploy` söndürülüb; deploy yalnız əl ilə/API ilə olur.
+## Canlı vəziyyət (2026-12-21, Render və Supabase API ilə yoxlanıb)
 
-**Bu commit-də kodda nə əlavə olundu (deploy olunmayıb):**
-* `GET /status` (`server/render_entrypoint.py` + `oxenwar_network.gd: build_status`): oyunçu sayı, boş yer, otaq sayı (faza/rejim üzrə), uptime, `protocol` versiyası. **Otaq kodu, istifadəçi ID-si və ad yoxdur** (endpoint açıqdır). Fayl 5 saniyədən bir yenilənir; 30 saniyədən köhnədirsə `"stale"` deyir (oyun prosesi donub). `tests/test_server_status.gd` və `tests/test_render_entrypoint.py` yoxlayır.
-* Bu endpoint monitorinq və "yatmasın" pinqi üçün də yararlıdır.
+* Xidmət `oxenwar-game-server` (Frankfurt) **artıq `competitive-rounds` branch-ından qurulur**. Deploy `dep-dcknjik0916s73ev0qa0` (commit `db0a1c8`) 2026-12-21 19:14 UTC-də `live` oldu. `main` dəyişməyib (`0e678c1`).
+* Render logu: `listening on WebSocket port 8081`, `open mode: guests may join...`, `server directory address: wss://oxenwar-game-server.onrender.com`.
+* Supabase `oxenwar_servers` cədvəlində server sətri 15 saniyə əvvəl yenilənmişdi (`player_count 0`, `max_players 32`): **gizli açar (`OXENWAR_SERVER_SECRET`) doğrudur**, Edge Function imzalı sorğunu qəbul edir.
+* Plan hələ **free**: 15 dəqiqə sorğu gəlməyəndə yatır (ilk qoşulmada oyun `/health` ilə onu oyadır, təxminən 1 dəqiqə).
 
-## Üç variantın hamısı (istək: 2026-12-21) — nə edildi, nə sənin əlindədir
-| Variant | Mənim tərəfim | Sənin tərəfin (Render paneli) |
-|---|---|---|
-| 1. Canlı serveri yenilə | `competitive-rounds` kodu hazırdır və testlərdən keçir | Render API-də branch seçimi və "commit ilə deploy" yoxdur (`trigger_deploy` yalnız xidmətin cari branch-ının sonuncu commit-ini qurur, yəni `main`-i). **Settings → Branch = `competitive-rounds`**, sonra **Manual Deploy** |
-| 2. Kodu gücləndir | `/status`, **versiya yoxlaması** (client serveri qoşulmazdan əvvəl `/status` ilə yoxlayır: protokol uyğunsuzluğu, dolu və ya donmuş server → keçir və ya oflayn bot məşqinə düşür), köhnə serverlər bloklanmır | yoxdur |
-| 3. 7/24 | Pulsuz pinqer təlimatı (Yol A) hazırdır | Yol B üçün **Settings → Instance Type → Starter**; yeni xidmət açmaq üçün də lazım olan `OXENWAR_SERVER_SECRET` dəyərini Render mənə göstərmir (açar yalnız adlarla görünür), onu söhbətə yazmaq da olmaz |
+## Mənim etdiklərim (Render panelinə toxunmadan, MCP Blueprint ilə)
 
-Niyə yeni pullu xidmət açmadım: `OXENWAR_SERVER_SECRET` Supabase ilə eyni olmalıdır. Mövcud xidmətin dəyərini API oxumaz; yeni dəyər yaratsam Supabase-də və köhnə serverdə də dəyişməli olardım, bu isə canlı autentifikasiyanı sındırar. Mövcud xidmətin iki parametrini (Branch, Instance Type) dəyişmək daha sadə və təhlükəsizdir.
+1. `render.yaml`-a `branch: competitive-rounds` yazıldı, `create_blueprint(existingResources=adopt, autoSync=false)` ilə mövcud xidmət **yeni xidmət yaradılmadan** Blueprint `oxenwar-server` (`exs-dckj18d6e07s738854j0`) altına alındı. Plan göstərdi ki, tək dəyişiklik `UpdateBranch main → competitive-rounds`dır, gizli dəyişən tələb olunmadı; ondan sonra təsdiqləndi.
+2. Starter plan cəhdi **rədd edildi**: `need_payment_info`. Render hesabında ödəniş kartı yoxdur. Bunu mən edə bilmərəm (kart məlumatı yalnız hesab sahibinindir).
 
-## Yol A — pulsuz, praktiki olaraq 7/24 (pul yox)
+## Blueprint nə deməkdir (bilmək lazımdır)
+* Xidmət indi Blueprint-in idarəsindədir. Dashboard-da `render.yaml`-da yazılan sahələri (branch, plan, region, Dockerfile, health path, 3 sadə dəyişən) əllə dəyişsən, **növbəti sync onları geri yazır**.
+* `OXENWAR_SERVER_SECRET` `render.yaml`-da `sync: false`-dur: Blueprint ona toxunmur, mövcud dəyər qalır.
+* `autoSync` **söndürülüb**: `competitive-rounds`-a push canlı serveri özbaşına dəyişmir. Dəyişiklik üçün plan + təsdiq lazımdır (mən edirəm) və ya Dashboard → Blueprint → **Manual sync**.
+* `competitive-rounds` `main`-ə birləşdirilərsə: `render.yaml`-dan `branch:` sətrini sil və Blueprint-in branch-ını `main` et (`update_blueprint`). Yoxsa xidmət silinmiş branch-a baxar.
+* Blueprint-i silmək yalnız Dashboard-dadır; silinəndə xidmət qalır, sadəcə idarə olunmur.
+
+## Starter (yatmayan server) — qalan yeganə addım sənindir
+1. Render → Account/Workspace **Billing** → ödəniş kartı əlavə et. Starter qiyməti: **təxminən 7 $/ay** (0,5 CPU, 512 MB; saniyə üzrə hesablanır, istədiyin an `free`-yə qaytarıla bilər). Qiyməti özün Render qiymət səhifəsində təsdiq et.
+2. Mənə "kart əlavə etdim" yaz. Mən `render.yaml`-da `plan: 0.5c-512mb` yazıb Blueprint planını çıxaracam, yoxlayıb tətbiq edəcəm və yeni deploy-u izləyəcəm.
+RAM yoxlaması: yerli ölçmədə boş server prosesi **183 MB** (Python proksi ilə ≈200 MB). 512 MB-ın **~2,5 qat** altındadır. Çoxlu otaqda yük altında RAM ölçülməyib (**NOT VERIFIED**).
+
+## Pulsuz yol (kart olmadan): pinqer
 Render free plan ayda 750 saat verir; bir xidmət bütün ayı (≈744 saat) qapalı qala bilər, **əgər 15 dəqiqədən tez-tez sorğu gəlsə**.
-1. Pulsuz xarici pinqer qur (məsələn UptimeRobot və ya cron-job.org).
-2. URL: `https://oxenwar-game-server.onrender.com/status`, interval **10 dəqiqə**, metod GET.
-3. Xəbərdarlıq e-poçtunu aç: `status` `ok` deyilsə və ya cavab gəlmirsə sənə yazsın.
-Qeyd: free plan hələ də CPU/RAM baxımından zəifdir (1 otaq 8 oyunçu üçün yetərli, çox otaq üçün yox) və redeploy zamanı otaqlar yaddaşdan silinir.
+1. Pulsuz xarici pinqer qur (UptimeRobot və ya cron-job.org).
+2. URL: `https://oxenwar-game-server.onrender.com/status`, interval **10 dəqiqə**, GET.
+3. Xəbərdarlıq e-poçtunu aç: `status` `ok` deyilsə sənə yazsın.
+(Mən bunu qura bilmirəm: pulsuz Claude planında planlanmış tapşırıq yoxdur, GitHub-un planlı iş axını isə yalnız `main`-dən işləyir və `main`-ə toxunmaq qadağandır.)
 
-## Yol B — ödənişli (yatmayan, daha güclü)
-1. Render Dashboard → `oxenwar-game-server` → **Settings → Instance Type** → **Starter** (və ya daha yüksək). Qiyməti Render səhifəsində özün gör və təsdiq et. Bu addımı API ilə etmək mümkün deyil.
-2. Yatma bitir, pinqer lazım olmur.
-
-## Yeni kodu canlı serverə çıxarmaq (yol A və B üçün eyni)
-Canlı xidmət `main`-ə baxır, sən isə `main`-ə toxunulmasını istəmirsən. İki yol:
-* **Dashboard → Settings → Branch** dəyərini `competitive-rounds` et, sonra **Manual Deploy → Deploy latest commit**. `main` dəyişmir.
-* Yaxud `competitive-rounds`-u sınayıb razı qalandan sonra özün `main`-ə birləşdir.
-Deploy-dan sonra yoxla: `https://oxenwar-game-server.onrender.com/status` cavabında `"status":"ok"` və `"protocol":1` görünməlidir (köhnə server `/status` bilmir və sadəcə `{"status":"ok","service":"oxenwar"}` qaytarır; bu, yeni kodun hələ çıxmadığını göstərir).
+## Kodda əlavə olunanlar
+* `GET /status` (monitorinq, protokol versiyası, otaq kodu/ad yoxdur) və müştərinin qoşulmazdan əvvəl yoxlaması (protokol uyğunsuzluğu, dolu, donmuş və ya **yenidən başlayan** server → keçir və ya oflayn bot məşqinə düşür).
+* **Özəl dinləyici:** Godot WebSocket dinləyicisi artıq yalnız `127.0.0.1`-də açılır (`OXENWAR_BIND`, entrypoint təyin edir; başqa yerdə susmaya görə `0.0.0.0`). Səbəb: Render logunda hər saniyə `Not enough response headers` xətası təkrarlanırdı (yerli testdə 0). Zərərsiz idi, amma logu doldururdu; kənardan gələn yoxlama Godot portuna dəyirdi.
+* **Nəzarətli dayanma (drain):** Render redeploy zamanı `SIGTERM` göndərir. Entrypoint `OXENWAR_DRAIN_FILE` yazır; server yeni otaq/qoşulmanı səbəblə rədd edir (`Server is restarting, try again in a minute`), hər oyunçuya "Server is restarting in N seconds" göndərir (başlanğıcda və 3 saniyə qalanda), statusu `draining` edir və özü çıxır (oyunçu yoxdursa dərhal). Render 30 saniyədən sonra öldürür; drain 10 + 3 saniyədir.
 
 ## Gizli açar
-`OXENWAR_SERVER_SECRET` Render-də və Supabase Edge Function-da eyni olmalıdır (README-yə bax). Heç vaxt söhbətə və ya GitHub-a yazma.
+`OXENWAR_SERVER_SECRET` Render-də və Supabase Edge Function-da eyni olmalıdır (README-yə bax). Heç vaxt söhbətə və ya GitHub-a yazma; mən də oxumuram və dəyişmirəm.
 
 ## Məhdudiyyətlər
-Otaq vəziyyəti yaddaşdadır (restart və ya redeploy otaqları silir). Real çox-cihazlı gecikmə/yenidən qoşulma testi hələ cihazlarda aparılmayıb (**NOT VERIFIED**).
+* Otaq vəziyyəti yaddaşdadır: redeploy hələ də otaqları silir (artıq oyunçulara xəbərdarlıq gedir, amma matç saxlanmır).
+* Real çox-cihazlı gecikmə/yenidən qoşulma testi cihazlarda aparılmayıb (**NOT VERIFIED**).
+* Canlı `/status` cavabını bu mühitdən oxuya bilmirəm (şəbəkə icazə siyahısı və `robots`); canlılıq Render logu + Supabase sətri ilə yoxlandı.

@@ -247,14 +247,68 @@ async def test_backend_unavailable() -> None:
         await listener.wait_closed()
 
 
+def test_backend_environment() -> None:
+    env = ENTRYPOINT._backend_environment()
+    assert env["OXENWAR_BIND"] == "127.0.0.1", env.get("OXENWAR_BIND")
+    assert env["OXENWAR_DRAIN_FILE"] == ENTRYPOINT.DRAIN_FILE
+    assert env["OXENWAR_STATUS_FILE"] == ENTRYPOINT.STATUS_FILE
+    import os
+    os.environ["OXENWAR_BIND"] = "0.0.0.0"
+    try:
+        assert ENTRYPOINT._backend_environment()["OXENWAR_BIND"] == "0.0.0.0", "an explicit OXENWAR_BIND wins"
+    finally:
+        del os.environ["OXENWAR_BIND"]
+
+
+async def test_drain_backend() -> None:
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    originals = (ENTRYPOINT.DRAIN_FILE, ENTRYPOINT.DRAIN_SECONDS, ENTRYPOINT.DRAIN_EXTRA_SECONDS)
+    with tempfile.TemporaryDirectory() as folder:
+        drain_file = os.path.join(folder, "drain")
+        ENTRYPOINT.DRAIN_FILE = drain_file
+        try:
+            # A game server that notices the drain request and quits by itself: the proxy returns quickly.
+            ENTRYPOINT.DRAIN_SECONDS, ENTRYPOINT.DRAIN_EXTRA_SECONDS = 5.0, 1.0
+            polite = subprocess.Popen([sys.executable, "-c",
+                "import os,sys,time\n"
+                "while not os.path.exists(sys.argv[1]): time.sleep(0.05)\n"
+                "sys.exit(0)", drain_file])
+            started = asyncio.get_running_loop().time()
+            await ENTRYPOINT._drain_backend(polite)
+            elapsed = asyncio.get_running_loop().time() - started
+            assert polite.poll() == 0, "the game server was not given time to quit"
+            assert elapsed < 3.0, f"waited {elapsed:.1f}s although the server quit at once"
+            assert open(drain_file, encoding="ascii").read() == "5", "the drain request carries the seconds"
+            ENTRYPOINT._forget_drain_request()
+            assert not os.path.exists(drain_file), "a stale request is removed at start"
+            # A game server that ignores the request: the wait is bounded, the caller stops it afterwards.
+            ENTRYPOINT.DRAIN_SECONDS, ENTRYPOINT.DRAIN_EXTRA_SECONDS = 0.5, 0.5
+            stubborn = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            try:
+                started = asyncio.get_running_loop().time()
+                await ENTRYPOINT._drain_backend(stubborn)
+                elapsed = asyncio.get_running_loop().time() - started
+                assert stubborn.poll() is None and 0.8 <= elapsed < 2.5, f"bounded wait, got {elapsed:.1f}s"
+            finally:
+                stubborn.kill()
+                stubborn.wait()
+        finally:
+            ENTRYPOINT.DRAIN_FILE, ENTRYPOINT.DRAIN_SECONDS, ENTRYPOINT.DRAIN_EXTRA_SECONDS = originals
+
+
 async def main() -> None:
+    test_backend_environment()
+    await test_drain_backend()
     await test_health_endpoint()
     await test_status_endpoint()
     await test_plain_http_is_not_forwarded()
     await test_incomplete_upgrade_is_not_forwarded()
     await test_websocket_tunnel()
     await test_backend_unavailable()
-    print("PASS: Render /health and /status endpoints, bidirectional WebSocket tunnel and unavailable-backend response")
+    print("PASS: Render /health and /status endpoints, bidirectional WebSocket tunnel, unavailable-backend response, private backend bind and bounded drain")
 
 
 if __name__ == "__main__":

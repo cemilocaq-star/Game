@@ -272,7 +272,7 @@ jobs:
       - name: Test Energy Core carry, drop, pick-up and fuzz
         run: timeout 90s godot --headless --path . --script tests/test_bomb_carry.gd
 
-      - name: Test wall trim (plinth, cornice): visual only, no collision, no new draw calls
+      - name: "Test wall trim (plinth, cornice): visual only, no collision, no new draw calls"
         run: timeout 90s godot --headless --path . --script tests/test_trim_visuals.gd
 
       - name: Relief (real brick, ashlar and paving geometry near the camera)
@@ -530,6 +530,10 @@ jobs:
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash
         run: timeout 150s bash tests/run_open_server_test.sh godot
+
+      - name: "Planned shutdown test (drain request: warning, refusal with a reason, status draining, clean exit)"
+        shell: bash
+        run: timeout 120s bash tests/run_drain_test.sh godot
 
       - name: Start dedicated WebSocket server smoke test
         shell: bash

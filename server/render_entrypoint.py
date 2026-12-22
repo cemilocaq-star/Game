@@ -16,6 +16,11 @@ BACKEND_PORT = int(os.environ.get("OXENWAR_PORT", "8081"))
 GAME_PATH = os.environ.get("OXENWAR_GAME_PATH", "/game")
 STATUS_FILE = os.environ.get("OXENWAR_STATUS_FILE", "/tmp/oxenwar_status.json")
 STATUS_MAX_AGE_SECONDS = 30.0
+# A redeploy sends SIGTERM and Render kills the container 30 s later. The game server gets this many seconds to
+# warn its players (it quits earlier when nobody is connected), then it is stopped.
+DRAIN_FILE = os.environ.get("OXENWAR_DRAIN_FILE", "/tmp/oxenwar_drain")
+DRAIN_SECONDS = 10.0
+DRAIN_EXTRA_SECONDS = 3.0
 GAME_COMMAND = [
     "godot",
     "--headless",
@@ -212,8 +217,40 @@ async def _wait_for_backend(process: subprocess.Popen[bytes]) -> None:
     raise RuntimeError("Godot dedicated server did not open its WebSocket port in time.")
 
 
+def _backend_environment() -> dict[str, str]:
+    """Environment of the Godot process: its listener is private, only this proxy talks to it."""
+    env = dict(os.environ)
+    env.setdefault("OXENWAR_BIND", BACKEND_HOST)
+    env["OXENWAR_DRAIN_FILE"] = DRAIN_FILE
+    env["OXENWAR_STATUS_FILE"] = STATUS_FILE
+    return env
+
+
+async def _drain_backend(process: subprocess.Popen[bytes]) -> None:
+    """Planned stop: ask the game server to warn its players and quit, and wait for it (bounded)."""
+    try:
+        with open(DRAIN_FILE, "w", encoding="ascii") as handle:
+            handle.write(f"{DRAIN_SECONDS:g}")
+    except OSError:
+        return
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + DRAIN_SECONDS + DRAIN_EXTRA_SECONDS
+    while process.poll() is None and loop.time() < deadline:
+        await asyncio.sleep(0.25)
+
+
+def _forget_drain_request() -> None:
+    try:
+        os.unlink(DRAIN_FILE)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
 async def _run() -> int:
-    process = subprocess.Popen(GAME_COMMAND)
+    _forget_drain_request()  # a restarted container keeps /tmp: an old request would drain the new server at once
+    process = subprocess.Popen(GAME_COMMAND, env=_backend_environment())
     try:
         await _wait_for_backend(process)
         server = await asyncio.start_server(_handle_client, "0.0.0.0", PUBLIC_PORT)
@@ -232,8 +269,14 @@ async def _run() -> int:
             {serve_task, stop_task, process_task},
             return_when=asyncio.FIRST_COMPLETED,
         )
+        if stop_task in done and process.poll() is None:
+            await _drain_backend(process)
         server.close()
-        await server.wait_closed()
+        try:
+            # Python 3.12 waits here for open tunnels; they end with the game server, so do not wait for ever.
+            await asyncio.wait_for(server.wait_closed(), timeout=2.0)
+        except asyncio.TimeoutError:
+            pass
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)

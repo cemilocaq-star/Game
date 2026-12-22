@@ -25,6 +25,9 @@ static func check(http_code: int, body: String, client_protocol: int) -> Diction
 	elif int(protocol) < client_protocol:
 		result.compatible = false
 		result.reason = "This server is still being updated"
+	elif str(status.get("status", "ok")) == "draining":
+		result.compatible = false
+		result.reason = "The server is restarting"
 	elif str(status.get("status", "ok")) == "stale":
 		result.compatible = false
 		result.reason = "The server is not responding"

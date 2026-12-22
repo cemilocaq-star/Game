@@ -175,13 +175,20 @@ func start_server(open_server: bool = false) -> bool:
 			websocket_port = int(OS.get_environment("PORT"))
 		if websocket_port <= 0:
 			websocket_port = 8081
+		# server/render_entrypoint.py sets OXENWAR_BIND=127.0.0.1 so only the proxy can reach this listener (the
+		# hosting platform probes every open port; a plain HTTP probe makes Godot log an error every second).
+		var bind_address := OS.get_environment("OXENWAR_BIND").strip_edges()
+		if bind_address.is_empty():
+			bind_address = "0.0.0.0"
 		var websocket_peer := WebSocketMultiplayerPeer.new()
-		error = websocket_peer.create_server(websocket_port, "0.0.0.0")
+		error = websocket_peer.create_server(websocket_port, bind_address)
 		if error != OK:
 			push_error("OxenWar server could not bind WebSocket port %d: %s" % [websocket_port, error_string(error)])
 			return false
 		peer = websocket_peer
 		print("OxenWar authoritative server listening on WebSocket port %d" % websocket_port)
+		if bind_address != "0.0.0.0":
+			print("OxenWar WebSocket listener is bound to %s only" % bind_address)
 	else:
 		var enet_peer := ENetMultiplayerPeer.new()
 		error = enet_peer.create_server(PORT, MAX_CLIENTS)
@@ -211,7 +218,7 @@ func start_server(open_server: bool = false) -> bool:
 
 ## What GET /status shows (server/render_entrypoint.py serves the file below). No room codes, user ids or names:
 ## private rooms stay private, and the endpoint is public.
-static func build_status(player_count: int, max_players: int, rooms: Dictionary, uptime_seconds: int, open_server: bool) -> Dictionary:
+static func build_status(player_count: int, max_players: int, rooms: Dictionary, uptime_seconds: int, open_server: bool, draining: bool = false) -> Dictionary:
 	var by_phase := {}
 	var by_mode := {}
 	var in_rooms := 0
@@ -223,7 +230,7 @@ static func build_status(player_count: int, max_players: int, rooms: Dictionary,
 		by_mode[mode] = int(by_mode.get(mode, 0)) + 1
 		in_rooms += (room.get("members", {}) as Dictionary).size()
 	return {
-		"status": "ok", "service": "oxenwar", "protocol": PROTOCOL_VERSION,
+		"status": "draining" if draining else "ok", "service": "oxenwar", "protocol": PROTOCOL_VERSION,
 		"players": player_count, "players_in_rooms": in_rooms, "max_players": max_players, "free_slots": maxi(0, max_players - player_count),
 		"rooms": rooms.size(), "rooms_by_phase": by_phase, "rooms_by_mode": by_mode,
 		"uptime_seconds": uptime_seconds, "open_mode": open_server,
@@ -232,6 +239,70 @@ static func build_status(player_count: int, max_players: int, rooms: Dictionary,
 
 var _status_timer := STATUS_WRITE_SECONDS
 var _status_path := ""
+
+# --- Planned shutdown (a redeploy) -------------------------------------------------------------------------
+# Rooms live in memory, so a restart ends every match. The hosting entrypoint writes OXENWAR_DRAIN_FILE (the
+# number of seconds to wait) when it receives SIGTERM. The server then refuses new rooms and joins, tells every
+# connected player how long is left, publishes status "draining" and quits cleanly: players get a warning and a
+# reason instead of a silent disconnect, and new players are sent to the next server instead of a dying one.
+const DRAIN_DEFAULT_SECONDS := 10.0
+const DRAIN_MAX_SECONDS := 60.0
+const DRAIN_POLL_SECONDS := 0.5
+const DRAIN_REFUSAL := "Server is restarting, try again in a minute"
+var _draining := false
+var _drain_left := 0.0
+var _drain_poll := 0.0
+var _drain_final_notice_sent := false
+var _drain_path := ""
+
+func is_draining() -> bool:
+	return _draining
+
+## Starts the planned shutdown. Safe to call twice.
+func begin_drain(seconds: float) -> void:
+	if _draining:
+		return
+	_draining = true
+	_drain_left = clampf(seconds, 1.0, DRAIN_MAX_SECONDS)
+	_drain_final_notice_sent = false
+	_status_timer = STATUS_WRITE_SECONDS # publish "draining" with the next frame
+	print("OxenWar server draining: new rooms and joins are refused, quitting in %d seconds" % int(ceil(_drain_left)))
+	_server_notify_everyone("Server is restarting in %d seconds, this match will end" % int(ceil(_drain_left)))
+
+func _server_notify_everyone(message: String) -> void:
+	for peer_id in _peer_users.keys():
+		rpc_id(int(peer_id), "_client_room_error", message)
+
+func _server_process_drain(delta: float) -> void:
+	if not _draining:
+		_drain_poll += delta
+		if _drain_poll < DRAIN_POLL_SECONDS:
+			return
+		_drain_poll = 0.0
+		if _drain_path.is_empty():
+			_drain_path = OS.get_environment("OXENWAR_DRAIN_FILE").strip_edges()
+			if _drain_path.is_empty():
+				_drain_path = "/tmp/oxenwar_drain"
+		if not FileAccess.file_exists(_drain_path):
+			return
+		var text := FileAccess.get_file_as_string(_drain_path).strip_edges()
+		begin_drain(text.to_float() if text.is_valid_float() else DRAIN_DEFAULT_SECONDS)
+		return
+	_drain_left -= delta
+	if _drain_left <= 3.0 and not _drain_final_notice_sent and not _peer_users.is_empty():
+		_drain_final_notice_sent = true
+		_server_notify_everyone("Server is restarting in %d seconds" % maxi(1, int(ceil(_drain_left))))
+	# Nobody left to warn (or the time is up): stop now instead of waiting out the clock.
+	if _drain_left <= 0.0 or (_peer_users.is_empty() and _server_players.is_empty() and _status_timer < STATUS_WRITE_SECONDS):
+		print("OxenWar server drained, quitting")
+		get_tree().quit(0)
+
+## True (and the player is told why) while the server is draining.
+func _server_refuse_while_draining(peer_id: int) -> bool:
+	if not _draining:
+		return false
+	rpc_id(peer_id, "_client_room_error", DRAIN_REFUSAL)
+	return true
 
 func _server_write_status(delta: float) -> void:
 	_status_timer += delta
@@ -242,7 +313,7 @@ func _server_write_status(delta: float) -> void:
 		_status_path = OS.get_environment("OXENWAR_STATUS_FILE").strip_edges()
 		if _status_path.is_empty():
 			_status_path = "/tmp/oxenwar_status.json"
-	var status := build_status(_server_players.size(), MAX_CLIENTS, _rooms, int(Time.get_ticks_msec() / 1000.0), open_mode)
+	var status := build_status(_server_players.size(), MAX_CLIENTS, _rooms, int(Time.get_ticks_msec() / 1000.0), open_mode, _draining)
 	var file := FileAccess.open(_status_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(status))
@@ -756,6 +827,7 @@ func _process(delta: float) -> void:
 	if is_dedicated_server:
 		_server_process_rooms(delta)
 		_server_drop_unauthenticated(delta)
+		_server_process_drain(delta)
 		_server_process_directory(delta)
 		_server_write_status(delta)
 		_poll_lan_responder()
@@ -1704,6 +1776,8 @@ func _server_create_room(private_room: bool = true, mode: String = "ffa", map_in
 		return
 	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
 		return
+	if _server_refuse_while_draining(peer_id):
+		return
 	var user_id := str(_peer_users[peer_id])
 	if not _room_slot_available(user_id):
 		rpc_id(peer_id, "_client_room_error", "Server is full, try again in a moment")
@@ -1722,6 +1796,8 @@ func _server_join_room(code: String) -> void:
 	if not _peer_users.has(peer_id):
 		return
 	if not _allow_action(peer_id, "enter_room", ROOM_ACTION_MIN_MS):
+		return
+	if _server_refuse_while_draining(peer_id):
 		return
 	code = code.strip_edges().to_upper()
 	if code.length() > MAX_ROOM_CODE_LENGTH or not _rooms.has(code):
@@ -1772,6 +1848,8 @@ func _server_quick_match(mode: String = "ffa", map_index: int = 4) -> void:
 func _server_quick_match_for_peer(peer_id: int, mode: String = "ffa", map_index: int = 4) -> void:
 	var user_id := str(_peer_users.get(peer_id, ""))
 	if user_id.is_empty():
+		return
+	if _server_refuse_while_draining(peer_id):
 		return
 	_server_remove_from_room(user_id)
 	var target := ""

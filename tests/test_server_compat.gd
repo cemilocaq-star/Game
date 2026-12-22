@@ -14,6 +14,7 @@ func _initialize() -> void:
 		["server newer than the game", 200, '{"status":"ok","protocol":2,"free_slots":5}', false, false],
 		["server older than the game", 200, '{"status":"ok","protocol":0,"free_slots":5}', false, false],
 		["stuck game process", 200, '{"status":"stale","protocol":1,"free_slots":5}', false, false],
+		["server is restarting (planned shutdown)", 200, '{"status":"draining","protocol":1,"free_slots":5}', false, false],
 		["full server", 200, '{"status":"ok","protocol":1,"free_slots":0}', false, false],
 		["no free_slots field", 200, '{"status":"ok","protocol":1}', true, false],
 	]
@@ -24,7 +25,7 @@ func _initialize() -> void:
 		if not bool(verdict.compatible) and str(verdict.reason).is_empty():
 			failures.append("%s: an incompatible server needs a reason" % case[0])
 	if failures.is_empty():
-		print("PASS: server compatibility check (protocol, full, stuck, legacy and unreadable answers never block)")
+		print("PASS: server compatibility check (protocol, full, stuck, restarting; legacy and unreadable answers never block)")
 		quit(0)
 	else:
 		for failure in failures:
