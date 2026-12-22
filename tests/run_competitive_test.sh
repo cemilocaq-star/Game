@@ -39,6 +39,6 @@ if grep -q "SCRIPT ERROR" "$LOG/server.log" "$LOG/a.log" "$LOG/b.log"; then
   exit 1
 fi
 if [ "$A_CODE" -ne 0 ] || [ "$B_CODE" -ne 0 ]; then
-  echo "COMPETITIVE ONLINE TEST FAILED (A=$A_CODE B=$B_CODE). Logs in $LOG"; exit 1
+  for f in "$LOG"/*.log; do echo "----- $f (last 25 lines)"; tail -25 "$f"; done; echo "COMPETITIVE ONLINE TEST FAILED (A=$A_CODE B=$B_CODE). Logs in $LOG"; exit 1
 fi
 echo "COMPETITIVE ONLINE TEST PASSED"

@@ -47,7 +47,7 @@ if grep -q "SCRIPT ERROR" "$LOG/server.log" "$LOG/a.log" "$LOG/b.log" "$LOG/c.lo
   exit 1
 fi
 if [ "$A_CODE" -ne 0 ] || [ "$B_CODE" -ne 0 ] || [ "$C_CODE" -ne 0 ]; then
-  echo "PREMATCH ONLINE TEST FAILED (A=$A_CODE B=$B_CODE C=$C_CODE). Logs in $LOG"; exit 1
+  for f in "$LOG"/*.log; do echo "----- $f (last 25 lines)"; tail -25 "$f"; done; echo "PREMATCH ONLINE TEST FAILED (A=$A_CODE B=$B_CODE C=$C_CODE). Logs in $LOG"; exit 1
 fi
 # Both clients must see the countdown and the start at the same moment (same machine, same clock).
 SPREAD="$(grep -h "ONLINE_TIME" "$LOG/a.log" "$LOG/b.log" | awk '{split($3,c,"="); split($4,l,"="); if (NR==1) {c1=c[2]; l1=l[2]} else {dc=c[2]-c1; dl=l[2]-l1}} END {if (dc<0) dc=-dc; if (dl<0) dl=-dl; printf "%d %d", dc*1000, dl*1000}')"

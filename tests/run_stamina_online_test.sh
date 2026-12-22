@@ -31,6 +31,6 @@ if grep -q "SCRIPT ERROR" "$LOG/server.log" "$LOG/client.log"; then
   exit 1
 fi
 if [ "$CODE" -ne 0 ]; then
-  echo "STAMINA ONLINE TEST FAILED (code=$CODE). Logs in $LOG"; exit 1
+  for f in "$LOG"/*.log; do echo "----- $f (last 25 lines)"; tail -25 "$f"; done; echo "STAMINA ONLINE TEST FAILED (code=$CODE). Logs in $LOG"; exit 1
 fi
 echo "STAMINA ONLINE TEST PASSED"

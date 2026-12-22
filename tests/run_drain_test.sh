@@ -51,6 +51,6 @@ if ! grep -q "OxenWar server drained, quitting" "$LOG/server.log"; then
   echo "DRAIN TEST FAILED: the server log has no 'drained, quitting' line. Logs in $LOG"; exit 1
 fi
 if [ "$CLIENT_CODE" -ne 0 ]; then
-  echo "DRAIN TEST FAILED (client=$CLIENT_CODE). Logs in $LOG"; exit 1
+  for f in "$LOG"/*.log; do echo "----- $f (last 25 lines)"; tail -25 "$f"; done; echo "DRAIN TEST FAILED (client=$CLIENT_CODE). Logs in $LOG"; exit 1
 fi
 echo "DRAIN TEST PASSED"
