@@ -31,7 +31,7 @@ required = [
     "tools/set_android_version.py", "tests/test_android_version.py",
     "tests/test_live_websocket_proxy.py", "tests/test_character_motion_rig.gd",
     "scripts/lan_discovery.gd", "scripts/server_list.gd", "scripts/skeletal_avatar.gd", "scripts/soldier_builder.gd", "tools/qa/capture_soldiers.gd", "tools/qa/capture_wide.gd", "tests/test_skeletal_avatar.gd", "assets/characters/kaykit/Rogue.glb", "assets/characters/kaykit/CREDITS.md", "tests/test_server_list.gd", "servers.json", "scripts/lan_host.gd", "tests/test_lan_discovery.gd", "tests/test_open_host.gd",
-    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd",
+    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd", "tests/net_proxy.py", "tests/run_netcond_test.sh",
 ]
 for rel in required:
     if not (ROOT / rel).is_file():
@@ -392,6 +392,7 @@ checks.extend([
     ("tests/test_server_status.gd", workflow, "CI runs the server status test"),
     ("tests/run_drain_test.sh", workflow, "CI runs the planned-shutdown (drain) online test"),
     ("OXENWAR_BIND", network, "the WebSocket listener can be bound to loopback only"),
+    ("OXENWAR_OFFLINE", main, "the game can be told never to look for a server (hermetic tests)"),
     ("_server_refuse_while_draining", network, "new rooms and joins are refused while the server drains"),
     ("tests/test_practice_bots.gd", workflow, "CI runs the practice bots test (hit maths, walking graph, fight)"),
     ("tests/test_practice_integration.gd", workflow, "CI runs the practice bots integration test"),
@@ -519,6 +520,13 @@ checks.extend([
     ("reconcile_local_player", read("scripts/main.gd"), "main uses reconciliation for the local player"),
     ("WEAPON_FEEL", read("scripts/player.gd"), "weapon spread and recoil in the player"),
 ])
+# Hermetic tests: a test that runs the real game script (menu, server lookup) must switch the lookup off,
+# otherwise CI (which has internet) would join the live server.
+for test_file in sorted((ROOT / "tests").glob("*.gd")):
+    text = test_file.read_text(encoding="utf-8")
+    if "play_requested.emit" in text and "OXENWAR_OFFLINE" not in text:
+        errors.append(f"{test_file.name} starts the real game but does not set OXENWAR_OFFLINE (it could join the live server)")
+
 for needle, source, label in checks:
     if needle not in source:
         errors.append(f"missing {label}")

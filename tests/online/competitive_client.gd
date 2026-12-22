@@ -119,7 +119,7 @@ func _run() -> void:
 	net.connection_status_changed.connect(func(message: String): _messages.append(message))
 	process_frame.connect(_tick)
 
-	net._last_host = "127.0.0.1"
+	net._last_host = OS.get_environment("OXENWAR_TEST_HOST") if not OS.get_environment("OXENWAR_TEST_HOST").is_empty() else "127.0.0.1"
 	net._game_ticket = "TESTTICKET-%s-%s" % [role, "x".repeat(40)]
 	net._connect_now()
 	_check(await _wait_until(func(): return net.is_authenticated, 10.0), "authenticated against the server with a ticket")
@@ -320,9 +320,14 @@ func _run_blue() -> void:
 	_check(not _carry_ever_mine_while_blue, "a defender never ends up carrying the core")
 	var walked_from: Vector3 = _local.position
 	Input.action_press("move_right")
-	await _wait(0.4)
+	# The authoritative position comes back over the network. A fixed 0.4 s window broke under 140 ms of delay and
+	# bursty loss (tests/run_netcond_test.sh), so wait for the movement instead; what is checked is that walking
+	# works again after freeze time, not how fast the answer arrives.
+	var pressed_at := Time.get_ticks_msec()
+	var walked := await _wait_until(func(): return _flat_distance(_local.position, walked_from) > 0.5, 3.0)
 	Input.action_release("move_right")
-	_check(_flat_distance(_local.position, walked_from) > 0.5, "in the live round walking works again")
+	print("ONLINE_NOTE B: first visible movement after %d ms" % (Time.get_ticks_msec() - pressed_at))
+	_check(walked, "in the live round walking works again")
 	_check(await _wait_until(func(): return bool(_local.get("dead", false)), 25.0), "I was killed in the live round")
 	_check(await _wait_until(func(): return _phase() == COMP.PHASE_ROUND_END, 3.0), "the round ended")
 	_check(not _carry_ever_mine_while_blue, "still: no carry for a defender at any point")

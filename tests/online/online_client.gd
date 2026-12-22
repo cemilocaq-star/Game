@@ -112,7 +112,7 @@ func _run() -> void:
 	net.player_disconnected.connect(func(peer: int): _disconnected.append(peer))
 	process_frame.connect(_tick)
 
-	net._last_host = "127.0.0.1"
+	net._last_host = OS.get_environment("OXENWAR_TEST_HOST") if not OS.get_environment("OXENWAR_TEST_HOST").is_empty() else "127.0.0.1"
 	net._game_ticket = "TESTTICKET-%s-%s" % [role, "x".repeat(40)]
 	net._connect_now()
 

@@ -16,7 +16,7 @@ func _run() -> void:
 	net.set_local_player(stub,"Reconnect fixture",Color.CYAN)
 	net.local_state_received.connect(func(value: Dictionary):_local = value)
 	net.room_state_changed.connect(func(value: Dictionary):_room_code = str(value.get("code","")))
-	net._last_host = "127.0.0.1"
+	net._last_host = OS.get_environment("OXENWAR_TEST_HOST") if not OS.get_environment("OXENWAR_TEST_HOST").is_empty() else "127.0.0.1"
 	net._game_ticket = "TESTTICKET-reconnect-%s" % "x".repeat(40)
 	net._connect_now()
 	_check(await _wait_until(func():return net.is_authenticated,6.0),"initial fixture authentication")

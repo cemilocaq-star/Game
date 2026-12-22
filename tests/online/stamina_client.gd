@@ -84,7 +84,7 @@ func _run() -> void:
 		if not str(state.get("code", "")).is_empty():
 			_room_code = str(state.code))
 	process_frame.connect(_tick)
-	net._last_host = "127.0.0.1"
+	net._last_host = OS.get_environment("OXENWAR_TEST_HOST") if not OS.get_environment("OXENWAR_TEST_HOST").is_empty() else "127.0.0.1"
 	net._game_ticket = "TESTTICKET-stamina-%s" % "x".repeat(40)
 	net._connect_now()
 	_check(await _wait_until(func(): return net.is_authenticated, 10.0), "authenticated against the server with a ticket")
