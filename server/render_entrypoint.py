@@ -32,6 +32,8 @@ GAME_COMMAND = [
 
 
 _last_reject_log = 0.0
+# False while the game server is still starting: /health then answers 503.
+_backend_ready = True
 
 
 def _is_complete_upgrade(header: bytes) -> tuple[bool, list[str]]:
@@ -127,9 +129,11 @@ async def _handle_client(
             await writer.drain()
             return
         if request_line.startswith("GET /health "):
-            body = b'{"status":"ok","service":"oxenwar"}\n'
+            status = b"200 OK" if _backend_ready else b"503 Service Unavailable"
+            state = b"ok" if _backend_ready else b"starting"
+            body = b'{"status":"' + state + b'","service":"oxenwar"}\n'
             writer.write(
-                b"HTTP/1.1 200 OK\r\n"
+                b"HTTP/1.1 " + status + b"\r\n"
                 b"Content-Type: application/json\r\n"
                 b"Cache-Control: no-store\r\n"
                 + f"Content-Length: {len(body)}\r\n".encode("ascii")
@@ -249,11 +253,16 @@ def _forget_drain_request() -> None:
 
 
 async def _run() -> int:
+    global _backend_ready
     _forget_drain_request()  # a restarted container keeps /tmp: an old request would drain the new server at once
+    # Open the public port before the game starts, so that the hosting platform's port scan finds this proxy
+    # and not the private game port (probes on that port fill the log with WebSocket errors).
+    _backend_ready = False
+    server = await asyncio.start_server(_handle_client, "0.0.0.0", PUBLIC_PORT)
     process = subprocess.Popen(GAME_COMMAND, env=_backend_environment())
     try:
         await _wait_for_backend(process)
-        server = await asyncio.start_server(_handle_client, "0.0.0.0", PUBLIC_PORT)
+        _backend_ready = True
         stop_event = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):

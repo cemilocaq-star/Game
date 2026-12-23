@@ -47,6 +47,20 @@ async def test_health_endpoint() -> None:
         await server.wait_closed()
 
 
+async def test_health_while_starting() -> None:
+    server = await asyncio.start_server(ENTRYPOINT._handle_client, "127.0.0.1", 0)
+    port = int(server.sockets[0].getsockname()[1])
+    ENTRYPOINT._backend_ready = False
+    try:
+        response = await _get(port, "/health")
+        assert response.startswith(b"HTTP/1.1 503 "), f"not healthy before the game server is up: {response!r}"
+        assert b'"status":"starting"' in response
+    finally:
+        ENTRYPOINT._backend_ready = True
+        server.close()
+        await server.wait_closed()
+
+
 async def _get(port: int, path: str) -> bytes:
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
     writer.write(f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode("ascii"))
@@ -303,6 +317,7 @@ async def main() -> None:
     test_backend_environment()
     await test_drain_backend()
     await test_health_endpoint()
+    await test_health_while_starting()
     await test_status_endpoint()
     await test_plain_http_is_not_forwarded()
     await test_incomplete_upgrade_is_not_forwarded()

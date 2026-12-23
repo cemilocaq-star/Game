@@ -84,5 +84,6 @@ Hosting may incur charges. Do not create a paid instance without the account own
 
 ## Private listener and planned shutdown (Render)
 * `server/render_entrypoint.py` starts Godot with `OXENWAR_BIND=127.0.0.1`: only the proxy can reach the WebSocket listener (the default stays `0.0.0.0` when you run Godot yourself).
+* The proxy opens the public port before it starts the game server; `/health` answers 503 until the game server accepts connections.
 * On `SIGTERM` (a redeploy) the entrypoint writes `OXENWAR_DRAIN_FILE` (default `/tmp/oxenwar_drain`). The game server then refuses new rooms and joins, tells each player how many seconds are left, reports `"status":"draining"` on `/status` and quits (at once if nobody is connected). The wait is bounded by 13 s, well inside Render's 30 s.
 
