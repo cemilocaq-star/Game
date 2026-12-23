@@ -7,6 +7,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -83,6 +84,8 @@ def main() -> int:
             "OXENWAR_TRANSPORT": "websocket",
             "OXENWAR_SERVER_SECRET": "ci-live-websocket-smoke-test-only",
             "OXENWAR_GAME_PATH": str(ROOT),
+            # Stopping the proxy writes a drain request: keep it out of the shared /tmp.
+            "OXENWAR_DRAIN_FILE": os.path.join(tempfile.mkdtemp(), "drain"),
         }
     )
     process = subprocess.Popen(

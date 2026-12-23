@@ -12,6 +12,9 @@ export OXENWAR_DRAIN_FILE="$LOG/drain"
 export OXENWAR_STATUS_FILE="$LOG/status.json"
 unset OXENWAR_TRANSPORT
 
+# A request left over from an earlier process must be ignored (the client below would be refused otherwise).
+echo 10 > "$OXENWAR_DRAIN_FILE"
+
 "$GODOT" --headless --path . --script tests/online/online_server.gd > "$LOG/server.log" 2>&1 &
 SERVER_PID=$!
 cleanup() { kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; }

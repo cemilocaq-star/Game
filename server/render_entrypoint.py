@@ -271,6 +271,7 @@ async def _run() -> int:
         )
         if stop_task in done and process.poll() is None:
             await _drain_backend(process)
+            _forget_drain_request()  # the request was for this process only
         server.close()
         try:
             # Python 3.12 waits here for open tunnels; they end with the game server, so do not wait for ever.

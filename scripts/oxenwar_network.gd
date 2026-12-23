@@ -207,6 +207,7 @@ func start_server(open_server: bool = false) -> bool:
 			_start_lan_responder()
 		if OS.get_cmdline_user_args().has("--idle-quit"):
 			_idle_quit_after = OPEN_IDLE_QUIT_SECONDS
+	_forget_stale_drain_request()
 	# Without a secret there is no way to talk to the Supabase directory or save results.
 	if not _server_secret.is_empty():
 		_directory_host = _detect_public_host()
@@ -269,6 +270,17 @@ func begin_drain(seconds: float) -> void:
 	print("OxenWar server draining: new rooms and joins are refused, quitting in %d seconds" % int(ceil(_drain_left)))
 	_server_notify_everyone("Server is restarting in %d seconds, this match will end" % int(ceil(_drain_left)))
 
+static func drain_file_path() -> String:
+	var path := OS.get_environment("OXENWAR_DRAIN_FILE").strip_edges()
+	return path if not path.is_empty() else "/tmp/oxenwar_drain"
+
+## A drain request is meant for the server process that was running when it was written. One left over from
+## an earlier process must not stop a new server as soon as it starts.
+func _forget_stale_drain_request() -> void:
+	_drain_path = drain_file_path()
+	if FileAccess.file_exists(_drain_path):
+		DirAccess.remove_absolute(_drain_path)
+
 func _server_notify_everyone(message: String) -> void:
 	for peer_id in _peer_users.keys():
 		rpc_id(int(peer_id), "_client_room_error", message)
@@ -280,9 +292,7 @@ func _server_process_drain(delta: float) -> void:
 			return
 		_drain_poll = 0.0
 		if _drain_path.is_empty():
-			_drain_path = OS.get_environment("OXENWAR_DRAIN_FILE").strip_edges()
-			if _drain_path.is_empty():
-				_drain_path = "/tmp/oxenwar_drain"
+			_drain_path = drain_file_path()
 		if not FileAccess.file_exists(_drain_path):
 			return
 		var text := FileAccess.get_file_as_string(_drain_path).strip_edges()
