@@ -12,9 +12,13 @@ signal resume_requested
 signal leave_requested
 signal sensitivity_changed(value: float)
 signal input_settings_changed
+signal bot_level_changed(level: String)
+
+const BOT_LEVELS := [["easy", "EASY"], ["normal", "NORMAL"], ["hard", "HARD"]]
 
 var _frame: VBoxContainer
 var _shortcuts: HBoxContainer
+var _bot_box: VBoxContainer
 
 const AUDIO_BUSES := preload("res://scripts/audio_buses.gd")
 const USER_SETTINGS := preload("res://scripts/user_settings.gd")
@@ -116,6 +120,8 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", THEME.SPACE_S)
 	scroll.add_child(column)
 
+	_add_bot_level_row(column)
+
 	column.add_child(_section("LOOK SENSITIVITY", "aim"))
 	var sensitivity_slider := _add_slider_row(column, "look_sensitivity", USER_SETTINGS.MIN_LOOK_SENSITIVITY, USER_SETTINGS.MAX_LOOK_SENSITIVITY, 0.0001, USER_SETTINGS.look_sensitivity(), "", 1.0, true)
 	sensitivity_slider.value_changed.connect(func(value: float):
@@ -159,6 +165,40 @@ func _build() -> void:
 
 	_ui_root.layout_changed.connect(func(_size: Vector2, _scale: float): _fit_card())
 	_fit_card()
+
+
+## Difficulty of the offline practice bots; only shown while they are playing (see set_practice).
+func _add_bot_level_row(column: VBoxContainer) -> void:
+	_bot_box = VBoxContainer.new()
+	_bot_box.name = "BotLevel"
+	_bot_box.add_theme_constant_override("separation", THEME.SPACE_S)
+	_bot_box.visible = false
+	column.add_child(_bot_box)
+	_bot_box.add_child(_section("PRACTICE BOTS (offline)", "aim"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", THEME.SPACE_S)
+	_bot_box.add_child(row)
+	var group := ButtonGroup.new()
+	var current := str(USER_SETTINGS.read_value("practice", "bot_level", "normal"))
+	for entry in BOT_LEVELS:
+		var level := str(entry[0])
+		var button := Button.new()
+		button.name = "BotLevel_" + level
+		button.text = str(entry[1])
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = level == current
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0.0, _touch_target)
+		button.pressed.connect(func():
+			USER_SETTINGS.write_value("practice", "bot_level", level)
+			bot_level_changed.emit(level))
+		row.add_child(button)
+
+
+func set_practice(active: bool) -> void:
+	if _bot_box != null:
+		_bot_box.visible = active
 
 
 ## Sizes the card to the visible area: a fixed width on a wide screen, nearly the full height on a phone.

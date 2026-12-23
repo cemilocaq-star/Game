@@ -483,6 +483,11 @@ func _start_practice() -> void:
 	_notice("PRACTICE vs BOTS • 4 v 4 • the match is offline", NOTICE_CENTER.IMPORTANT)
 
 ## An online room appeared (late connection): the bots leave.
+## The new difficulty counts at once; the bots read it every time they act.
+func _on_bot_level_changed(level: String) -> void:
+	if is_instance_valid(_practice) and PRACTICE_BOTS.LEVELS.has(level):
+		_practice.level = level
+
 func _stop_practice() -> void:
 	if not is_instance_valid(_practice):
 		return
@@ -1845,6 +1850,8 @@ func _toggle_pause_menu() -> void:
 	if not is_instance_valid(pause_menu) or not is_instance_valid(player) or _round_finished:
 		return
 	var opening: bool = not pause_menu.visible
+	if opening:
+		pause_menu.set_practice(is_instance_valid(_practice))
 	pause_menu.visible = opening
 	player.ui_blocked = opening
 	if opening:
@@ -2176,6 +2183,7 @@ func _build_hud() -> void:
 	pause_menu.leave_requested.connect(_on_leave_match_requested)
 	pause_menu.sensitivity_changed.connect(_on_sensitivity_changed)
 	pause_menu.input_settings_changed.connect(_on_input_settings_changed)
+	pause_menu.bot_level_changed.connect(_on_bot_level_changed)
 	hud_layer.add_child(pause_menu)
 	# What left the screen is one tap (or ESC) away.
 	if not touch:

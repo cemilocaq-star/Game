@@ -70,6 +70,19 @@ func _run() -> void:
 	for frame in range(30):
 		await process_frame
 	_check(not game.player.is_dead and game.player.health > 99.0, "the player respawns after the delay")
+	# The difficulty buttons in the pause menu change the running bots and are remembered.
+	var saved_level := str(game.USER_SETTINGS.read_value("practice", "bot_level", "normal"))
+	game._toggle_pause_menu()
+	var box = game.pause_menu.find_child("BotLevel", true, false)
+	var hard = game.pause_menu.find_child("BotLevel_hard", true, false)
+	_check(box != null and box.visible and hard != null, "the pause menu offers the bot difficulty while practicing")
+	if hard != null:
+		hard.button_pressed = true
+		hard.pressed.emit()
+		_check(bots.level == "hard", "HARD applies to the running bots (%s)" % bots.level)
+		_check(str(game.USER_SETTINGS.read_value("practice", "bot_level", "")) == "hard", "the difficulty is saved")
+	game._toggle_pause_menu()
+	game.USER_SETTINGS.write_value("practice", "bot_level", saved_level)
 	# An online room appears (late connection): the bots leave.
 	game._apply_prematch({"code": "ABCDE", "members": []})
 	await process_frame

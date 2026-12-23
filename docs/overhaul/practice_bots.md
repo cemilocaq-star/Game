@@ -16,3 +16,5 @@
 **Yoxlama.** `tests/test_practice_bots.gd` (atəş riyaziyyatı, hər qraf kənarı real collision-a qarşı, 150 s simulyasiya: 7/7 bot >40 m gəzir, ~1000 atəş, ~18 ölüm, heç biri yerə düşmür) və `tests/test_practice_integration.gd` (real `main.gd`: bot start, 7 avatar, hesab cədvəli, ölüm + kill cam + yenidən doğulma, onlayn otaq botları dayandırır). Şəkillər: `Evidence/overhaul/practice-bots/`.
 
 **Məhdudiyyətlər (dürüst).** Android-də bot sayının kadr sürətinə təsiri və balans (çətinlik) **NOT VERIFIED**; botlar tullanmır, qum/su içində üzmür, qrenad atmır; yalnız Citadel (xəritə 0); qrafı xəritə dəyişəndə yenidən qurmaq lazımdır (test bunu tutur).
+
+**Çətinlik seçimi.** Oflayn botlarla oynayanda pauza menyusunda **PRACTICE BOTS (offline)** bölməsində EASY / NORMAL / HARD düymələri var. Seçim dərhal tətbiq olunur və yadda qalır (`practice/bot_level`). `test_practice_integration` yoxlayır (VERIFIED-AUTO).
