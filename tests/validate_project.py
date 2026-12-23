@@ -31,7 +31,7 @@ required = [
     "tools/set_android_version.py", "tests/test_android_version.py",
     "tests/test_live_websocket_proxy.py", "tests/test_character_motion_rig.gd",
     "scripts/lan_discovery.gd", "scripts/server_list.gd", "scripts/skeletal_avatar.gd", "scripts/soldier_builder.gd", "tools/qa/capture_soldiers.gd", "tools/qa/capture_wide.gd", "tests/test_skeletal_avatar.gd", "assets/characters/kaykit/Rogue.glb", "assets/characters/kaykit/CREDITS.md", "tests/test_server_list.gd", "servers.json", "scripts/lan_host.gd", "tests/test_lan_discovery.gd", "tests/test_open_host.gd",
-    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd", "tests/net_proxy.py", "tests/run_netcond_test.sh",
+    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd", "tests/net_proxy.py", "tests/run_netcond_test.sh", "docs/overhaul/network_conditions.md",
 ]
 for rel in required:
     if not (ROOT / rel).is_file():

@@ -41,5 +41,5 @@ Render free plan ayda 750 saat verir; bir xidmət bütün ayı (≈744 saat) qap
 
 ## Məhdudiyyətlər
 * Otaq vəziyyəti yaddaşdadır: redeploy hələ də otaqları silir (artıq oyunçulara xəbərdarlıq gedir, amma matç saxlanmır).
-* Real çox-cihazlı gecikmə/yenidən qoşulma testi cihazlarda aparılmayıb (**NOT VERIFIED**).
+* Real çox-cihazlı gecikmə/yenidən qoşulma testi cihazlarda aparılmayıb (**NOT VERIFIED**). Emulyasiya ilə (gecikmə, jitter, itki) yoxlanıb: `docs/overhaul/network_conditions.md`.
 * Canlı `/status` cavabını bu mühitdən oxuya bilmirəm (şəbəkə icazə siyahısı və `robots`); canlılıq Render logu + Supabase sətri ilə yoxlandı.
