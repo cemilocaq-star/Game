@@ -42,6 +42,11 @@ for _ in $(seq 1 25); do
 done
 grep -q "NET_PROXY listening" "$LOG/proxy.log" || { echo "proxy did not start:"; cat "$LOG/proxy.log"; exit 1; }
 
+# How far apart two players may see the same server event (pre-match countdown): about one round trip.
+case "$PROFILE" in
+  badwifi) export PREMATCH_SYNC_TOLERANCE_MS=450 ;;
+  rural|blackout) export PREMATCH_SYNC_TOLERANCE_MS=750 ;;
+esac
 export OXENWAR_TEST_HOST="127.0.0.1:$PROXY_PORT"
 "${RUN[@]}" > "$LOG/scenario.log" 2>&1
 CODE=$?

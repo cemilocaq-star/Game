@@ -53,7 +53,10 @@ fi
 SPREAD="$(grep -h "ONLINE_TIME" "$LOG/a.log" "$LOG/b.log" | awk '{split($3,c,"="); split($4,l,"="); if (NR==1) {c1=c[2]; l1=l[2]} else {dc=c[2]-c1; dl=l[2]-l1}} END {if (dc<0) dc=-dc; if (dl<0) dl=-dl; printf "%d %d", dc*1000, dl*1000}')"
 read -r COUNT_MS LIVE_MS <<< "$SPREAD"
 echo "Countdown seen ${COUNT_MS} ms apart, match start ${LIVE_MS} ms apart"
-if [ "$COUNT_MS" -gt 250 ] || [ "$LIVE_MS" -gt 250 ]; then
+# On the same machine and clock the spread is a few ms. Through a bad network (tests/run_netcond_test.sh)
+# the countdown message needs a resend after a lost packet, so the profiles allow a spread of about one RTT.
+TOLERANCE="${PREMATCH_SYNC_TOLERANCE_MS:-250}"
+if [ "$COUNT_MS" -gt "$TOLERANCE" ] || [ "$LIVE_MS" -gt "$TOLERANCE" ]; then
   echo "PREMATCH ONLINE TEST FAILED: the clients are not in step"; exit 1
 fi
 echo "PREMATCH ONLINE TEST PASSED"
