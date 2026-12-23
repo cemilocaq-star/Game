@@ -600,6 +600,10 @@ jobs:
           grep -Fq "versionCode='$GITHUB_RUN_NUMBER'" build/android-badging.txt
           "$APKSIGNER" verify --verbose --print-certs build/OxenWar.apk | tee build/android-signature.txt
           sha256sum build/OxenWar.apk | tee build/OxenWar.apk.sha256
+          # Screenshots and other non-game files once made the APK 138 MB; keep that from coming back.
+          size=$(stat -c%s build/OxenWar.apk)
+          echo "APK size: $((size / 1000000)) MB"
+          test "$size" -lt 80000000
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
