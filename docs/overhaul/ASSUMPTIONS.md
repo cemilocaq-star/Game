@@ -55,3 +55,7 @@ Sual verilmədi; aşağıdakılar repo və ölçmələrdən çıxarılan ağlaba
 51. **Testlər canlı serverə heç vaxt qoşulmur.** CI-da internet var, ona görə real oyun skripti canlı serveri tapıb onlayn gedirdi. `OXENWAR_OFFLINE=1` axtarışı söndürür; oyunu işə salan testlər bunu özləri qoyur, `validate_project.py` yoxlayır.
 52. **Köhnə drain faylı yeni serveri dayandırmır.** Proxy dayananda `/tmp/oxenwar_drain` qalırdı və eyni maşında sonra açılan server dərhal çıxırdı (CI-da göründü). Server açılışda köhnə faylı silir, proxy də drain-dən sonra silir.
 53. **Pis şəbəkədə sayğac fərqi qəbul edildi** (~0,5 s, paket itkisinə görə təkrar göndərmə). Raund dövrünə toxunulmadı; yalnız emulyasiya profillərində test həddi genişləndirildi. Bax: `network_conditions.md`.
+54. **Kərpic rəngi açıqlaşdırıldı** (`#9C5A47` → `#BC735A`), kölgədə «şokolad» kimi görünürdü. Daha açıq variant (`#CC805C`) günəşdə narıncı göründüyü üçün seçilmədi. Müqayisə: `Evidence/overhaul/relief/brick_colour.jpg` (yalnız software GL; cihazda **NOT VERIFIED**).
+55. **APK 138 MB idi, çünki sübut skrinşotları oyuna düşürdü.** `Evidence/` və `baseline/` `.gdignore` ilə çıxarıldı, APK 35 MB-dır; CI 80 MB həddini yoxlayır.
+56. **Render logundakı «Not enough response headers» (hər 1 s) düzəlmədi.** Proxy-ni əvvəl açmaq və `EXPOSE 8081`-i silmək kömək etmədi; lokalda bu xəta yoxdur, ona görə Render-in öz yoxlamasıdır (ehtimal, təsdiq edilməyib). Oyuna təsiri yoxdur.
+

@@ -33,7 +33,7 @@ Render free plan ayda 750 saat verir; bir xidmət bütün ayı (≈744 saat) qap
 
 ## Kodda əlavə olunanlar
 * `GET /status` (monitorinq, protokol versiyası, otaq kodu/ad yoxdur) və müştərinin qoşulmazdan əvvəl yoxlaması (protokol uyğunsuzluğu, dolu, donmuş və ya **yenidən başlayan** server → keçir və ya oflayn bot məşqinə düşür).
-* **Özəl dinləyici:** Godot WebSocket dinləyicisi artıq yalnız `127.0.0.1`-də açılır (`OXENWAR_BIND`, entrypoint təyin edir; başqa yerdə susmaya görə `0.0.0.0`). Səbəb: Render logunda hər saniyə `Not enough response headers` xətası təkrarlanırdı (yerli testdə 0). Zərərsiz idi, amma logu doldururdu; kənardan gələn yoxlama Godot portuna dəyirdi.
+* **Özəl dinləyici:** Godot WebSocket dinləyicisi artıq yalnız `127.0.0.1`-də açılır (`OXENWAR_BIND`, entrypoint təyin edir; başqa yerdə susmaya görə `0.0.0.0`). Səbəb: Render logunda hər saniyə `Not enough response headers` xətası təkrarlanırdı (yerli testdə 0). **Xəta bununla dayanmadı** (proxy-ni əvvəl açmaq və `EXPOSE 8081`-i silmək də kömək etmədi), deməli kənardan gəlmir; ehtimal ki, Render-in daxili port yoxlamasıdır. Zərərsizdir.
 * **Nəzarətli dayanma (drain):** Render redeploy zamanı `SIGTERM` göndərir. Entrypoint `OXENWAR_DRAIN_FILE` yazır; server yeni otaq/qoşulmanı səbəblə rədd edir (`Server is restarting, try again in a minute`), hər oyunçuya "Server is restarting in N seconds" göndərir (başlanğıcda və 3 saniyə qalanda), statusu `draining` edir və özü çıxır (oyunçu yoxdursa dərhal). Render 30 saniyədən sonra öldürür; drain 10 + 3 saniyədir.
 
 ## Gizli açar
