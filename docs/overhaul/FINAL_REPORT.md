@@ -178,3 +178,20 @@ Soruşmadan, öz mühakimə ilə qəbul edilən qərarlar (tam əsaslandırma `d
 * **Düzəliş:** 4 v 4 oflayn bot döyüşü (müştəri tərəfində; server kodu, collision/LOS/hitbox, raund dövrü, skelet, stamina dəyişməyib). Detallar: `docs/overhaul/practice_bots.md`, qərarlar ASSUMPTIONS №41–45.
 * **VERIFIED-AUTO:** `test_practice_bots` (hər qraf kənarı real collision-a qarşı, 150 s simulyasiya), `test_practice_integration` (real `main.gd`); **VERIFIED-DESKTOP:** software-GL kadrları (`Evidence/overhaul/practice-bots/`).
 * **NOT VERIFIED:** Android-də kadr sürəti və bot balansı; çətinlik seçimi sonradan pauza menyusuna əlavə olundu (bax `docs/overhaul/practice_bots.md`).
+
+## Əlavə (2026-12-21 … 24): server, CI, şəbəkə testi, APK ölçüsü
+
+**Edildi və yoxlandı (VERIFIED-AUTO; CI run 51562249747 yaşıl):**
+
+* Canlı Render serveri `competitive-rounds` branch-indədir (Blueprint). Yuxuya gedəndə təmiz bağlanır (canlı logda görüldü).
+* CI faylı 2026-12-19-dan sınıq idi (heç bir test işləmirdi); düzəldildi. CI-da üzə çıxan 4 problem də düzəldildi:
+  testlər canlı serverə qoşulurdu, köhnə drain faylı yeni serveri söndürürdü, iki test vaxt fərziyyəsinə bağlı idi.
+* Pis şəbəkə emulyasiyası: `docs/overhaul/network_conditions.md`.
+* APK 138 MB → 33 MB (skrinşotlar oyuna düşürdü).
+* Pauza menyusunda bot səviyyəsi; kərpic rəngi açıqlaşdırıldı.
+
+**Qalıb:**
+
+* Serverin daim oyaq qalması üçün ödənişli plan lazımdır. Render hesabında kart yoxdur, onu yalnız hesab sahibi əlavə edə bilər.
+* Render logunda hər saniyəlik `Not enough response headers` xətası (zərərsiz, düzəlmədi).
+* Real Android cihazında heç nə yoxlanmayıb (**NOT VERIFIED**).
