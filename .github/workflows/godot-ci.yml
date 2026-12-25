@@ -498,6 +498,7 @@ jobs:
         shell: bash
         run: |
           export OXENWAR_SERVER_SECRET="ci-smoke-test-only-not-production"
+          export OXENWAR_OFFLINE=1
           output="$(godot --headless --path . --quit-after 5 -- --server --smoke-test 2>&1)"
           printf '%s\n' "$output"
           grep -q "OxenWar authoritative server listening on UDP 2456" <<< "$output"
@@ -539,6 +540,7 @@ jobs:
         shell: bash
         run: |
           export OXENWAR_SERVER_SECRET="ci-smoke-test-only-not-production"
+          export OXENWAR_OFFLINE=1
           export OXENWAR_TRANSPORT="websocket"
           export OXENWAR_PORT="18081"
           output="$(godot --headless --path . --quit-after 5 -- --server --smoke-test 2>&1)"
@@ -642,7 +644,7 @@ jobs:
         run: |
           docker run -d --name oxenwar -p 10000:10000 \
             -e PORT=10000 -e OXENWAR_TRANSPORT=websocket -e OXENWAR_PORT=8081 \
-            -e OXENWAR_OPEN_MODE=1 -e OXENWAR_SERVER_SECRET=ci-only-secret \
+            -e OXENWAR_OPEN_MODE=1 -e OXENWAR_SERVER_SECRET=ci-only-secret -e OXENWAR_OFFLINE=1 \
             oxenwar-server
           ok=0
           for i in $(seq 1 60); do

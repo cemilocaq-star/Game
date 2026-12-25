@@ -8,6 +8,7 @@ GODOT="${1:-godot}"
 cd "$(dirname "$0")/.."
 LOG="$(mktemp -d)"
 export OXENWAR_SERVER_SECRET="drain-test-only-not-production"
+export OXENWAR_OFFLINE=1
 export OXENWAR_DRAIN_FILE="$LOG/drain"
 export OXENWAR_STATUS_FILE="$LOG/status.json"
 unset OXENWAR_TRANSPORT

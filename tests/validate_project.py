@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -526,6 +527,12 @@ for test_file in sorted((ROOT / "tests").glob("*.gd")):
     text = test_file.read_text(encoding="utf-8")
     if "play_requested.emit" in text and "OXENWAR_OFFLINE" not in text:
         errors.append(f"{test_file.name} starts the real game but does not set OXENWAR_OFFLINE (it could join the live server)")
+
+# A test that starts a real dedicated server with a throwaway secret must not call the live Supabase project.
+for test_file in sorted((ROOT / "tests").glob("run_*")):
+    text = test_file.read_text(encoding="utf-8")
+    if re.search(r"OXENWAR_SERVER_SECRET=", text) and "OXENWAR_OFFLINE" not in text:
+        errors.append(f"{test_file.name} starts a server with a test secret but does not set OXENWAR_OFFLINE")
 
 for needle, source, label in checks:
     if needle not in source:

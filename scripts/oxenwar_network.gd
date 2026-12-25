@@ -1235,6 +1235,9 @@ func _redeem_game_ticket(ticket: String) -> Dictionary:
 	return data
 
 func _http_json(method: int, url: String, headers: PackedStringArray, payload: Variant = null) -> Dictionary:
+	# Automated tests run real dedicated servers with throwaway secrets: they must not call the live project.
+	if OS.get_environment("OXENWAR_OFFLINE") == "1" and url.begins_with(SUPABASE_URL):
+		return {"ok": false, "status": 0, "data": {}}
 	var request := HTTPRequest.new()
 	request.timeout = 12.0
 	add_child(request)

@@ -8,6 +8,7 @@ GODOT="${1:-godot}"
 cd "$(dirname "$0")/.."
 LOG="$(mktemp -d)"
 export OXENWAR_SERVER_SECRET="online-test-only-not-production"
+export OXENWAR_OFFLINE=1
 export TEST_PREMATCH=1
 unset OXENWAR_TRANSPORT
 
