@@ -1,0 +1,27 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+RENDER phone scene_start_ms=936
+RENDER phone ten_players_build_ms=309
+RENDER phone LOW plaza draws=385 primitives=151808 objects=599
+RENDER phone LOW blue_spawn draws=576 primitives=197493 objects=782
+RENDER phone LOW avenue_west draws=528 primitives=186423 objects=736
+RENDER phone LOW south_alley draws=329 primitives=95802 objects=537
+RENDER phone LOW facing_wall draws=248 primitives=51494 objects=462
+RENDER phone LOW overview draws=621 primitives=229217 objects=835
+RENDER phone MEDIUM plaza draws=395 primitives=154320 objects=609
+RENDER phone MEDIUM blue_spawn draws=615 primitives=207110 objects=821
+RENDER phone MEDIUM avenue_west draws=567 primitives=196040 objects=775
+RENDER phone MEDIUM south_alley draws=339 primitives=98314 objects=547
+RENDER phone MEDIUM facing_wall draws=248 primitives=51494 objects=462
+RENDER phone MEDIUM overview draws=621 primitives=229217 objects=835
+RENDER phone HIGH plaza draws=1179 primitives=489606 objects=1393
+RENDER phone HIGH blue_spawn draws=1338 primitives=487736 objects=1544
+RENDER phone HIGH avenue_west draws=1355 primitives=520052 objects=1563
+RENDER phone HIGH south_alley draws=945 primitives=317216 objects=1153
+RENDER phone HIGH facing_wall draws=594 primitives=206120 objects=808
+RENDER phone HIGH overview draws=976 primitives=359857 objects=1190
+RENDER phone remote_update_us_per_frame=2017 (10 players)
+RENDER phone nodes=8993 static_memory_mb=144.6 video_memory_mb=114.5

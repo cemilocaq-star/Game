@@ -179,9 +179,14 @@ func _test_player() -> void:
 	player.pitch = 0.0
 	player.apply_touch_drag(Vector2(0.0, -50.0), 0.0)
 	_check(_near(player.pitch, 50.0 * SENS, 0.0001) and _near(player.get("_camera").rotation.x, player.pitch), "dragging up looks up and moves the camera")
+	# One event is capped (LOOK.MAX_TOUCH_TURN), so it takes a few of them to reach the pitch limit.
 	player.apply_touch_drag(Vector2(0.0, -100000.0), 0.0)
+	_check(player.pitch - 50.0 * SENS <= LOOK.MAX_TOUCH_TURN + 0.0001, "one huge drag event is capped")
+	for _i in range(10):
+		player.apply_touch_drag(Vector2(0.0, -100000.0), 0.0)
 	_check(_near(player.pitch, deg_to_rad(82.0), 0.0001), "pitch stops at 82 degrees up")
-	player.apply_touch_drag(Vector2(0.0, 100000.0), 0.0)
+	for _i in range(20):
+		player.apply_touch_drag(Vector2(0.0, 100000.0), 0.0)
 	_check(_near(player.pitch, deg_to_rad(-82.0), 0.0001), "and at 82 degrees down")
 	player.pitch = 0.0
 	player.ui_blocked = true

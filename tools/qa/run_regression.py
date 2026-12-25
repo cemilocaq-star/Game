@@ -26,6 +26,8 @@ tasks = [
     ('android_version', [sys.executable, 'tests/test_android_version.py'], 60),
     ('assets', [sys.executable, 'tests/validate_assets.py'], 60),
     ('proxy', [sys.executable, 'tests/test_render_entrypoint.py'], 60),
+    ('map_audit', [sys.executable, 'tests/test_map_audit.py'], 60),
+    ('map_classify', [sys.executable, 'tests/test_map_classify.py'], 60),
 ]
 def run(task):
     name, command, timeout = task

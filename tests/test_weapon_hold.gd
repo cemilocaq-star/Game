@@ -209,6 +209,7 @@ func _test_remote() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 	var remote := REMOTE.new()
+	remote.procedural_body = true
 	host.add_child(remote)
 	for weapon_id in ["assault_rifle", "carbine", "pump_shotgun", "pistol"]:
 		remote.sync_weapon(weapon_id, true)

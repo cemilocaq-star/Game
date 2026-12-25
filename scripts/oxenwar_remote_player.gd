@@ -54,24 +54,24 @@ var _swimwear_root: Node3D
 var _character_detail_root: Node3D
 var _hero_root: Node3D
 var _motion_rig: Node3D
-## Skinned character with real skeletal clips (skeletal_avatar.gd). The older procedural body stays in the
-## tree, driven as before, but is not rendered while this is present.
+## Skinned character with real skeletal clips (skeletal_avatar.gd).
 var _avatar: Node3D
+## The older procedural body is only built when the skinned character could not be loaded: built beside it, it was
+## never drawn yet cost its nodes, its spawn time and an animation update every frame for every other player.
+## Set before the node enters the tree to build it anyway (its own tests do).
+var procedural_body := false
+var _big_head := false
 var _motion_clock := 0.0
 var _previous_position := Vector3.ZERO
 var _has_previous_position := false
 var _footstep_distance := 0.0
 
 func _ready() -> void:
+	# The pose anchor: it carries the death and slide state, and the procedural body when that one is built.
 	_visual = MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.8
-	_visual.mesh = capsule
 	_visual.position.y = 0.9
 	add_child(_visual)
 	_visual.material_override = _remote_material(_base_color)
-	_build_remote_swimwear()
 	_rebuild_remote_detail()
 	_name_tag = Label3D.new()
 	_name_tag.text = display_name
@@ -136,6 +136,15 @@ func _build_remote_swimwear() -> void:
 		glasses.add_child(lens)
 
 func _rebuild_remote_detail() -> void:
+	_build_avatar()
+	if is_instance_valid(_avatar) and not procedural_body:
+		return
+	if _visual.mesh == null:
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.38
+		capsule.height = 1.8
+		_visual.mesh = capsule
+		_build_remote_swimwear()
 	if is_instance_valid(_accessory_root):
 		_visual.remove_child(_accessory_root)
 		_accessory_root.queue_free()
@@ -157,7 +166,7 @@ func _rebuild_remote_detail() -> void:
 		_motion_rig = CharacterMotionRig.build(_visual, _base_color, _outfit_id)
 		_weapon_mount = null
 		_attach_weapon()
-	_build_avatar()
+	_hide_legacy_visuals()
 
 
 ## Replaces the look of the player with the skinned character. The legacy body is hidden by clearing the render
@@ -175,6 +184,7 @@ func _build_avatar() -> void:
 		return
 	add_child(avatar)
 	_avatar = avatar
+	_avatar.set_big_head(_big_head)
 	_hide_legacy_visuals()
 	_sync_avatar_weapon()
 
@@ -237,6 +247,9 @@ func _attach_weapon() -> void:
 
 
 func set_big_head(enabled: bool) -> void:
+	_big_head = enabled
+	if is_instance_valid(_avatar):
+		_avatar.set_big_head(enabled)
 	if is_instance_valid(_character_detail_root):
 		var head := _character_detail_root.get_node_or_null("HeadPivot") as Node3D
 		if head:
@@ -368,7 +381,8 @@ func _process(delta: float) -> void:
 	_update_footsteps(estimated_speed, delta)
 	var pose := _emote_id if _result_pose.is_empty() else ("wave" if _result_pose == "win" else "defeat")
 	aim_pitch = lerpf(aim_pitch, _aim_pitch_target, 1.0 - exp(-14.0 * delta))
-	var armed := is_instance_valid(_weapon_mount) and not _dead and pose.is_empty()
+	var holding := is_instance_valid(_weapon_mount) or (is_instance_valid(_avatar) and is_instance_valid(_avatar.weapon_mount))
+	var armed := holding and not _dead and pose.is_empty()
 	_reload_left = maxf(0.0, _reload_left - delta)
 	var reload_weight := WEAPON_HOLD.reload_weight(1.0 - _reload_left / _reload_duration) if _reload_left > 0.0 else 0.0
 	var presentation_pitch := aim_pitch - reload_weight * 0.45
@@ -378,6 +392,15 @@ func _process(delta: float) -> void:
 	CharacterMotionRig.animate(_motion_rig, _motion_clock, estimated_speed, _grounded or not _result_pose.is_empty(), _sliding and _result_pose.is_empty(), pose, delta, hold)
 	if is_instance_valid(_avatar):
 		_avatar.visible = _visual.visible
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if camera != null and _avatar.visible:
+			var low_quality := bool(Engine.get_meta("oxenwar_low_quality", OS.has_feature("mobile")))
+			var away := global_position - camera.global_position
+			var distance := away.length()
+			_avatar.set_face_distance(distance, low_quality)
+			# Drawing detail only: position, footsteps and everything the game reads keep updating every frame.
+			var behind := away.dot(-camera.global_transform.basis.z) < 0.0
+			_avatar.set_animation_interval(SKELETAL_AVATAR.animation_interval(distance, behind, low_quality))
 		var avatar_emote := pose if _avatar.EMOTE_CLIPS.has(pose) else ""
 		_avatar.update_pose(delta, estimated_speed, global_transform.basis.inverse() * ground_velocity, _grounded or not _result_pose.is_empty(), _sliding and _result_pose.is_empty(), avatar_emote, armed, _reload_left > 0.0)
 	_weapon_kick = move_toward(_weapon_kick, 0.0, delta * 7.0)

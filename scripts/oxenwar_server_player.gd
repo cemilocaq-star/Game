@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Server-owned movement body. Clients submit input only; this node owns physics.
 
+const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 9.0
 const SLIDE_SPEED := 11.0
@@ -29,7 +30,16 @@ var sprinting := false
 var sliding := false
 var slide_requested := false
 var dash_requested := false
-var stamina := MAX_STAMINA
+## Stamina rules are shared with the local player (scripts/stamina_model.gd). `stamina` stays a plain number for
+## everything that reads or spends it; spending pauses the refill and emptying the bar sets the exhausted lock.
+var stamina_model := StaminaModel.new()
+var stamina: float:
+	get:
+		return stamina_model.value
+	set(next):
+		stamina_model.value = next
+## True while this body sprints (asked for it, forward input, not exhausted); the snapshot sends it.
+var sprint_active := false
 var health := MAX_HEALTH
 var team_id := ""
 var is_dead := false
@@ -45,6 +55,11 @@ var best_kill_streak := 0
 var blaster_mastery_xp := 0
 var grenade_mastery_xp := 0
 var equipped_weapon_id := "assault_rifle"
+## Round-based competitive mode only: the bank, the weapons bought this life (id -> true) and the freeze
+## time lock. Other modes leave all three alone (everything is allowed there).
+var money := 0
+var owned_weapons: Dictionary = {}
+var movement_locked := false
 ## Chosen weapon skins (weapon id -> skin id), checked against this player's XP by the server.
 var skins: Dictionary = {}
 var reload_until_ms := 0
@@ -85,6 +100,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	rotation.y = look_yaw
 	spawn_protect_left = maxf(0.0, spawn_protect_left - delta)
+	if movement_locked and not is_dead:
+		# Freeze time: the player may look around and buy, but cannot walk, jump, slide or dash.
+		input_vector = Vector2.ZERO
+		jump_requested = false
+		dash_requested = false
+		slide_requested = false
+		sprinting = false
+		sprint_active = false
 	if is_dead:
 		input_vector = Vector2.ZERO
 		velocity = Vector3.ZERO
@@ -92,7 +115,11 @@ func _physics_process(delta: float) -> void:
 		dash_requested = false
 		slide_requested = false
 		sprinting = false
+		sprint_active = false
 		return
+	# An emote is a pose for standing still (same rule as the local player, emote_catalog.gd).
+	if emote_id != "" and EMOTE_CATALOG.is_interrupted(input_vector, is_on_floor(), _was_sliding, jump_requested or dash_requested or slide_requested):
+		emote_id = ""
 	if event_id == "FREEZE_FRAME":
 		velocity = Vector3.ZERO
 		move_and_slide()
@@ -140,20 +167,20 @@ func _physics_process(delta: float) -> void:
 	dash_requested = false
 
 	if _dash_left > 0.0:
+		sprint_active = false
 		velocity.x = _dash_direction.x * DASH_SPEED * speed_scale
 		velocity.z = _dash_direction.z * DASH_SPEED * speed_scale
 	else:
-		var target_speed := SLIDE_SPEED if _was_sliding else (SPRINT_SPEED if sprinting and stamina > 0.0 else WALK_SPEED)
+		# Sprinting needs a forward input and a rested player. With REVERSE_PANIC the server flips the input
+		# vector, so the player's own intent is the un-flipped one (the client does the same).
+		var intent := -input_vector if event_id == "REVERSE_PANIC" else input_vector
+		sprint_active = not _was_sliding and stamina_model.can_sprint(sprinting, intent)
+		var target_speed := SLIDE_SPEED if _was_sliding else (SPRINT_SPEED if sprint_active else WALK_SPEED)
 		target_speed *= speed_scale
 		var next_horizontal := CharacterMovement.step_horizontal(Vector2(velocity.x, velocity.z), Vector2(direction.x, direction.z), target_speed, is_on_floor(), _was_sliding, event_id == "ICE_WORLD", delta)
 		velocity.x = next_horizontal.x
 		velocity.z = next_horizontal.y
-		if _was_sliding:
-			stamina = maxf(0.0, stamina - 5.0 * delta)
-		elif sprinting and stamina > 0.0:
-			stamina = maxf(0.0, stamina - 15.0 * delta)
-		else:
-			stamina = minf(MAX_STAMINA, stamina + 20.0 * delta)
+		stamina_model.tick(delta, sprint_active, _was_sliding)
 	move_and_slide()
 	is_swimming = MapWorldBuilder.in_swim_zone(swim_map_index, global_position) and not is_dead
 
@@ -161,6 +188,7 @@ func apply_damage(amount: float) -> bool:
 	if is_dead or amount <= 0.0 or spawn_protect_left > 0.0:
 		return false
 	health = maxf(0.0, health - amount)
+	emote_id = "" # a hit ends an emote
 	if health <= 0.0:
 		is_dead = true
 		reload_until_ms = 0
@@ -184,7 +212,8 @@ func respawn_at(spawn_position: Vector3) -> void:
 	reload_until_ms = 0
 	respawn_left = 0.0
 	spawn_protect_left = SPAWN_PROTECTION_SECONDS
-	stamina = MAX_STAMINA
+	stamina_model.reset()
+	sprint_active = false
 	input_vector = Vector2.ZERO
 	jump_requested = false
 	dash_requested = false

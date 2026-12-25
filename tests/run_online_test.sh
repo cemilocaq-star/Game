@@ -7,6 +7,7 @@ GODOT="${1:-godot}"
 cd "$(dirname "$0")/.."
 LOG="$(mktemp -d)"
 export OXENWAR_SERVER_SECRET="online-test-only-not-production"
+export OXENWAR_OFFLINE=1
 unset OXENWAR_TRANSPORT
 
 "$GODOT" --headless --path . --script tests/online/online_server.gd > "$LOG/server.log" 2>&1 &
@@ -37,6 +38,6 @@ if grep -q "SCRIPT ERROR" "$LOG/server.log" "$LOG/a.log" "$LOG/b.log"; then
   exit 1
 fi
 if [ "$A_CODE" -ne 0 ] || [ "$B_CODE" -ne 0 ]; then
-  echo "ONLINE TEST FAILED (A=$A_CODE B=$B_CODE). Logs in $LOG"; exit 1
+  for f in "$LOG"/*.log; do echo "----- $f (last 25 lines)"; tail -25 "$f"; done; echo "ONLINE TEST FAILED (A=$A_CODE B=$B_CODE). Logs in $LOG"; exit 1
 fi
 echo "ONLINE TEST PASSED"

@@ -1,13 +1,18 @@
 extends RefCounted
 ## Look of the Citadel District: tiny procedural pixel textures (no image files) and flat-shaded
 ## low-poly meshes. Textures are mapped with world-space triplanar UVs, so every box gets the same
-## texel density and still batches into a MultiMesh (see static_world_batcher.gd).
+## texel density and still merges into one mesh (see static_world_batcher.gd).
+
+const WALL_TEXTURES := preload("res://scripts/maps/wall_textures.gd")
+const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
 
 const TEX_SIZE := 32
 const GROUND_TEX_SIZE := 128
 const GROUND_DARKEN := 0.16
 
 static var _textures: Dictionary = {}
+static var _normals: Dictionary = {}
+static var _heights: Dictionary = {}
 static var _sphere: ArrayMesh
 static var _cylinder: ArrayMesh
 
@@ -39,6 +44,11 @@ static func texture_material(material: StandardMaterial3D, kind: String) -> void
 	material.uv1_triplanar_sharpness = 6.0
 	var scale_value := 1.0 / tile_metres(kind)
 	material.uv1_scale = Vector3(scale_value, scale_value, scale_value)
+	var normal := normal_texture(kind)
+	if normal != null:
+		material.normal_enabled = true
+		material.normal_texture = normal
+		material.normal_scale = 0.8 if not is_ground(kind) else 0.6
 	if is_ground(kind):
 		# Walls keep the crisp pixel look. The ground fills most of the screen, so hard 12 cm pixels
 		# and one-pixel grout lines shimmer as you move and tire the eyes: smooth, anisotropic
@@ -48,6 +58,12 @@ static func texture_material(material: StandardMaterial3D, kind: String) -> void
 		material.metallic = 0.0
 		material.metallic_specular = 0.2
 		material.albedo_color = calm_ground(material.albedo_color)
+	elif WALL_TEXTURES.SURFACE_KINDS.has(kind):
+		# plaster, planks and roof tiles are 128 px generated textures too: soft filtering, no big squares
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif has_detail_texture(kind):
+		# 64 px/m bricks and 32 px/m ashlar are fine enough to filter softly (mortar and bevels stay readable)
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	else:
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 
@@ -65,10 +81,39 @@ static func calm_ground(color: Color) -> Color:
 	return toned
 
 
+## Brick, stone and cobble use the 128 px generator in wall_textures.gd (mortar, bond, per-unit variation, baked AO).
+static func has_detail_texture(kind: String) -> bool:
+	return kind == "brick" or kind == "stone" or kind == "cobble"
+
+
+## Tangent-space normal map of the detail textures, or null where it is not wanted: phones keep the baked AO and
+## highlight but skip the normal map (one texture fewer per surface, cheaper shading).
+static func normal_texture(kind: String) -> ImageTexture:
+	if not has_detail_texture(kind) or UI_PLATFORM.is_touch():
+		return null
+	var cached := _normals.get(kind) as ImageTexture
+	if cached != null:
+		return cached
+	texture(kind)
+	var created := ImageTexture.create_from_image(WALL_TEXTURES.normal_from_height(_heights[kind], 3.0 if kind != "cobble" else 1.2))
+	_normals[kind] = created
+	return created
+
+
 static func texture(kind: String) -> ImageTexture:
 	var cached := _textures.get(kind) as ImageTexture
 	if cached != null:
 		return cached
+	if has_detail_texture(kind):
+		var generated: Dictionary = WALL_TEXTURES.generate(kind)
+		_heights[kind] = generated.height
+		var detail := ImageTexture.create_from_image(generated.albedo)
+		_textures[kind] = detail
+		return detail
+	if WALL_TEXTURES.SURFACE_KINDS.has(kind):
+		var surface := ImageTexture.create_from_image(WALL_TEXTURES.generate_surface(kind))
+		_textures[kind] = surface
+		return surface
 	# Ground is seen close up and everywhere, so it gets four times the detail (128 px per 4 m).
 	var size := GROUND_TEX_SIZE if is_ground(kind) else TEX_SIZE
 	var image := Image.create(size, size, false, Image.FORMAT_RGB8)
@@ -174,6 +219,43 @@ static func low_cylinder() -> ArrayMesh:
 		source.rings = 1
 		_cylinder = _flat(source)
 	return _cylinder
+
+
+static var _rings: Dictionary = {}
+
+
+## Flat-shaded 7-sided ring (outer radius 1, height 1, centred like low_cylinder) with a hole of radius `inner`: top, outer and inner walls.
+static func low_ring(inner: float) -> ArrayMesh:
+	var key := snappedf(inner, 0.001)
+	if _rings.has(key):
+		return _rings[key]
+	var segments := 7
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(segments):
+		var a0 := TAU * float(i) / float(segments)
+		var a1 := TAU * float(i + 1) / float(segments)
+		var o0 := Vector3(cos(a0), 0.0, sin(a0))
+		var o1 := Vector3(cos(a1), 0.0, sin(a1))
+		var top := Vector3(0.0, 0.5, 0.0)
+		var bottom := Vector3(0.0, -0.5, 0.0)
+		var mid := (o0 + o1).normalized()
+		_quad(tool, o0 + top, o1 + top, o1 * inner + top, o0 * inner + top, Vector3.UP)
+		_quad(tool, o0 + bottom, o1 + bottom, o1 + top, o0 + top, mid)
+		_quad(tool, o0 * inner + bottom, o1 * inner + bottom, o1 * inner + top, o0 * inner + top, -mid)
+	var mesh := tool.commit()
+	_rings[key] = mesh
+	return mesh
+
+
+## One quad with the given outward normal, wound clockwise seen from outside (Godot's front face).
+static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+	var order := [a, b, c, a, c, d]
+	if (b - a).cross(c - a).dot(outward) > 0.0:
+		order = [a, c, b, a, d, c]
+	tool.set_normal(outward)
+	for corner: Vector3 in order:
+		tool.add_vertex(corner)
 
 
 static func _flat(source: PrimitiveMesh) -> ArrayMesh:

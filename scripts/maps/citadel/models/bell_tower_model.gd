@@ -21,5 +21,7 @@ static func build() -> void:
 		K._b("BellRoof", Vector3(5.8, 0.4, 5.8), Vector3(-23.7, 10.1, 12.5), K.C_SLATE, false)
 		K._b("BellCap", Vector3(3.2, 1.6, 3.2), Vector3(-23.7, 11.1, 12.5), K.C_TERRA, false)
 		K._blob("BellBell", Vector3(1.2, 1.4, 1.2), Vector3(-23.7, 8.6, 12.5), K.C_OCHRE)
+		# The bell hangs from the roof on a rope (the map audit found it floating 0.6 m below the roof).
+		K._b("BellRope", Vector3(0.08, 0.62, 0.08), Vector3(-23.7, 9.6, 12.5), K.C_WOOD_D, false)
 		BANNER_MODEL.build("BellBan", -23.7, 4.6, 9.95, K._accent(), false)
 	K._side(1.0, "C")

@@ -12,7 +12,8 @@ static func build_center() -> void:
 		return
 	K._side(1.0, "C")
 	# Fountain: rim, spouts.
-	K._cyl("FountRim", 3.6, 0.15, Vector3(0.0, 0.97, 0.0), K.C_STONE.lightened(0.1), false)
+	# a ring: the old full disc sat over the water and hid it; the hole is wider than the water (radius 3.0 at its foot)
+	K._ring("FountRim", 3.6, 2.55, 0.15, Vector3(0.0, 0.97, 0.0), K.C_STONE.lightened(0.1))
 	for k in range(4):
 		var ang := PI * 0.5 * float(k)
 		K._b("FountSpout%d" % k, Vector3(0.22, 0.22, 0.5), Vector3(sin(ang) * 0.8, 2.6, cos(ang) * 0.8), K.C_TEAL, false).rotation.y = ang
@@ -31,7 +32,7 @@ static func build_center() -> void:
 		for sz: float in [-1.0, 1.0]:
 			STALL_MODEL.stall_extras("Stall%d" % k, sx * 8.0, sz * 9.5, PI * 0.25 * sx * sz, stall_colors[k])
 			K._b("BenchBack%d" % k, Vector3(0.15, 0.6, 2.4), Vector3(sx * 13.95, 0.8, sz * 5.0), K.C_WOOD_D, false)
-			K._b("PlanterTop%d" % k, Vector3(2.2, 0.25, 0.8), Vector3(sx * 5.5, 0.92, sz * 3.4), K.C_LEAF, false)
+			K._b("PlanterTop%d" % k, Vector3(2.2, 0.25, 0.8), Vector3(sx * 5.5, 0.92, sz * 3.4), K.C_LEAF.darkened(0.22).lerp(K.C_MOSS, 0.3), false)
 			for d in range(3):
 				var fc: Color = K.C_TERRA if d != 1 else K.C_OCHRE
 				K._b("PlanterBlos%d_%d" % [k, d], Vector3(0.22, 0.22, 0.22), Vector3(sx * 5.5 + (float(d) - 1.0) * 0.7, 1.15, sz * 3.4), fc, false)

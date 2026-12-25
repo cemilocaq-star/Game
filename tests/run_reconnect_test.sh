@@ -5,6 +5,7 @@ OUT=$(realpath -m "$2")
 mkdir -p "$OUT"
 cd "$(dirname "$0")/.."
 export OXENWAR_SERVER_SECRET=reconnect-fixture-only
+export OXENWAR_OFFLINE=1
 unset OXENWAR_TRANSPORT
 "$GODOT" --headless --path . --script tests/online/online_server.gd > "$OUT/server.log" 2>&1 &
 server=$!

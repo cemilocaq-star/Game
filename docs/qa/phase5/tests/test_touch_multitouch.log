@@ -1,0 +1,22 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+PASS: two fingers press two buttons at the same time (["fire_down", "jump_down"])
+PASS: both buttons stay held while both fingers are down
+PASS: lifting one finger releases only its button
+PASS: a finger released on the button is a press
+PASS: a finger lifted away from the button is not a press (["jump_down"])
+PASS: only the first finger owns a held button (["fire_down"])
+PASS: the owner finger releases it
+PASS: emulated mouse events from touch are swallowed
+PASS: only the owner finger's slide is reported ([(7.0, -3.0)])
+PASS: release() clears a held finger
+PASS: buttons without multitouch ignore the touch path (menus unchanged)
+PASS: half stick is a walk
+PASS: stick pushed to the edge forward sprints
+PASS: edge sideways does not sprint
+PASS: letting go of the stick stops the sprint
+PASS: one jump tap is no dash
+PASS: a double tap on Jump dashes
+MULTITOUCH TEST PASSED
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2378)

@@ -1,0 +1,9 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+OxenWar authoritative server listening on UDP 2456
+OxenWar open mode: guests may join with a name and a room code, no account needed
+OxenWar LAN discovery listening on UDP 2457
+OxenWar incoming peer: 1630522788
+WARNING: Sending 1469 bytes unreliably which is above the MTU (1392), this will result in higher packet loss
+     at: put_packet (modules/enet/enet_multiplayer_peer.cpp:363)
+PASS: in-process hosted room with a guest client (room NRY6V8)

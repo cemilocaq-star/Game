@@ -59,6 +59,9 @@ static func _warehouse_yard() -> void:
 static func _avenue() -> void:
 	STALL_MODEL.stall("MkStallA", -51.0, 5.2, 0.0, K.C_TERRA)
 	STALL_MODEL.stall("MkStallB", -41.0, -5.3, PI, K.C_TEAL)
+	# Posts under the canopies (the audit found these canopies floating 1.4 m above their counters).
+	STALL_MODEL.stall_extras("MkStallA", -51.0, 5.2, 0.0, K.C_TERRA)
+	STALL_MODEL.stall_extras("MkStallB", -41.0, -5.3, PI, K.C_TEAL)
 	HOARDING_MODEL.build("MkAveH0", -46.0, 3.4, true, 4.0, K.C_WOOD_D)
 	HOARDING_MODEL.build("MkAveH1", -37.5, -2.8, true, 3.6, K.C_WOOD_D)
 	CRATE_MODEL.crate("MkAveCr0", -44.0, -5.6)
@@ -72,6 +75,8 @@ static func _avenue() -> void:
 static func _south_market() -> void:
 	STALL_MODEL.stall("MkStallC", -50.0, 18.0, 0.0, K.C_OCHRE)
 	STALL_MODEL.stall("MkStallD", -43.5, 20.5, PI, K.C_BRICK)
+	STALL_MODEL.stall_extras("MkStallC", -50.0, 18.0, 0.0, K.C_OCHRE)
+	STALL_MODEL.stall_extras("MkStallD", -43.5, 20.5, PI, K.C_BRICK)
 	HOARDING_MODEL.build("MkSouthH", -38.5, 17.0, false, 4.0, K.C_WOOD_D)
 	CRATE_MODEL.crate("MkSouthCr0", -47.0, 13.5)
 	CRATE_MODEL.crate("MkSouthCr1", -46.0, 13.0, Vector3(0.9, 0.9, 0.9))

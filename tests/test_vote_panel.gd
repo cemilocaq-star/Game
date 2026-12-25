@@ -51,6 +51,8 @@ func _test_card() -> void:
 
 
 func _test_game() -> void:
+	OS.set_environment("OXENWAR_OFFLINE", "1") # hermetic: the game never looks for, or joins, the live server
+	OS.set_environment("OXENWAR_NO_BOTS", "1") # offline starts at once now, and this test is not about the practice bots
 	game = MAIN.new()
 	root.add_child(game)
 	for frame in range(30):

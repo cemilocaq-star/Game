@@ -8,6 +8,21 @@ const HUD := preload("res://scripts/ui/game_hud.gd")
 const PLATE := preload("res://scripts/ui/hud_plate.gd")
 
 
+## Longest a name may be on a line (px); longer names end in "…" so one line never grows into the middle
+## of the view.
+const MAX_NAME_WIDTH := 104.0
+
+
+static func _fit(name: String, size: int) -> String:
+	var font := THEME.font("bold")
+	if font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= MAX_NAME_WIDTH:
+		return name
+	var shortened := name
+	while shortened.length() > 1 and font.get_string_size(shortened + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > MAX_NAME_WIDTH:
+		shortened = shortened.left(shortened.length() - 1)
+	return shortened + "…"
+
+
 ## `icon` is an icon library name ("w_assault_rifle", "grenade", ...).
 static func build(killer: String, victim: String, icon: String, local_name: String) -> Control:
 	var holder := HBoxContainer.new()
@@ -38,9 +53,9 @@ static func build(killer: String, victim: String, icon: String, local_name: Stri
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
-	var killer_label := HUD.label(row, killer, THEME.SIZE_M, THEME.ACCENT if mine else THEME.INK, "bold")
+	var killer_label := HUD.label(row, _fit(killer, THEME.SIZE_M), THEME.SIZE_M, THEME.ACCENT if mine else THEME.INK, "bold")
 	killer_label.add_theme_constant_override("outline_size", 0)
 	row.add_child(ICONS.make(icon if ICONS.has(icon) else "kill", 24.0, THEME.WARM))
-	var victim_label := HUD.label(row, victim, THEME.SIZE_M, THEME.DANGER if lost else THEME.INK, "bold")
+	var victim_label := HUD.label(row, _fit(victim, THEME.SIZE_M), THEME.SIZE_M, THEME.DANGER if lost else THEME.INK, "bold")
 	victim_label.add_theme_constant_override("outline_size", 0)
 	return holder

@@ -35,6 +35,7 @@ func _run() -> void:
 	var socket := skeleton.get_child(shin) as BoneAttachment3D
 	_check(socket.transform.is_equal_approx(skeleton.get_bone_global_pose(shin)), "mesh attachment follows bone")
 	var remote := REMOTE.new()
+	remote.procedural_body = true
 	host.add_child(remote)
 	for weapon_id: String in PLAYER.WEAPON_STATS:
 		remote.sync_weapon(weapon_id, false)

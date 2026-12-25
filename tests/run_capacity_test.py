@@ -4,7 +4,7 @@ import subprocess,os,sys,time,json,pathlib
 project=pathlib.Path(__file__).resolve().parents[1]
 godot=str(pathlib.Path(sys.argv[1]).resolve())
 out=pathlib.Path(sys.argv[2]).resolve();out.mkdir(parents=True,exist_ok=True)
-env=dict(os.environ,OXENWAR_SERVER_SECRET='capacity-fixture-only',OXENWAR_CAPACITY_DIR=str(out))
+env=dict(os.environ,OXENWAR_SERVER_SECRET='capacity-fixture-only',OXENWAR_OFFLINE='1',OXENWAR_CAPACITY_DIR=str(out))
 env.pop('OXENWAR_TRANSPORT',None)
 processes=[];files=[]
 def launch(script,name,args=()):

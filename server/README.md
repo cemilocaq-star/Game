@@ -47,6 +47,10 @@ Run the game normally and sign in. Enter the server's LAN/public hostname in the
 
 The default `127.0.0.1` is only valid when the game client and server run on the same device.
 
+## Status endpoint
+
+`GET /status` (same host as `/health`) returns counts only: players, free slots, rooms by phase and mode, uptime and the `protocol` version; never room codes, ids or names. See `docs/overhaul/SERVER_247.md` for monitoring and keeping the free instance awake.
+
 ## Required server secret
 
 The Supabase Edge Function is deployed with JWT verification enabled, but it also requires a second secret shared only by the game server and the Edge Function.
@@ -77,3 +81,9 @@ Hosting may incur charges. Do not create a paid instance without the account own
 - Online friends can be invited from the in-game lobby by username; offline friends can use the shared private room code.
 - The server runs a single match round per room. At round completion, results are synced and the room stops accepting movement; use quick match/create room for a new round.
 - Real multi-device latency, reconnect and exploit testing remain required before public release.
+
+## Private listener and planned shutdown (Render)
+* `server/render_entrypoint.py` starts Godot with `OXENWAR_BIND=127.0.0.1`: only the proxy can reach the WebSocket listener (the default stays `0.0.0.0` when you run Godot yourself).
+* The proxy opens the public port before it starts the game server; `/health` answers 503 until the game server accepts connections.
+* On `SIGTERM` (a redeploy) the entrypoint writes `OXENWAR_DRAIN_FILE` (default `/tmp/oxenwar_drain`). The game server then refuses new rooms and joins, tells each player how many seconds are left, reports `"status":"draining"` on `/status` and quits (at once if nobody is connected). The wait is bounded by 13 s, well inside Render's 30 s.
+

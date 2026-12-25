@@ -8,6 +8,7 @@ OUT=$(realpath -m "${2:-$(mktemp -d)}")
 mkdir -p "$OUT"
 cd "$(dirname "$0")/.."
 export OXENWAR_SERVER_SECRET="abuse-test-only-not-production"
+export OXENWAR_OFFLINE=1
 unset OXENWAR_TRANSPORT
 status=0
 

@@ -1,0 +1,4 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+OXENWAR_ROUND_START room=HALF01 round=2 time=sunset voters=0/2
+PASS: competitive room warm-up, freeze/live/round-end flow, money, buying, half-time swap, match end, late joiner and team-empty handling

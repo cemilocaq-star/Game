@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/home/claude/game/tests/test_live_websocket_proxy.py", line 121, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/claude/game/tests/test_live_websocket_proxy.py", line 97, in main
+    _health_check(public_port, process)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/game/tests/test_live_websocket_proxy.py", line 28, in _health_check
+    raise AssertionError(
+        f"Render entrypoint exited early with code {process.returncode}: {output[-4000:]}"
+    )
+AssertionError: Render entrypoint exited early with code 1: OxenWar Render entrypoint failed: FileNotFoundError
+

@@ -1,0 +1,4 @@
+ONLINE_NOTE B: room 958SLF team blue spawn (1.5, 1.5, 14.0)
+ONLINE_NOTE B: phases ["warmup", "freeze", "live", "round_end", "freeze"] money 2200
+ONLINE_RESULT B PASS checks=23
+COMPETITIVE ONLINE TEST PASSED

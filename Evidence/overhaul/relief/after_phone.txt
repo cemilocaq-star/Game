@@ -1,0 +1,15 @@
+MAPVIEW phone_plaza_floor.png draws=310 primitives=115703 texture_mem=91062194
+MAPVIEW phone_avenue_west.png draws=282 primitives=109071 texture_mem=91062194
+MAPVIEW phone_avenue_east.png draws=274 primitives=102689 texture_mem=91062194
+MAPVIEW phone_south_alley.png draws=182 primitives=44707 texture_mem=91062194
+MAPVIEW phone_canal_bank.png draws=255 primitives=84007 texture_mem=91062194
+MAPVIEW phone_blue_gate.png draws=232 primitives=82987 texture_mem=91062194
+MAPVIEW phone_wall_closeup.png draws=228 primitives=88725 texture_mem=91062194
+MAPVIEW phone_wall_oblique.png draws=238 primitives=91867 texture_mem=91062194
+MAPVIEW phone_hall_facade.png draws=248 primitives=78033 texture_mem=91062194
+MAPVIEW phone_inn_facade.png draws=216 primitives=68119 texture_mem=91062194
+MAPVIEW phone_gate_towers.png draws=233 primitives=82693 texture_mem=91062194
+MAPVIEW phone_keep_corner.png draws=219 primitives=61251 texture_mem=91062194
+MAPVIEW phone_outer_wall.png draws=214 primitives=63173 texture_mem=91062194
+MAPVIEW phone_fountain_spray.png draws=348 primitives=132345 texture_mem=91062194
+MAPVIEW phone_weir_spray.png draws=279 primitives=100957 texture_mem=91062194

@@ -73,6 +73,20 @@ func _run() -> void:
 			[Vector3(10.0, 1.7, 36.0), Vector3(30.0, 1.0, 30.0)],
 			[Vector3(0.0, 1.7, 0.0), Vector3(0.0, 0.0, 12.0)]
 		]
+		# Extra eye-level views: OXENWAR_CAPTURE_VIEWS="x,z,look_x,look_z;..." (camera 1.7 m high), saved as
+		# map_<n>_view_<i>.png. Used to look at the spots that tools/qa/measure_map_emptiness.gd reports.
+		var custom := OS.get_environment("OXENWAR_CAPTURE_VIEWS")
+		if not custom.is_empty():
+			views = []
+			for entry in custom.split(";"):
+				var v := entry.split(",")
+				if v.size() == 4:
+					views.append([Vector3(float(v[0]), 1.7, float(v[1])), Vector3(float(v[2]), 1.0, float(v[3]))])
+			for i in range(views.size()):
+				review.position = views[i][0]
+				review.look_at(views[i][1])
+				await _save("map_%d_view_%d" % [map, i])
+			continue
 		for i in range(views.size()):
 			review.position = views[i][0]
 			review.look_at(views[i][1])

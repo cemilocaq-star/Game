@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -6,7 +7,8 @@ errors = []
 
 required = [
     "project.godot", "main.tscn", "scripts/main.gd", "scripts/player.gd", "scripts/weapon_model.gd", "scripts/weapon_catalog.gd", "tools/build_weapon_icons.gd", "assets/weapons/models/CREDITS.md", "scripts/character_visuals.gd", "scripts/character_motion_rig.gd", "scripts/map_world_builder.gd", "scripts/maps/map_citadel.gd", "scripts/combat_fx.gd",
-    "scripts/oxenwar_supabase.gd", "scripts/oxenwar_menu.gd", "scripts/oxenwar_i18n.gd", "supabase/migrations/20261115120000_oxenwar_server_directory.sql", "scripts/fps_ui.gd", "tests/test_menu_ui.gd", "scripts/net_sync.gd", "scripts/weapon_feel.gd", "tests/test_net_sync.gd", "tests/test_event_scheduling.gd", "tests/test_third_person_view.gd", "scripts/sfx_bank.gd", "scripts/sfx_director.gd", "tests/test_sfx_bank.gd", "scripts/weapon_audio.gd", "scripts/sound_occlusion.gd", "tests/test_weapon_audio.gd", "tests/test_weapon_feel.gd", "tests/test_server_spread.gd", "tests/test_ghost_rig_animation.gd", "scripts/sound_paths.gd", "scripts/world_audio.gd", "scripts/footstep_audio.gd", "scripts/audio_buses.gd", "scripts/room_acoustics.gd", "scripts/room_acoustics_driver.gd", "tests/test_sound_paths.gd", "tests/test_footsteps.gd", "tests/test_room_acoustics.gd", "scripts/ui/ui_theme.gd", "scripts/ui/ui_icons.gd", "scripts/ui/ui_platform.gd", "scripts/ui/scaled_root.gd", "scripts/ui/icon_button.gd", "scripts/ui/hud_plate.gd", "scripts/ui/stat_bar.gd", "scripts/ui/game_hud.gd", "scripts/ui/lobby_panel.gd", "scripts/ui/scoreboard_panel.gd", "scripts/ui/kill_feed_entry.gd", "tests/test_ui_foundation.gd", "tests/test_ui_hud.gd", "tests/test_pause_menu_layout.gd", "tests/test_menu_phone_layout.gd", "assets/ui/ICON_CREDITS.md", "assets/ui/fonts/Rajdhani-Bold.ttf", "assets/ui/icons/jump.svg", "assets/ui/icons/w_assault_rifle.png", "scripts/look_control.gd", "tests/test_look_control.gd", "tests/run_online_test.sh", "scripts/net_guard.gd", "tests/test_net_guard.gd", "scripts/player_reports.gd", "scripts/spectator.gd", "scripts/spectate_view.gd", "tests/test_player_reports.gd", "tests/test_spectator.gd", "tests/test_spectate_view.gd", "tests/test_scoreboard_panel.gd", "tests/test_killcam_integration.gd", "scripts/map_vote.gd", "scripts/time_of_day.gd", "scripts/ui/vote_panel.gd", "tests/test_map_vote.gd", "tests/test_vote_panel.gd", "scripts/weapon_skins.gd", "shaders/weapon_skin.gdshader", "tests/test_weapon_skins.gd", "tests/test_skins_ui.gd", "scripts/maps/citadel_callouts.gd", "tests/test_map_competitive.gd", "tools/qa/capture_sites.gd", "tools/qa/capture_skins.gd", "tools/qa/capture_time_of_day.gd", "supabase/migrations/20261203120000_oxenwar_player_reports.sql", "tests/run_abuse_test.sh", "tests/online/abuse_server.gd", "tests/online/abuse_client.gd", "tests/online/online_server.gd", "tests/online/online_client.gd", "tests/online/network_under_test.gd", "tests/online/stub_player.gd", "scripts/weapon_viewmodel_anim.gd", "tests/test_weapon_viewmodel_anim.gd", "tests/test_weapon_view_integration.gd", "scripts/weapon_hold.gd", "tests/test_weapon_hold.gd", "scripts/map_flow_analysis.gd", "tests/test_map_flow_analysis.gd", "tests/test_map_flow.gd", "scripts/maps/citadel/citadel_kit.gd", "scripts/maps/citadel/models/banner_model.gd", "scripts/maps/citadel/models/bell_tower_model.gd", "scripts/maps/citadel/models/bridge_model.gd", "scripts/maps/citadel/models/cart_model.gd", "scripts/maps/citadel/models/crate_model.gd", "scripts/maps/citadel/models/door_frame_model.gd", "scripts/maps/citadel/models/hoarding_model.gd", "scripts/maps/citadel/models/house_model.gd", "scripts/maps/citadel/models/inn_model.gd", "scripts/maps/citadel/models/lamp_model.gd", "scripts/maps/citadel/models/rock_model.gd", "scripts/maps/citadel/models/stall_model.gd", "scripts/maps/citadel/models/torch_model.gd", "scripts/maps/citadel/models/town_hall_model.gd", "scripts/maps/citadel/models/tree_model.gd", "scripts/maps/citadel/models/window_model.gd", "scripts/maps/citadel/zones/avenue_zone.gd", "scripts/maps/citadel/zones/base_zone.gd", "scripts/maps/citadel/zones/bomb_sites_zone.gd", "scripts/maps/citadel/zones/canal_zone.gd", "scripts/maps/citadel/zones/details_more_zone.gd", "scripts/maps/citadel/zones/details_props_zone.gd", "scripts/maps/citadel/zones/details_zone.gd", "scripts/maps/citadel/zones/market_zone.gd", "scripts/maps/citadel/zones/mid_blocks_zone.gd", "scripts/maps/citadel/zones/north_lane_zone.gd", "scripts/maps/citadel/zones/perimeter_zone.gd", "scripts/maps/citadel/zones/plaza_zone.gd", "scripts/maps/citadel/zones/props_zone.gd", "scripts/maps/citadel/zones/south_district_zone.gd", "tools/qa/citadel_fingerprint.gd", "tools/qa/citadel_extents.gd", "tests/test_touch_multitouch.gd", "tools/qa/capture_phone_hud.gd",
+    "scripts/oxenwar_supabase.gd", "scripts/oxenwar_menu.gd", "scripts/oxenwar_i18n.gd", "supabase/migrations/20261115120000_oxenwar_server_directory.sql", "scripts/fps_ui.gd", "tests/test_menu_ui.gd", "scripts/net_sync.gd", "scripts/weapon_feel.gd", "tests/test_net_sync.gd", "tests/test_event_scheduling.gd", "tests/test_third_person_view.gd", "scripts/sfx_bank.gd", "scripts/sfx_director.gd", "tests/test_sfx_bank.gd", "scripts/weapon_audio.gd", "scripts/sound_occlusion.gd", "tests/test_weapon_audio.gd", "tests/test_weapon_feel.gd", "tests/test_counter_strafe.gd", "scripts/face_expression.gd", "scripts/face_rig.gd", "tests/test_face_expression.gd", "tests/test_face_sync.gd", "tools/qa/measure_faces.gd", "tools/qa/capture_gameplay_faces.gd", "tests/test_server_spread.gd", "tests/test_ghost_rig_animation.gd", "scripts/sound_paths.gd", "scripts/world_audio.gd", "scripts/footstep_audio.gd", "scripts/audio_buses.gd", "scripts/room_acoustics.gd", "scripts/room_acoustics_driver.gd", "tests/test_sound_paths.gd", "tests/test_footsteps.gd", "tests/test_room_acoustics.gd", "scripts/ui/ui_theme.gd", "scripts/ui/ui_icons.gd", "scripts/ui/ui_platform.gd", "scripts/ui/scaled_root.gd", "scripts/ui/icon_button.gd", "scripts/ui/hud_plate.gd", "scripts/ui/stat_bar.gd", "scripts/ui/game_hud.gd", "scripts/ui/lobby_panel.gd", "scripts/ui/scoreboard_panel.gd", "scripts/ui/kill_feed_entry.gd", "tests/test_ui_foundation.gd", "tests/test_ui_hud.gd", "tests/test_pause_menu_layout.gd", "tests/test_menu_phone_layout.gd", "assets/ui/ICON_CREDITS.md", "assets/ui/fonts/Rajdhani-Bold.ttf", "assets/ui/icons/jump.svg", "assets/ui/icons/w_assault_rifle.png", "scripts/look_control.gd", "tests/test_look_control.gd", "tests/run_online_test.sh", "scripts/net_guard.gd", "tests/test_net_guard.gd", "scripts/player_reports.gd", "scripts/spectator.gd", "scripts/spectate_view.gd", "tests/test_player_reports.gd", "tests/test_spectator.gd", "tests/test_spectate_view.gd", "tests/test_scoreboard_panel.gd", "tests/test_killcam_integration.gd", "scripts/map_vote.gd", "scripts/time_of_day.gd", "scripts/ui/vote_panel.gd", "tests/test_map_vote.gd", "tests/test_vote_panel.gd", "scripts/weapon_skins.gd", "shaders/weapon_skin.gdshader", "tests/test_weapon_skins.gd", "tests/test_skins_ui.gd", "scripts/maps/citadel_callouts.gd", "tests/test_map_competitive.gd", "tools/qa/capture_sites.gd", "tools/qa/capture_skins.gd", "tools/qa/capture_time_of_day.gd", "supabase/migrations/20261203120000_oxenwar_player_reports.sql", "tests/run_abuse_test.sh", "tests/online/abuse_server.gd", "tests/online/abuse_client.gd", "tests/online/online_server.gd", "tests/online/online_client.gd", "tests/online/network_under_test.gd", "tests/online/stub_player.gd", "scripts/weapon_viewmodel_anim.gd", "tests/test_weapon_viewmodel_anim.gd", "tests/test_weapon_view_integration.gd", "scripts/weapon_hold.gd", "tests/test_weapon_hold.gd", "scripts/map_flow_analysis.gd", "tests/test_map_flow_analysis.gd", "tests/test_map_flow.gd", "scripts/maps/citadel/citadel_kit.gd", "scripts/maps/citadel/models/banner_model.gd", "scripts/maps/citadel/models/bell_tower_model.gd", "scripts/maps/citadel/models/bridge_model.gd", "scripts/maps/citadel/models/cart_model.gd", "scripts/maps/citadel/models/crate_model.gd", "scripts/maps/citadel/models/door_frame_model.gd", "scripts/maps/citadel/models/hoarding_model.gd", "scripts/maps/citadel/models/house_model.gd", "scripts/maps/citadel/models/inn_model.gd", "scripts/maps/citadel/models/lamp_model.gd", "scripts/maps/citadel/models/rock_model.gd", "scripts/maps/citadel/models/stall_model.gd", "scripts/maps/citadel/models/torch_model.gd", "scripts/maps/citadel/models/town_hall_model.gd", "scripts/maps/citadel/models/tree_model.gd", "scripts/maps/citadel/models/window_model.gd", "scripts/maps/citadel/zones/avenue_zone.gd", "scripts/maps/citadel/zones/base_zone.gd", "scripts/maps/citadel/zones/bomb_sites_zone.gd", "scripts/maps/citadel/zones/canal_zone.gd", "scripts/maps/citadel/zones/details_more_zone.gd", "scripts/maps/citadel/zones/details_props_zone.gd", "scripts/maps/citadel/zones/details_zone.gd", "scripts/maps/citadel/zones/market_zone.gd", "scripts/maps/citadel/zones/mid_blocks_zone.gd", "scripts/maps/citadel/zones/north_lane_zone.gd", "scripts/maps/citadel/zones/perimeter_zone.gd", "scripts/maps/citadel/zones/plaza_zone.gd", "scripts/maps/citadel/zones/props_zone.gd", "scripts/maps/citadel/zones/south_district_zone.gd", "tools/qa/citadel_fingerprint.gd", "tools/qa/citadel_extents.gd", "tests/test_touch_multitouch.gd", "tools/qa/capture_phone_hud.gd",
+    "scripts/competitive_match.gd", "scripts/competitive_hud.gd", "tests/test_competitive_match.gd", "tests/test_competitive_room.gd", "tests/test_competitive_hud.gd", "tests/run_competitive_test.sh", "scripts/objective/energy_core_model.gd", "scripts/objective/energy_core_visual.gd", "shaders/energy_core.gdshader", "shaders/energy_core_fx.gdshader", "shaders/energy_core_beam.gdshader", "tests/test_energy_core.gd", "scripts/viewmodel_fx.gd", "scripts/viewmodel_arms.gd", "shaders/viewmodel_surface.gdshader", "tests/test_viewmodel.gd", "tools/qa/capture_viewmodel.gd", "scripts/viewmodel_arm_rig.gd", "tests/test_viewmodel_rig.gd", "tools/qa/capture_viewmodel_states.gd", "docs/overhaul/ART_DIRECTION.md", "tests/test_art_direction.gd", "scripts/objective/bomb_carry.gd", "tests/test_bomb_carry.gd", "scripts/maps/trim_visuals.gd", "tests/test_trim_visuals.gd", "scripts/maps/relief_visuals.gd", "tests/test_relief_visuals.gd", "docs/overhaul/practice_bots.md", "docs/overhaul/SERVER_247.md", "tests/test_server_status.gd", "tests/test_server_compat.gd", "scripts/server_status.gd", "scripts/bots/bot_nav.gd", "scripts/bots/bot_ballistics.gd", "scripts/bots/practice_bots.gd", "maps/citadel/bot_nav.json", "tools/qa/build_bot_nav.gd", "tools/qa/capture_practice.gd", "tests/test_practice_bots.gd", "tests/test_practice_integration.gd", "tools/qa/relief_stats.gd", "scripts/maps/water_effects.gd", "tests/test_water_effects.gd", "tests/test_lod_chains.gd", "tools/qa/capture_lod_figures.gd", "tools/qa/compare_render.py", "tools/qa/measure_tiers.sh", "tools/qa/trim_stats.gd", "tools/qa/measure_characters.gd", "tools/map_audit/map_audit.py", "tools/map_audit/audit_probe.gd", "tests/test_map_audit.py", "maps/citadel/audit.json", "scripts/maps/wall_textures.gd", "tests/test_wall_textures.gd", "scripts/maps/water_visuals.gd", "shaders/water_surface.gdshader", "shaders/waterfall.gdshader", "shaders/water_splash.gdshader", "tests/test_water_visuals.gd", "tests/test_quality_profiles.gd", "scripts/perf_probe.gd", "tests/test_perf_probe.gd", "tools/map_audit/classify.py", "tests/test_map_classify.py", "tests/test_zfight_bias.gd", "scripts/maps/citadel/zfight_bias.gd", "maps/citadel/findings.json", "tests/test_perf_probe_game.gd", "tools/qa/capture_water.gd", "tools/qa/make_water_sheet.py", "tools/qa/capture_map_views.gd", "tools/verify_invariants/verify_invariants.py", "tools/verify_invariants/probe.gd", "tests/online/competitive_client.gd", "tests/online/drain_client.gd", "tests/run_drain_test.sh",
     "scripts/oxenwar_network.gd", "scripts/oxenwar_remote_player.gd", "scripts/oxenwar_server_player.gd", "server/README.md", "Dockerfile", "fly.toml", "render.yaml",
     "export_presets.cfg", "README.md", "docs/MIGRATION_AUDIT_AZ.md",
     "supabase/migrations/20261109114619_oxenwar_social_foundation.sql",
@@ -30,7 +32,7 @@ required = [
     "tools/set_android_version.py", "tests/test_android_version.py",
     "tests/test_live_websocket_proxy.py", "tests/test_character_motion_rig.gd",
     "scripts/lan_discovery.gd", "scripts/server_list.gd", "scripts/skeletal_avatar.gd", "scripts/soldier_builder.gd", "tools/qa/capture_soldiers.gd", "tools/qa/capture_wide.gd", "tests/test_skeletal_avatar.gd", "assets/characters/kaykit/Rogue.glb", "assets/characters/kaykit/CREDITS.md", "tests/test_server_list.gd", "servers.json", "scripts/lan_host.gd", "tests/test_lan_discovery.gd", "tests/test_open_host.gd",
-    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd",
+    "tests/test_guest_menu.gd", "scripts/emote_catalog.gd", "tests/run_open_server_test.sh", "tests/online/open_client.gd", "Evidence/.gdignore", "baseline/.gdignore", "tests/net_proxy.py", "tests/run_netcond_test.sh", "docs/overhaul/network_conditions.md",
 ]
 for rel in required:
     if not (ROOT / rel).is_file():
@@ -159,7 +161,8 @@ checks = [
     ('"python3", "/game/server/render_entrypoint.py"', read("Dockerfile"), "container runs Render health and WebSocket proxy"),
     ("healthCheckPath: /health", read("render.yaml"), "Render blueprint checks the health endpoint"),
 
-    ('websocket_peer.create_server(websocket_port, "0.0.0.0")', read("scripts/oxenwar_network.gd"), "hosted WebSocket server binds injected port"),
+    ('websocket_peer.create_server(websocket_port, bind_address)', read("scripts/oxenwar_network.gd"), "hosted WebSocket server binds injected port"),
+    ('bind_address = "0.0.0.0"', read("scripts/oxenwar_network.gd"), "hosted WebSocket server listens on all interfaces unless told otherwise"),
     ("websocket_peer.create_client(_last_host)", read("scripts/oxenwar_network.gd"), "client supports ws/wss URL"),
 
     ('Verify dedicated server rejects missing secret', workflow, "CI negative test for missing server secret"),
@@ -199,7 +202,7 @@ checks = [
     ("blaster_mastery_xp", read("scripts/oxenwar_server_player.gd"), "server-owned blaster mastery XP"),
     ("grenade_mastery_xp", read("scripts/oxenwar_server_player.gd"), "server-owned grenade mastery XP"),
     ("_award_weapon_mastery", read("scripts/oxenwar_network.gd"), "mastery XP awarded only from validated combat events"),
-    ("weapon_mastery_label.text", read("scripts/main.gd"), "live weapon mastery HUD"),
+    ("FIREARMS %s  •  GRENADE %s", read("scripts/main.gd"), "weapon mastery on the scoreboard"),
     ("_weapon_mastery_rank", read("scripts/main.gd"), "mastery rank thresholds"),
     ("WEAPON_STATS", read("scripts/oxenwar_network.gd"), "server-side arcade weapon registry"),
     ("_server_select_weapon", read("scripts/oxenwar_network.gd"), "server-validated weapon selection"),
@@ -381,12 +384,38 @@ checks.extend([
     ("grenade_explosion", read("scripts/combat_fx.gd"), "layered grenade explosion visual"),
     ("_server_objective_interact", network, "server-authoritative plant/defuse interaction"),
     ("_server_step_objective", network, "server-side objective progress and fuse"),
+    ("_server_objective_drop", network, "server-authoritative Energy Core drop request"),
+    ("BOMB_CARRY.may_plant", network, "only the carrier may plant"),
+    ("tests/test_bomb_carry.gd", workflow, "CI runs the Energy Core carry rules and fuzz test"),
+    ("tests/test_trim_visuals.gd", workflow, "CI runs the wall trim (plinth/cornice) test"),
+    ("tests/test_relief_visuals.gd", workflow, "CI runs the brick/ashlar/paving relief test"),
+    ("tests/test_server_compat.gd", workflow, "CI runs the server compatibility test"),
+    ("tests/test_server_status.gd", workflow, "CI runs the server status test"),
+    ("tests/run_drain_test.sh", workflow, "CI runs the planned-shutdown (drain) online test"),
+    ("OXENWAR_BIND", network, "the WebSocket listener can be bound to loopback only"),
+    ("OXENWAR_OFFLINE", main, "the game can be told never to look for a server (hermetic tests)"),
+    ("_server_refuse_while_draining", network, "new rooms and joins are refused while the server drains"),
+    ("tests/test_practice_bots.gd", workflow, "CI runs the practice bots test (hit maths, walking graph, fight)"),
+    ("tests/test_practice_integration.gd", workflow, "CI runs the practice bots integration test"),
+    ("tests/test_water_effects.gd", workflow, "CI runs the water sound and pooled spray test"),
+    ("tests/test_lod_chains.gd", workflow, "CI runs the water / particle LOD chain test"),
     ("objective_winner_team", network, "team objective win resolution"),
     ("BOMB RUSH • PLANT / DEFUSE", read("scripts/oxenwar_menu.gd"), "bomb objective game mode selection"),
     ("_build_objective_sites(root, map_index)", read("scripts/map_world_builder.gd"), "A/B sites on every generated map"),
     ("ObjectiveSite_%s_EnergyRing", read("scripts/map_world_builder.gd"), "A/B site energy ring visuals"),
     ("objective_interact", read("scripts/main.gd"), "keyboard/mobile plant and defuse input"),
-    ("PlantedEnergyCore_", read("scripts/main.gd"), "visible animated planted energy core"),
+    ("ENERGY_CORE_VISUAL.new()", read("scripts/main.gd"), "planted energy core is created from the room snapshot"),
+    ("func _process", read("scripts/objective/energy_core_visual.gd"), "animated planted energy core (LED beat, fuse digits, light column)"),
+    ("static func phase_of", read("scripts/objective/energy_core_visual.gd"), "energy core look is derived from server state only"),
+    ("tests/test_energy_core.gd", workflow, "CI runs the energy core budget and state test"),
+    ("tests/test_viewmodel.gd", workflow, "CI runs the viewmodel projection, arms and material test"),
+    ("tests/test_viewmodel_rig.gd", workflow, "CI runs the first-person arm rig test"),
+    ("tests/test_art_direction.gd", workflow, "CI runs the character art-direction budget/team/pose test"),
+    ("tests/test_wall_textures.gd", workflow, "CI runs the masonry texture test"),
+    ("tests/test_water_visuals.gd", workflow, "CI runs the water and waterfall visuals test"),
+    ("tests/test_quality_profiles.gd", workflow, "CI runs the quality profile test"),
+    ("tests/test_perf_probe_game.gd", workflow, "CI runs the perf probe tests"),
+    ("water_visuals.gd\").apply(map_root", read("scripts/main.gd"), "water look is applied to the built map (render only)"),
     ("CORE DETONATED", read("scripts/main.gd"), "objective-specific detonation VFX trigger"),
     ("ExpandingShockRing", read("scripts/combat_fx.gd"), "grenade shockwave ring"),
     ("ImpactSpark_", read("scripts/combat_fx.gd"), "bullet impact sparks"),
@@ -492,6 +521,19 @@ checks.extend([
     ("reconcile_local_player", read("scripts/main.gd"), "main uses reconciliation for the local player"),
     ("WEAPON_FEEL", read("scripts/player.gd"), "weapon spread and recoil in the player"),
 ])
+# Hermetic tests: a test that runs the real game script (menu, server lookup) must switch the lookup off,
+# otherwise CI (which has internet) would join the live server.
+for test_file in sorted((ROOT / "tests").glob("*.gd")):
+    text = test_file.read_text(encoding="utf-8")
+    if "play_requested.emit" in text and "OXENWAR_OFFLINE" not in text:
+        errors.append(f"{test_file.name} starts the real game but does not set OXENWAR_OFFLINE (it could join the live server)")
+
+# A test that starts a real dedicated server with a throwaway secret must not call the live Supabase project.
+for test_file in sorted((ROOT / "tests").glob("run_*")):
+    text = test_file.read_text(encoding="utf-8")
+    if re.search(r"OXENWAR_SERVER_SECRET=", text) and "OXENWAR_OFFLINE" not in text:
+        errors.append(f"{test_file.name} starts a server with a test secret but does not set OXENWAR_OFFLINE")
+
 for needle, source, label in checks:
     if needle not in source:
         errors.append(f"missing {label}")

@@ -87,6 +87,7 @@ func _run_tests() -> void:
 	# not be interpreted as a full-speed sprint from world origin.
 	var remote := Node3D.new()
 	remote.set_script(REMOTE_PLAYER)
+	remote.set("procedural_body", true)
 	host.add_child(remote)
 	remote.call("apply_network_state", Vector3(4.0, 0.0, 0.0), 0.5, false, 100.0, false, "", "wave", false)
 	remote.call("_process", 0.016)
@@ -279,6 +280,7 @@ func _run_hero_skin_tests() -> void:
 	# Remote players must show hero armor and drop it again when the outfit changes.
 	var remote := Node3D.new()
 	remote.set_script(REMOTE_PLAYER)
+	remote.set("procedural_body", true)
 	root.add_child(remote)
 	remote.call("set_player_identity", "Hero", Color("#27D7E7"), "outfit_iron_vanguard", "accessory_headphones")
 	var accessory := remote.find_child("FreeCosmeticAccessory", true, false)
@@ -331,6 +333,7 @@ func _run_swimming_head_tests() -> void:
 
 	var remote := Node3D.new()
 	remote.set_script(REMOTE_PLAYER)
+	remote.set("procedural_body", true)
 	root.add_child(remote)
 	remote.call("set_player_identity", "Swimmer", Color("#27D7E7"), "outfit_default")
 	remote.call("apply_network_state", Vector3.ZERO, 0.0, false, 100.0, false, "", "", true)

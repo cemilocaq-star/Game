@@ -7,6 +7,12 @@ extends "res://scripts/oxenwar_network.gd"
 ## This file lives in tests/ and is never loaded by the game.
 
 
+## The older online scripts play the moment they enter a room; the warm-up and countdown are tested by
+## scripts that set TEST_PREMATCH=1.
+func _default_prematch_enabled() -> bool:
+	return OS.get_environment("TEST_PREMATCH") == "1"
+
+
 func _redeem_game_ticket(ticket: String) -> Dictionary:
 	var parts := ticket.split("-")
 	if parts.size() < 3 or parts[0] != "TESTTICKET":
@@ -49,3 +55,12 @@ func _new_room(code: String, owner_uid: String, public_room: bool, mode: String 
 	if seconds > 0.0:
 		room.round_left = seconds
 	return room
+
+
+## Competitive rounds start on the real team spawns, 100 m apart behind walls. With COMP_TEST_PLAZA_SPAWNS=1
+## (set by tests/run_competitive_test.sh) both teams start 3 m apart on the plaza so a shooting test can
+## finish a round; the real spawns are covered by tests/test_competitive_room.gd.
+func _comp_spawn_for(map_index: int, team: String, slot: int) -> Vector3:
+	if OS.get_environment("COMP_TEST_PLAZA_SPAWNS") == "1":
+		return Vector3(-1.5 + 3.0 * float(1 if team == "blue" else 0), 1.5, 14.0 - 2.0 * float(slot))
+	return super(map_index, team, slot)

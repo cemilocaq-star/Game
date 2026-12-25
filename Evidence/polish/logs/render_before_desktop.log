@@ -1,0 +1,27 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+RENDER desktop scene_start_ms=616
+RENDER desktop ten_players_build_ms=320
+RENDER desktop LOW plaza draws=359 primitives=150570 objects=623
+RENDER desktop LOW blue_spawn draws=550 primitives=196255 objects=806
+RENDER desktop LOW avenue_west draws=502 primitives=185185 objects=760
+RENDER desktop LOW south_alley draws=303 primitives=94564 objects=561
+RENDER desktop LOW facing_wall draws=222 primitives=50256 objects=486
+RENDER desktop LOW overview draws=595 primitives=227979 objects=859
+RENDER desktop MEDIUM plaza draws=369 primitives=153082 objects=633
+RENDER desktop MEDIUM blue_spawn draws=589 primitives=205872 objects=845
+RENDER desktop MEDIUM avenue_west draws=542 primitives=195026 objects=800
+RENDER desktop MEDIUM south_alley draws=313 primitives=97076 objects=571
+RENDER desktop MEDIUM facing_wall draws=222 primitives=50256 objects=486
+RENDER desktop MEDIUM overview draws=595 primitives=227979 objects=859
+RENDER desktop HIGH plaza draws=1153 primitives=488368 objects=1417
+RENDER desktop HIGH blue_spawn draws=1313 primitives=486722 objects=1569
+RENDER desktop HIGH avenue_west draws=1328 primitives=518590 objects=1586
+RENDER desktop HIGH south_alley draws=919 primitives=315978 objects=1177
+RENDER desktop HIGH facing_wall draws=568 primitives=204882 objects=832
+RENDER desktop HIGH overview draws=950 primitives=358619 objects=1214
+RENDER desktop remote_update_us_per_frame=2194 (10 players)
+RENDER desktop nodes=8942 static_memory_mb=143.8 video_memory_mb=98.6

@@ -1,0 +1,2 @@
+proxy: rejected incomplete WebSocket upgrade, headers=host,upgrade
+PASS: Render /health endpoint bidirectional WebSocket tunnel and unavailable-backend response

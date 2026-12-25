@@ -1,0 +1,14 @@
+## vs relief+water OFF (HEAD before today)
+phone LOW: sum draws +2.9% prims +3.8%; worst view facing_wall draws +5.4% prims +34.9%
+phone MEDIUM: sum draws +2.8% prims +2.9%; worst view facing_wall draws +5.4% prims +33.8%
+phone HIGH: sum draws +3.4% prims +2.9%; worst view facing_wall draws +5.7% prims +18.5%
+desktop LOW: sum draws +3.1% prims +3.2%; worst view facing_wall draws +8.4% prims +37.5%
+desktop MEDIUM: sum draws +3.8% prims +3.6%; worst view facing_wall draws +8.6% prims +36.2%
+desktop HIGH: sum draws +3.5% prims +2.3%; worst view facing_wall draws +5.4% prims +10.9%
+## vs d705aae
+phone LOW: sum draws +2.8% prims -21.7%; worst view facing_wall draws +7.5% prims +42.7%
+phone MEDIUM: sum draws +3.0% prims -17.1%; worst view facing_wall draws +7.6% prims +46.2%
+phone HIGH: sum draws +3.8% prims -12.8%; worst view facing_wall draws +7.2% prims +22.4%
+desktop LOW: sum draws +3.4% prims -22.1%; worst view facing_wall draws +12.0% prims +46.0%
+desktop MEDIUM: sum draws +3.6% prims -17.4%; worst view facing_wall draws +12.2% prims +49.8%
+desktop HIGH: sum draws +4.0% prims -13.0%; worst view facing_wall draws +6.8% prims +10.9%

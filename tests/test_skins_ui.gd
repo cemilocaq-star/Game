@@ -23,6 +23,8 @@ func _check(condition: bool, message: String) -> void:
 func _run_tests() -> void:
 	_saved_value = USER_SETTINGS.read_value("loadout", "weapon_skins", "{}")
 	USER_SETTINGS.write_value("loadout", "weapon_skins", "{}")
+	OS.set_environment("OXENWAR_OFFLINE", "1") # hermetic: the game never looks for, or joins, the live server
+	OS.set_environment("OXENWAR_NO_BOTS", "1") # offline starts at once now, and this test is not about the practice bots
 	game = MAIN.new()
 	root.add_child(game)
 	for frame in range(30):

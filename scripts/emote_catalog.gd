@@ -34,3 +34,13 @@ static func sanitize(emote_id: String) -> String:
 
 static func action_name(emote_id: String) -> String:
 	return "emote_" + emote_id
+
+
+## An emote is a pose for standing still: it ends by itself the moment the player does something else. One rule,
+## used by the local player and by the server body, so everybody sees the same thing. `acting` covers a jump,
+## dash, slide, shot, reload, grenade or weapon switch; taking a hit ends it too (handled where damage lands).
+const INTERRUPT_MOVE := 0.2
+
+
+static func is_interrupted(move: Vector2, grounded: bool, sliding: bool, acting: bool) -> bool:
+	return acting or sliding or not grounded or move.length() > INTERRUPT_MOVE

@@ -1,0 +1,15 @@
+MAPVIEW desktop_plaza_floor.png draws=379 primitives=190256 texture_mem=75705599
+MAPVIEW desktop_avenue_west.png draws=332 primitives=163020 texture_mem=75705599
+MAPVIEW desktop_avenue_east.png draws=320 primitives=156910 texture_mem=75705599
+MAPVIEW desktop_south_alley.png draws=188 primitives=78158 texture_mem=75705599
+MAPVIEW desktop_canal_bank.png draws=305 primitives=137428 texture_mem=75705599
+MAPVIEW desktop_blue_gate.png draws=242 primitives=108506 texture_mem=75705599
+MAPVIEW desktop_wall_closeup.png draws=248 primitives=137130 texture_mem=75705599
+MAPVIEW desktop_wall_oblique.png draws=261 primitives=139748 texture_mem=75705599
+MAPVIEW desktop_hall_facade.png draws=274 primitives=117220 texture_mem=75705599
+MAPVIEW desktop_inn_facade.png draws=232 primitives=110896 texture_mem=75705599
+MAPVIEW desktop_gate_towers.png draws=241 primitives=107480 texture_mem=75705599
+MAPVIEW desktop_keep_corner.png draws=200 primitives=71122 texture_mem=75705599
+MAPVIEW desktop_outer_wall.png draws=206 primitives=83356 texture_mem=75705599
+MAPVIEW desktop_fountain_spray.png draws=399 primitives=190668 texture_mem=75705599
+MAPVIEW desktop_weir_spray.png draws=330 primitives=156838 texture_mem=75705599

@@ -1,0 +1,4 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+BATCH batches=89 merged=3025 materials=12 saved_draws=2936 meshes=3025->89 triangles=47520 colliders=878 merge_ms=137
+PASS: static merging preserves geometry, colours and collisions on the Citadel District

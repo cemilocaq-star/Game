@@ -23,8 +23,8 @@ RUN for attempt in 1 2 3; do \
     && [ "$missing" = 0 ] \
     && ! grep -E "SCRIPT ERROR: (Parse Error|Compile Error)|Failed to load script" /tmp/godot-import.log
 ENV OXENWAR_PORT=8081
+# 8081 is not listed: the Godot WebSocket listener is private (loopback) behind the proxy.
 EXPOSE 2456/udp
-EXPOSE 8081/tcp
 EXPOSE 10000/tcp
 
 # Render sends HTTP health checks to PORT; the proxy exposes /health and

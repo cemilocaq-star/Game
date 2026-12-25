@@ -1,0 +1,28 @@
+RENDER desktop scene_start_ms=863
+RENDER desktop ten_players_build_ms=179
+RENDER desktop LOW plaza draws=270 primitives=129084 objects=367
+RENDER desktop LOW blue_spawn draws=299 primitives=143029 objects=388
+RENDER desktop LOW avenue_west draws=308 primitives=151379 objects=399
+RENDER desktop LOW south_alley draws=161 primitives=68586 objects=252
+RENDER desktop LOW facing_wall draws=92 primitives=21644 objects=189
+RENDER desktop LOW overview draws=339 primitives=159067 objects=436
+RENDER desktop MEDIUM plaza draws=282 primitives=140796 objects=379
+RENDER desktop MEDIUM plaza occlusion_off draws=282 primitives=140796 objects=379
+RENDER desktop MEDIUM blue_spawn draws=328 primitives=154838 objects=417
+RENDER desktop MEDIUM blue_spawn occlusion_off draws=370 primitives=176544 objects=459
+RENDER desktop MEDIUM avenue_west draws=336 primitives=159092 objects=427
+RENDER desktop MEDIUM avenue_west occlusion_off draws=357 primitives=170790 objects=448
+RENDER desktop MEDIUM south_alley draws=170 primitives=75742 objects=261
+RENDER desktop MEDIUM south_alley occlusion_off draws=172 primitives=79898 objects=263
+RENDER desktop MEDIUM facing_wall draws=90 primitives=21640 objects=187
+RENDER desktop MEDIUM facing_wall occlusion_off draws=119 primitives=36380 objects=216
+RENDER desktop MEDIUM overview draws=339 primitives=168475 objects=436
+RENDER desktop MEDIUM overview occlusion_off draws=339 primitives=168475 objects=436
+RENDER desktop HIGH plaza draws=614 primitives=434446 objects=711
+RENDER desktop HIGH blue_spawn draws=618 primitives=383998 objects=707
+RENDER desktop HIGH avenue_west draws=619 primitives=405662 objects=710
+RENDER desktop HIGH south_alley draws=391 primitives=253502 objects=482
+RENDER desktop HIGH facing_wall draws=221 primitives=116042 objects=318
+RENDER desktop HIGH overview draws=469 primitives=282583 objects=566
+RENDER desktop remote_update_us_per_frame=781 (10 players)
+RENDER desktop nodes=4854 static_memory_mb=129.0 video_memory_mb=91.2

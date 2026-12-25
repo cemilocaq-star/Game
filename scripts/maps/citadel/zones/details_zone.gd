@@ -45,4 +45,4 @@ static func build_side() -> void:
 	K._b("AlleyPave", Vector3(28.0, 0.06, 3.4), Vector3(-45.0, 0.03, 36.0), K.C_STONE_D.lightened(0.1), false)
 	K._b("NBankPave", Vector3(58.0, 0.06, 2.6), Vector3(-30.0, 0.03, -44.8), K.C_STONE.lightened(0.1), false)
 	K._b("NBankPaveW", Vector3(20.0, 0.06, 2.6), Vector3(-49.0, 0.03, -44.8), K.C_STONE.lightened(0.1), false)
-	K._b("AvePaveStripe", Vector3(22.0, 0.06, 0.5), Vector3(-26.0, 0.03, 0.0), K.C_SAND, false)
+	K._b("AvePaveStripe", Vector3(22.0, 0.06, 0.5), Vector3(-26.0, 0.036, 0.0), K.C_SAND, false)

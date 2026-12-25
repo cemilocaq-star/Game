@@ -25,6 +25,8 @@ func _remote(peer: int, name: String, team: String, dead: bool = false) -> Dicti
 
 
 func _run_tests() -> void:
+	OS.set_environment("OXENWAR_OFFLINE", "1") # hermetic: the game never looks for, or joins, the live server
+	OS.set_environment("OXENWAR_NO_BOTS", "1") # offline starts at once now, and this test is not about the practice bots
 	game = MAIN.new()
 	root.add_child(game)
 	for frame in range(30):
@@ -107,7 +109,27 @@ func _run_tests() -> void:
 	_finish()
 
 
+## The respawn sound is still playing a moment after the last check, and a playing AudioStreamPlayer keeps its ogg
+## resource alive at exit ("2 resources still in use"), which made the engine-error count flip between runs. Stop the
+## sounds and free the game before quitting so the exit is the same every time.
+func _release_game() -> void:
+	if is_instance_valid(game):
+		for player in game.find_children("*", "AudioStreamPlayer", true, false):
+			(player as AudioStreamPlayer).stop()
+		for player in game.find_children("*", "AudioStreamPlayer3D", true, false):
+			(player as AudioStreamPlayer3D).stop()
+		game.queue_free()
+	for frame in range(4):
+		await process_frame
+	# The audio thread drops a stopped playback on its next mix, and pending timers of the freed game finish: give
+	# both a moment of real time so nothing is still alive when the engine shuts down.
+	await create_timer(0.5).timeout
+	for frame in range(2):
+		await process_frame
+
+
 func _finish() -> void:
+	await _release_game()
 	if failures.is_empty():
 		print("PASS: kill cam, scoreboard tab and report picker in the game script")
 		quit(0)

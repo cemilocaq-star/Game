@@ -1,0 +1,33 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+RENDER desktop scene_start_ms=721
+RENDER desktop ten_players_build_ms=196
+RENDER desktop LOW plaza draws=294 primitives=128634 objects=558
+RENDER desktop LOW blue_spawn draws=324 primitives=143069 objects=580
+RENDER desktop LOW avenue_west draws=330 primitives=151361 objects=588
+RENDER desktop LOW south_alley draws=199 primitives=69248 objects=457
+RENDER desktop LOW facing_wall draws=131 primitives=22432 objects=395
+RENDER desktop LOW overview draws=359 primitives=159007 objects=623
+RENDER desktop MEDIUM plaza draws=304 primitives=140554 objects=568
+RENDER desktop MEDIUM plaza occlusion_off draws=304 primitives=140554 objects=568
+RENDER desktop MEDIUM blue_spawn draws=353 primitives=154878 objects=609
+RENDER desktop MEDIUM blue_spawn occlusion_off draws=391 primitives=176526 objects=647
+RENDER desktop MEDIUM avenue_west draws=358 primitives=159074 objects=616
+RENDER desktop MEDIUM avenue_west occlusion_off draws=376 primitives=170282 objects=634
+RENDER desktop MEDIUM south_alley draws=208 primitives=76404 objects=466
+RENDER desktop MEDIUM south_alley occlusion_off draws=210 primitives=80560 objects=468
+RENDER desktop MEDIUM facing_wall draws=129 primitives=22428 objects=393
+RENDER desktop MEDIUM facing_wall occlusion_off draws=157 primitives=37126 objects=421
+RENDER desktop MEDIUM overview draws=359 primitives=168415 objects=623
+RENDER desktop MEDIUM overview occlusion_off draws=359 primitives=168415 objects=623
+RENDER desktop HIGH plaza draws=661 primitives=440172 objects=925
+RENDER desktop HIGH blue_spawn draws=656 primitives=387132 objects=912
+RENDER desktop HIGH avenue_west draws=655 primitives=408666 objects=913
+RENDER desktop HIGH south_alley draws=434 primitives=256294 objects=692
+RENDER desktop HIGH facing_wall draws=260 primitives=117250 objects=524
+RENDER desktop HIGH overview draws=496 primitives=284351 objects=760
+RENDER desktop remote_update_us_per_frame=773 (10 players)
+RENDER desktop nodes=4818 static_memory_mb=123.5 video_memory_mb=89.3

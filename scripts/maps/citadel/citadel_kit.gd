@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared toolkit of the CITADEL DISTRICT builder: palette, the per-side mirroring state, materials and the
 ## primitive shapes (boxes, cylinders, ramps, walls, rooms). The model and zone files build on this.
 
+const ZFIGHT_BIAS := preload("res://scripts/maps/citadel/zfight_bias.gd")
 const SIZE := Vector2(160.0, 96.0)
 ## The map was widened from 120 m: everything that belongs to a team's outer half (keep, gate, wall-walk,
 ## the west houses) is authored for the old 120 m layout and pushed OUT metres towards its own wall. The new
@@ -24,7 +25,7 @@ const C_TERRA := Color("#B5654A")
 const C_SLATE := Color("#4F5663")
 const C_IRON := Color("#3A3D44")
 const C_CREAM := Color("#E4D9BC")
-const C_BRICK := Color("#9C5A47")
+const C_BRICK := Color("#BC735A")
 const C_TEAL := Color("#5F8F8A")
 const C_LEAF := Color("#4F8A49")
 const C_WATER := Color("#3FA6B8")
@@ -159,7 +160,37 @@ static func _b(nm: String, size: Vector3, pos: Vector3, color: Color, solid: boo
 		var instance := MeshInstance3D.new()
 		instance.mesh = _mesh_for(size)
 		instance.material_override = _mat(color)
+		_separate_coplanar_faces(instance, host.name, size)
 		host.add_child(instance)
+	_root.add_child(host)
+	return host
+
+
+## Visual only: where this box shares a face plane with another box of a different colour (found by
+## tools/map_audit/classify.py, listed in zfight_bias.gd) the face that belongs on top is drawn a few centimetres further out,
+## so the two never flicker. The collision shape is not touched.
+static func _separate_coplanar_faces(instance: MeshInstance3D, host_name: String, size: Vector3) -> void:
+	var bias: Variant = ZFIGHT_BIAS.TABLE.get(host_name)
+	if bias == null:
+		return
+	var low := Vector3(bias[0], bias[2], bias[4])
+	var high := Vector3(bias[1], bias[3], bias[5])
+	instance.position = (high - low) * 0.5
+	instance.scale = Vector3.ONE + (high + low) / size
+
+
+## Visual-only ring (a basin rim): outer radius `radius`, hole of `inner` metres radius, never solid.
+static func _ring(nm: String, radius: float, inner: float, height: float, pos: Vector3, color: Color) -> Node3D:
+	if not _full:
+		return null
+	var host := Node3D.new()
+	host.name = "%s_%s" % [nm, _tag]
+	host.position = _p(pos)
+	var instance := MeshInstance3D.new()
+	instance.mesh = STYLE.low_ring(inner / radius)
+	instance.scale = Vector3(radius, height, radius)
+	instance.material_override = _mat(color)
+	host.add_child(instance)
 	_root.add_child(host)
 	return host
 

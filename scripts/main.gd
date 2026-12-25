@@ -5,6 +5,7 @@ const COMPETITIVE_THEME := preload("res://scripts/competitive_theme.gd")
 const GRENADE_PHYSICS := preload("res://scripts/grenade_physics.gd")
 const ARSENAL_PREVIEW := preload("res://scripts/arsenal_preview.gd")
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const PRACTICE_BOTS := preload("res://scripts/bots/practice_bots.gd")
 const SFX_DIRECTOR = preload("res://scripts/sfx_director.gd")
 const WEAPON_AUDIO = preload("res://scripts/weapon_audio.gd")
 const WORLD_AUDIO = preload("res://scripts/world_audio.gd")
@@ -14,14 +15,28 @@ const NETWORK_SCRIPT = preload("res://scripts/oxenwar_network.gd")
 const LAN_DISCOVERY := preload("res://scripts/lan_discovery.gd")
 const EMOTE_CATALOG := preload("res://scripts/emote_catalog.gd")
 const SERVER_LIST := preload("res://scripts/server_list.gd")
+const SERVER_STATUS := preload("res://scripts/server_status.gd")
 const LAN_HOST := preload("res://scripts/lan_host.gd")
 const SUNSHINE_FX := preload("res://scripts/sunshine_fx.gd")
+const STAMPEDE_FX := preload("res://scripts/ox/ox_stampede_fx.gd")
+const OX_STAMPEDE := preload("res://scripts/ox/ox_stampede.gd")
+const OX_TOWN := preload("res://scripts/ox/ox_town.gd")
+const NOTICE_CENTER := preload("res://scripts/ui/notice_center.gd")
+## How close (m) to a site or the planted core the "plant / defuse" prompt appears; the server checks 3.0.
+const OBJECTIVE_REACH := 3.2
+## A little more than the server's BombCarry.PICKUP_RANGE (2.5): the button shows when the request can succeed.
+const CORE_PICKUP_REACH := 2.3
 var _sunshine_fx: Node3D
+var _stampede_fx: Node3D
+## Clock, bell, tower crests and tribune crowd of the Citadel (client-only decoration, see scripts/ox/ox_town.gd).
+var _town: Node3D
+var _touch_state_buttons: Dictionary = {}
 var _sunshine_hit := false
 const EVENT_FX_SCRIPT = preload("res://scripts/oxenwar_event_fx.gd")
 const COMBAT_FX_SCRIPT = preload("res://scripts/combat_fx.gd")
 const CROSSHAIR_SCRIPT = preload("res://scripts/crosshair_overlay.gd")
 const PAUSE_MENU_SCRIPT = preload("res://scripts/pause_menu.gd")
+const PERF_PROBE = preload("res://scripts/perf_probe.gd")
 const USER_SETTINGS = preload("res://scripts/user_settings.gd")
 const LOOK_CONTROL = preload("res://scripts/look_control.gd")
 const MAP_WORLD_SCRIPT = preload("res://scripts/map_world_builder.gd")
@@ -29,10 +44,13 @@ const FOOTSTEPS = preload("res://scripts/footstep_audio.gd")
 const AUDIO_BUSES = preload("res://scripts/audio_buses.gd")
 const ROOM_ACOUSTICS_DRIVER = preload("res://scripts/room_acoustics_driver.gd")
 const ARENA_LAYOUT := preload("res://scripts/arena_layout.gd")
+const MAP_OCCLUDERS := preload("res://scripts/map_occluders.gd")
 const MAP_NAMES := ARENA_LAYOUT.MAP_NAMES
 const REMOTE_PLAYER_SCRIPT = preload("res://scripts/oxenwar_remote_player.gd")
 const UI_THEME := preload("res://scripts/ui/ui_theme.gd")
 const UI_ICONS := preload("res://scripts/ui/ui_icons.gd")
+const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
+const ENERGY_CORE_VISUAL := preload("res://scripts/objective/energy_core_visual.gd")
 const SCALED_ROOT := preload("res://scripts/ui/scaled_root.gd")
 const GAME_HUD := preload("res://scripts/ui/game_hud.gd")
 const LOBBY_PANEL := preload("res://scripts/ui/lobby_panel.gd")
@@ -43,6 +61,9 @@ const VOTE_PANEL := preload("res://scripts/ui/vote_panel.gd")
 const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
 const PLAYER_REPORTS := preload("res://scripts/player_reports.gd")
 const RESULTS_SCREEN := preload("res://scripts/ui/results_screen.gd")
+const LOADING_SCREEN := preload("res://scripts/ui/loading_screen.gd")
+const MATCH_START_VIEW := preload("res://scripts/ui/match_start_view.gd")
+const RESOURCE_PREWARM := preload("res://scripts/resource_prewarm.gd")
 const HUD_PLATE := preload("res://scripts/ui/hud_plate.gd")
 const KILL_FEED_ENTRY := preload("res://scripts/ui/kill_feed_entry.gd")
 ## Must match the server's grenade cooldown in oxenwar_network.gd (_server_throw_grenade).
@@ -63,6 +84,19 @@ var _guest_fallback_tried := false
 var _connection_error_toast_shown := false
 var player_profile: Dictionary = {}
 var backend: Node
+## Loading screen and match start. The screen is only shown when the identity came from the real menu;
+## tests that replace `_request_player_identity` build the world at once, as before.
+var _use_loading_screen := false
+var _loading: CanvasLayer
+var _is_loading := false
+var _world_built := false
+var _room_joined := false
+var _offline := false
+var _practice: Node ## offline bots (scripts/bots/practice_bots.gd), only while there is no online room
+var _room_code := ""
+var _loaded_sent_room := ""
+var _match_start = MATCH_START_VIEW.new()
+var _prewarmed: Array[Resource] = []
 const ROUND_SECONDS := 300.0
 const SPRINT_STICK_EDGE := 0.9
 const DASH_DOUBLE_TAP_MS := 280
@@ -158,12 +192,13 @@ var _round_finished := false
 var _active_bomb_fuse := -1.0
 var progression: ProgressionManager
 var graphics: GraphicsManager
-var level_label: Label
-var xp_bar: Control
 var graphics_option: OptionButton
 var arena_meshes: Array[MeshInstance3D] = []
 var arena_colors: Array[Color] = []
 var map_extras: Array[Node3D] = []
+var _water_effects: Node3D
+var _relief: Node3D
+
 var arena_bodies: Array[Node] = []
 var _touch_aim_button: Button
 var active_map_index := 0
@@ -220,8 +255,15 @@ var hill_points_red := 0.0
 var hill_points_blue := 0.0
 var hill_control := 0.0
 var objective_label: Label
-var killstreak_label: Label
-var weapon_mastery_label: Label
+var money_label: Label
+## Short messages under the clock (notice_center.gd).
+var _notices: NOTICE_CENTER
+## Last kill streak announced on this screen, and the mastery the scoreboard shows.
+var _streak_seen := 0
+var _blaster_mastery_xp := 0
+var _grenade_mastery_xp := 0
+## What the server last said about the bomb (demolition and competitive rooms).
+var _objective := {}
 var equipped_weapon_label: Label
 var arsenal_panel: Control
 var _arsenal_preview: SubViewportContainer
@@ -229,11 +271,11 @@ var _arsenal_weapon_label: Label
 var _arsenal_choice := ""
 var _arsenal_equip: Button
 var emote_wheel: Control
-var toast_stack: VBoxContainer
 # Script-defined overlays (crosshair_overlay.gd / pause_menu.gd); left untyped so their
 # own methods and signals resolve at runtime without a class_name.
 var crosshair
 var pause_menu
+var _perf_probe
 # -1 = no authoritative state seen yet (avoids a false hit marker on the first snapshot).
 var _prev_local_hits := -1
 var _prev_local_kills := -1
@@ -247,15 +289,24 @@ var _ui_root: Control
 var team_label: Label
 var round_label: Label
 var event_icon: TextureRect
-var weapon_role_label: Label
 var weapon_icon: TextureRect
 var grenade_button: Button
 var lobby_button: Button
 var lobby_panel: Control
 var _arsenal_buttons: Dictionary = {}
 var _touch_use_button: Button
+var _touch_drop_button: Button
+var _local_peer_override := 0
+var _dropped_core_marker: Node3D
 var _last_touch_jump_ms := 0
 var _grenade_used_ms := -100000
+## Round-based competitive match state from the server (CompetitiveMatch.to_dict), the local bank and loadout.
+var _comp: Dictionary = {}
+var _comp_phase := ""
+var _comp_phase_left := 0.0
+var _comp_money := 0
+var _comp_owned: Array[String] = []
+const COMPETITIVE_HUD := preload("res://scripts/competitive_hud.gd")
 const WEAPON_CATALOG := preload("res://scripts/weapon_catalog.gd")
 const WEAPON_ORDER: Array[String] = WEAPON_CATALOG.ORDER
 
@@ -270,6 +321,7 @@ const RANK_THRESHOLDS := [
 
 const EVENT_NAMES := {
 	"SUNSHINE": "LEBRON JAMES: YOU ARE MY SUNSHINE",
+	"OX_STAMPEDE": "OX STAMPEDE!",
 	"BIG_HEAD": "THE BIG HEAD INCIDENT",
 	"REVERSE_PANIC": "REVERSE CONTROLS PANIC",
 	"DUCK_PARADE": "DUCK PARADE!",
@@ -293,6 +345,7 @@ func _ready() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
 	rng.randomize()
 	await _request_player_identity()
+	await _open_loading_screen()
 	progression = ProgressionManager.new()
 	add_child(progression)
 	progression.level_up.connect(_on_level_up)
@@ -304,17 +357,27 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--server"):
 		add_child(ROOM_ACOUSTICS_DRIVER.new())
 	_setup_input()
+	await _loading_step("Lighting the district", 0.15)
 	_build_environment()
+	await _loading_step("Building the map", 0.3)
 	_build_arena()
+	await _loading_step("Preparing soldiers and weapons", 0.55)
 	event_fx = EVENT_FX_SCRIPT.new()
 	event_fx.name = "OxenWarEventFX"
 	add_child(event_fx)
 	_spawn_player()
 	player.look_sensitivity = USER_SETTINGS.look_sensitivity()
 	player.load_input_settings()
+	if _is_loading:
+		player.ui_blocked = true
 	_start_multiplayer_client()
 	_build_hud()
 	_update_hud()
+	if _is_loading:
+		# The server is being reached while the models and shaders are prepared.
+		_prewarmed = await RESOURCE_PREWARM.run(self, player.view_camera(), func(part: float):
+			if is_instance_valid(_loading):
+				_loading.step("", 0.55 + 0.3 * part))
 	var heartbeat := Timer.new()
 	heartbeat.name = "OnlinePresenceHeartbeat"
 	heartbeat.wait_time = 30.0
@@ -322,6 +385,168 @@ func _ready() -> void:
 	heartbeat.timeout.connect(_send_presence_heartbeat)
 	add_child(heartbeat)
 	_send_presence_heartbeat()
+	_world_built = true
+	_check_loading_done()
+
+## ---- Loading screen ---------------------------------------------------------------------------------
+
+func _open_loading_screen() -> void:
+	if not _use_loading_screen:
+		return
+	_is_loading = true
+	_loading = LOADING_SCREEN.new()
+	add_child(_loading)
+	_loading.describe(_map_name(), selected_game_mode)
+	_loading.skipped.connect(func():
+		_offline = true
+		_check_loading_done())
+	# Let it reach the screen before the first heavy step.
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+## Says what comes next and gives the screen a frame to show it.
+func _loading_step(text: String, progress: float) -> void:
+	if not _is_loading or not is_instance_valid(_loading):
+		return
+	_loading.step(text, progress)
+	await get_tree().process_frame
+
+## The screen closes when the world is built and either the server has put the player in a room or
+## there is no server to wait for.
+func _check_loading_done() -> void:
+	if not _is_loading or not _world_built or not (_room_joined or _offline):
+		return
+	_is_loading = false
+	if is_instance_valid(_loading):
+		_loading.finish()
+	_loading = null
+	if is_instance_valid(player):
+		player.ui_blocked = false
+	_report_match_loaded()
+	if _offline and not _room_joined:
+		_start_practice()
+
+## Tells the server this player can see the match (once per room).
+func _report_match_loaded() -> void:
+	if _is_loading or _room_code.is_empty() or _loaded_sent_room == _room_code or _match_start.stage.is_empty():
+		return
+	if is_instance_valid(network) and network.is_authenticated and network.has_method("request_match_loaded"):
+		_loaded_sent_room = _room_code
+		network.request_match_loaded()
+
+## ---- Warm-up and countdown ---------------------------------------------------------------------------
+
+## A full room state from the server: show warm-up / countdown and apply its movement rules.
+func _apply_prematch(state: Dictionary) -> void:
+	var code := str(state.get("code", ""))
+	if code != _room_code:
+		_room_code = code
+		_match_start.stage = ""
+	var own := false
+	var loading := 0
+	var own_id := str(network.local_user_id) if is_instance_valid(network) and "local_user_id" in network else ""
+	for member in state.get("members", []):
+		if bool(member.get("loading", false)):
+			loading += 1
+		if str(member.get("user_id", "")) == own_id:
+			own = bool(member.get("ready", false))
+	var delay := int(network.round_trip_ms() * 0.5) if is_instance_valid(network) and network.has_method("round_trip_ms") else 0
+	var change: String = _match_start.apply(state.get("prematch", {}), own, loading, Time.get_ticks_msec(), delay)
+	if _match_start.active() and state.has("mode"):
+		active_room_mode = str(state.get("mode"))
+	if change == "match_start":
+		_on_match_start()
+	if not code.is_empty():
+		_room_joined = true
+		_stop_practice()
+		_check_loading_done()
+		_report_match_loaded()
+
+## ---- Offline practice (bots) ------------------------------------------------------------------------
+
+## With no online room the arena is not empty: a 4 v 4 bot fight runs on this device only.
+func _start_practice() -> void:
+	if is_instance_valid(_practice) or not is_instance_valid(player) or OS.get_environment("OXENWAR_NO_BOTS") == "1":
+		return
+	if active_map_index != 0:
+		return
+	var level := str(USER_SETTINGS.read_value("practice", "bot_level", "normal"))
+	_practice = PRACTICE_BOTS.new()
+	_practice.name = "PracticeBots"
+	add_child(_practice)
+	_practice.setup(self, player, level)
+	if not _practice.start():
+		_practice.queue_free()
+		_practice = null
+		return
+	player.offline_shot.connect(_practice.on_player_shot)
+	_notice("PRACTICE vs BOTS • 4 v 4 • the match is offline", NOTICE_CENTER.IMPORTANT)
+
+## An online room appeared (late connection): the bots leave.
+## The new difficulty counts at once; the bots read it every time they act.
+func _on_bot_level_changed(level: String) -> void:
+	if is_instance_valid(_practice) and PRACTICE_BOTS.LEVELS.has(level):
+		_practice.level = level
+
+func _stop_practice() -> void:
+	if not is_instance_valid(_practice):
+		return
+	_practice.stop()
+	for bot in _practice.bots:
+		var node: Node = remote_players.get(bot.id)
+		if is_instance_valid(node):
+			node.queue_free()
+		remote_players.erase(bot.id)
+		_remote_states.erase(bot.id)
+		match_stats.erase(bot.id)
+	match_stats.erase(LOCAL_MATCH_PLAYER)
+	if is_instance_valid(player) and player.offline_shot.is_connected(_practice.on_player_shot):
+		player.offline_shot.disconnect(_practice.on_player_shot)
+	_practice.queue_free()
+	_practice = null
+	_queue_scoreboard_refresh()
+
+## The practice fight's view of the local player, shaped like the server's state but without movement or
+## stamina (those stay local): health, deaths, score and hit feedback only.
+func _apply_practice_state(state: Dictionary) -> void:
+	if not is_instance_valid(player):
+		return
+	player.score = int(state.get("score", player.score))
+	_on_local_streak(int(state.get("kill_streak", 0)))
+	_update_player_match_stats(local_player_name, state)
+	_update_combat_feedback(state)
+	player.apply_server_health(float(state.get("health", player.health)))
+	player.set_combat_dead(bool(state.get("dead", false)))
+	player.respawn_left = float(state.get("respawn_left", 0.0))
+	if is_instance_valid(team_label):
+		var team := str(state.get("team_id", ""))
+		team_label.text = team.to_upper() if team in ["red", "blue"] else ""
+		team_label.add_theme_color_override("font_color", UI_THEME.team_color(team) if team in ["red", "blue"] else UI_THEME.MUTED)
+	_update_hud()
+
+## Warm-up is over: clear what happened in it and mark the start.
+func _on_match_start() -> void:
+	match_stats.clear()
+	_queue_scoreboard_refresh()
+	if is_instance_valid(kill_feed_container):
+		for entry in kill_feed_container.get_children():
+			entry.queue_free()
+	if is_instance_valid(sfx) and active_room_mode != "competitive":
+		sfx.play("round_go")
+	if is_instance_valid(_town):
+		_town.round_start()
+
+## What may be done right now, from both the competitive phase and the countdown.
+func _apply_movement_locks() -> void:
+	if not is_instance_valid(player):
+		return
+	var counting: bool = _match_start.counting_down()
+	player.movement_locked = COMPETITIVE_HUD.movement_locked(_comp_phase) or (counting and active_room_mode != "competitive")
+	player.combat_locked = COMPETITIVE_HUD.combat_locked(_comp_phase) or counting
+
+func _on_ready_pressed(ready: bool) -> void:
+	if is_instance_valid(network) and network.has_method("request_match_ready"):
+		network.request_match_ready(ready)
 
 func _request_player_identity() -> void:
 	backend = BACKEND_SCRIPT.new()
@@ -342,6 +567,7 @@ func _request_player_identity() -> void:
 	selected_map_index = ARENA_LAYOUT.sanitize_map(int(identity.get("map_index", 0)))
 	launch_server_host = str(identity.get("server_host", "")).strip_edges()
 	launch_as_guest = bool(identity.get("guest", false))
+	_use_loading_screen = true
 	menu.queue_free()
 
 func _send_presence_heartbeat() -> void:
@@ -396,7 +622,11 @@ func _start_multiplayer_client() -> void:
 	var target := await _resolve_server_target()
 	var host := str(target.get("host", ""))
 	if host.is_empty():
+		_offline = true
+		_check_loading_done()
 		return
+	if is_instance_valid(_loading):
+		_loading.step("Joining the match", 0.92)
 	if is_instance_valid(network_host_input):
 		network_host_input.text = host
 	if bool(target.get("guest", false)):
@@ -419,6 +649,15 @@ func _resolve_server_target() -> Dictionary:
 	var manual := _configured_server_host()
 	if not manual.is_empty():
 		return {"host": manual, "guest": not signed_in}
+	if is_offline_only():
+		# OXENWAR_OFFLINE=1 (the automated tests set it): no directory, LAN or hosted-list lookup at all, so a
+		# test run can never reach the live service. CREATE ROOM still hosts on this device; anything else
+		# opens the offline training arena.
+		if pending_launch_action == "create_room" and _start_lan_host():
+			return {"host": "127.0.0.1", "guest": true}
+		_on_network_status_changed("Offline mode")
+		pending_launch_action = "practice"
+		return {"host": "", "guest": false}
 	var code := pending_launch_room_code.strip_edges().to_upper() if pending_launch_action == "join_room" else ""
 	if backend != null:
 		if not code.is_empty():
@@ -433,7 +672,8 @@ func _resolve_server_target() -> Dictionary:
 				var found_host := str(found.get("host", ""))
 				if bool(found.get("stale", false)):
 					await _wake_server(found_host)
-				return {"host": found_host, "guest": not signed_in}
+				if await _server_is_compatible(found_host):
+					return {"host": found_host, "guest": not signed_in}
 	_on_network_status_changed("Looking for servers on this network...")
 	var servers: Array = await LAN_DISCOVERY.scan(get_tree(), 1.2, LAN_DISCOVERY.PORT, code)
 	if not code.is_empty():
@@ -452,16 +692,21 @@ func _resolve_server_target() -> Dictionary:
 			return {"host": default_server, "guest": not signed_in}
 	if pending_launch_action == "create_room":
 		if _start_lan_host():
-			_show_meme_toast("ROOM HOSTED ON THIS DEVICE • friends on the same Wi-Fi only need the room code")
+			_notice("ROOM HOSTED ON THIS DEVICE • friends on the same Wi-Fi only need the room code", NOTICE_CENTER.IMPORTANT)
 			return {"host": "127.0.0.1", "guest": true}
 	if not code.is_empty():
-		_show_meme_toast("ROOM %s NOT FOUND • check the code; the host must be on the same Wi-Fi or online" % code)
+		_notice("ROOM %s NOT FOUND • check the code; the host must be on the same Wi-Fi or online" % code, NOTICE_CENTER.IMPORTANT)
 		_on_network_status_changed("Room %s not found" % code)
 	else:
-		_show_meme_toast("NO ONLINE SERVER • offline training arena")
+		_notice("NO ONLINE SERVER • offline training arena", NOTICE_CENTER.IMPORTANT)
 		_on_network_status_changed("No online server found")
 	pending_launch_action = "practice"
 	return {"host": "", "guest": false}
+
+## True when the environment says the game must not look for any server (OXENWAR_OFFLINE=1). A typed or
+## configured server address still wins; this only switches the automatic lookup off.
+static func is_offline_only() -> bool:
+	return OS.get_environment("OXENWAR_OFFLINE") == "1"
 
 func _default_servers() -> PackedStringArray:
 	var configured: Variant = ProjectSettings.get_setting("oxenwar/default_servers", PackedStringArray())
@@ -505,11 +750,37 @@ func _probe_server(host: String) -> bool:
 	request.timeout = 50.0
 	add_child(request)
 	var status := 0
-	if request.request("https://" + host.trim_prefix("wss://") + "/health") == OK:
+	var body := ""
+	if request.request("https://" + host.trim_prefix("wss://") + "/status") == OK:
 		var response: Array = await request.request_completed
 		status = int(response[1])
+		body = (response[3] as PackedByteArray).get_string_from_utf8()
 	request.queue_free()
-	return status >= 200 and status < 300
+	if status < 200 or status >= 300:
+		return false
+	return _status_allows_play(status, body)
+
+## Can this game play on that server? (protocol number, full, stuck). Unknown answers never block.
+func _status_allows_play(code: int, body: String) -> bool:
+	var verdict: Dictionary = SERVER_STATUS.check(code, body, NETWORK_SCRIPT.PROTOCOL_VERSION)
+	if not bool(verdict.compatible):
+		_on_network_status_changed(str(verdict.reason))
+	return bool(verdict.compatible)
+
+## A server found through the directory: one /status request before connecting (only for hosted wss:// servers).
+func _server_is_compatible(host: String) -> bool:
+	if not host.begins_with("wss://"):
+		return true
+	var request := HTTPRequest.new()
+	request.timeout = 8.0
+	add_child(request)
+	var allowed := true
+	if request.request("https://" + host.trim_prefix("wss://") + "/status") == OK:
+		var response: Array = await request.request_completed
+		if int(response[0]) == HTTPRequest.RESULT_SUCCESS:
+			allowed = _status_allows_play(int(response[1]), (response[3] as PackedByteArray).get_string_from_utf8())
+	request.queue_free()
+	return allowed
 
 func _start_lan_host() -> bool:
 	if is_instance_valid(lan_host):
@@ -538,6 +809,14 @@ func _wake_server(host: String) -> void:
 func _on_network_status_changed(message: String) -> void:
 	if is_instance_valid(network_status_label):
 		network_status_label.text = "MULTIPLAYER • " + message
+	if _is_loading and is_instance_valid(_loading):
+		_loading.step(message)
+	if message.begins_with("Room: "):
+		# The server said no (full, ended, not found): stop waiting and say why.
+		_show_meme_toast(message.trim_prefix("Room: "))
+		if _is_loading:
+			_offline = true
+			_check_loading_done()
 
 func _on_network_authentication_changed(authenticated: bool, message: String) -> void:
 	if is_instance_valid(player) and authenticated:
@@ -560,8 +839,8 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 					network.request_quick_match(selected_game_mode, selected_map_index)
 		pending_launch_action = ""
 		network.request_set_skins(_weapon_skins)
-		_show_meme_toast("SERVER VERIFIED • " + message)
 	elif is_instance_valid(player) and not authenticated:
+		_loaded_sent_room = ""
 		player.set_physics_process(false)
 		_release_all_touch_actions()
 		if not _guest_fallback_tried and not network.is_guest_connection() and message.begins_with("Game ticket invalid") and is_instance_valid(network):
@@ -572,7 +851,9 @@ func _on_network_authentication_changed(authenticated: bool, message: String) ->
 		if not _connection_error_toast_shown:
 			# Without a hint the player just stands frozen; tell them how to change the server.
 			_connection_error_toast_shown = true
-			_show_meme_toast("CONNECTION PROBLEM • %s • open MENU > LEAVE MATCH to change the server" % message)
+			_notice("CONNECTION PROBLEM • %s • open MENU > LEAVE MATCH to change the server" % message, NOTICE_CENTER.CRITICAL)
+		_offline = true
+		_check_loading_done()
 
 func _on_authoritative_local_state(state: Dictionary) -> void:
 	if not is_instance_valid(player):
@@ -586,25 +867,30 @@ func _on_authoritative_local_state(state: Dictionary) -> void:
 	if is_instance_valid(network):
 		network.reconcile_local_player(state)
 	player.score = int(state.get("score", player.score))
-	if is_instance_valid(killstreak_label):
-		var streak_now := int(state.get("kill_streak", 0))
-		killstreak_label.text = "KILL STREAK  x%d" % streak_now if streak_now >= 2 else ""
-		killstreak_label.visible = streak_now >= 2
-	if is_instance_valid(weapon_mastery_label):
-		var blaster_xp := int(state.get("blaster_mastery_xp", 0))
-		var grenade_xp := int(state.get("grenade_mastery_xp", 0))
-		weapon_mastery_label.text = "FIREARMS %s  •  GRENADE %s" % [_weapon_mastery_rank(blaster_xp), _weapon_mastery_rank(grenade_xp)]
+	_on_local_streak(int(state.get("kill_streak", 0)))
+	_blaster_mastery_xp = int(state.get("blaster_mastery_xp", _blaster_mastery_xp))
+	_grenade_mastery_xp = int(state.get("grenade_mastery_xp", _grenade_mastery_xp))
+	if active_room_mode == "competitive":
+		_comp_money = int(state.get("money", _comp_money))
+		_comp_owned = WEAPON_CATALOG.owned_from_mask(int(state.get("owned_mask", 0)))
+		if is_instance_valid(arsenal_panel) and arsenal_panel.visible and not _arsenal_choice.is_empty():
+			_preview_arsenal_weapon(_arsenal_choice)
+	if is_instance_valid(money_label):
+		money_label.visible = active_room_mode == "competitive"
+		money_label.text = COMPETITIVE_HUD.money_text(_comp_money)
 	_update_player_match_stats(local_player_name, state)
 	_update_combat_feedback(state)
-	player.stamina = float(state.get("stamina", player.stamina))
-	player.health = float(state.get("health", player.health))
+	player.apply_server_stamina(float(state.get("stamina", player.stamina)), bool(state.get("exhausted", player.stamina_model.exhausted)))
+	player.apply_server_health(float(state.get("health", player.health)))
 	player.set_combat_dead(bool(state.get("dead", false)))
 	player.respawn_left = float(state.get("respawn_left", 0.0))
 	player.set_swimming(bool(state.get("is_swimming", false)))
 	player.apply_server_slide(bool(state.get("sliding", false)))
 	if is_instance_valid(team_label):
-		var team := str(state.get("team_id", "")).to_upper()
-		team_label.text = "TEAM " + ("FREE" if team.is_empty() else team)
+		# Free-for-all has no team to show.
+		var team := str(state.get("team_id", ""))
+		team_label.text = team.to_upper() if team in ["red", "blue"] else ""
+		team_label.add_theme_color_override("font_color", UI_THEME.team_color(team) if team in ["red", "blue"] else UI_THEME.MUTED)
 	if is_instance_valid(progression):
 		progression.sync_server_total_xp(int(state.get("xp", progression.total_xp)))
 	_update_hud()
@@ -618,9 +904,26 @@ func _on_network_room_state(state: Dictionary) -> void:
 			_rebuild_arena()
 			if is_instance_valid(player):
 				player.swim_map_index = active_map_index
-			_show_meme_toast("MAP: %s" % _map_name())
+			# While loading, the loading screen already names the map.
+			if not _is_loading:
+				_show_meme_toast("MAP: %s" % _map_name())
+	if state.has("match"):
+		_apply_comp_state(state["match"])
+	elif state.has("mode") and str(state.get("mode", "")) != "competitive" and not _comp.is_empty():
+		# Moved to a room of another mode: the competitive locks end with the match.
+		_comp = {}
+		_comp_phase = ""
+		_comp_owned.clear()
+		if is_instance_valid(player):
+			player.movement_locked = false
+			player.combat_locked = false
+	if state.is_empty() or state.has("members"):
+		_apply_prematch(state)
+		_apply_movement_locks()
 	_update_objective_core(state)
-	_sync_sunshine(state.get("meme", {}))
+	var meme_state: Dictionary = state.get("meme", {})
+	_sync_sunshine(meme_state)
+	_sync_stampede(meme_state)
 	if state.has("phase"):
 		_on_round_phase_state(state)
 	if state.has("event_id"):
@@ -637,24 +940,26 @@ func _on_network_room_state(state: Dictionary) -> void:
 		hill_control = float(state.get("hill_control", hill_control))
 		hill_points_red = float(state.get("hill_points_red", hill_points_red))
 		hill_points_blue = float(state.get("hill_points_blue", hill_points_blue))
-		if is_instance_valid(objective_label):
-			objective_label.visible = active_room_mode in ["king_of_the_hill", "demolition"]
-			if active_room_mode == "demolition":
-				var planted := bool(state.get("bomb_planted", false))
-				var action := str(state.get("objective_action", ""))
-				var progress := float(state.get("objective_progress", 0.0))
-				var result := str(state.get("objective_result", "RED: PLANT A/B  •  BLUE: DEFUSE"))
-				if is_instance_valid(sfx):
-					sfx.set_bomb_fuse(float(state.get("bomb_fuse", 0.0)) if planted else -1.0)
-				if result != _last_objective_result and result == "CORE DETONATED":
-					var blast_site := str(state.get("bomb_site", "A"))
-					COMBAT_FX_SCRIPT.grenade_explosion(self, MAP_WORLD_SCRIPT.objective_site(active_map_index, blast_site) + Vector3.UP * 0.5)
-				_last_objective_result = result
-				objective_label.text = result + ("  •  %d SEC" % int(ceil(float(state.get("bomb_fuse", 0.0)))) if planted else ("  •  %s %d%%" % [action.to_upper(), int(progress / 3.0 * 100.0)] if not action.is_empty() else "  •  PRESS F TO INTERACT"))
-			else:
-				var hill_owner := "RED" if hill_control >= 100.0 else ("BLUE" if hill_control <= -100.0 else ("CONTESTED" if absf(hill_control) > 0.1 else "NEUTRAL"))
-				objective_label.text = "HILL %s  •  RED %02d / BLUE %02d  •  CAPTURE %d%%" % [hill_owner, int(hill_points_red), int(hill_points_blue), int(absf(hill_control))]
-		if round_left <= 0.0 and not _round_finished and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
+		if active_room_mode == "demolition" or active_room_mode == "competitive":
+			var planted := bool(state.get("bomb_planted", false))
+			var result := str(state.get("objective_result", ""))
+			if is_instance_valid(sfx):
+				sfx.set_bomb_fuse(float(state.get("bomb_fuse", 0.0)) if planted else -1.0)
+			if result != _last_objective_result and result == "CORE DETONATED":
+				var blast_site := str(state.get("bomb_site", "A"))
+				COMBAT_FX_SCRIPT.grenade_explosion(self, MAP_WORLD_SCRIPT.objective_site(active_map_index, blast_site) + Vector3.UP * 0.5)
+			_last_objective_result = result
+			_objective = {"planted": planted, "site": str(state.get("bomb_site", "")), "fuse": float(state.get("bomb_fuse", 0.0)),
+				"action": str(state.get("objective_action", "")), "progress": float(state.get("objective_progress", 0.0)), "result": result,
+				"carrier": int((state.get("bomb_carry", {}) as Dictionary).get("carrier", 0)), "dropped": bool((state.get("bomb_carry", {}) as Dictionary).get("dropped", false)),
+				"drop_position": (state.get("bomb_carry", {}) as Dictionary).get("position", Vector3.ZERO)}
+			if active_room_mode == "competitive":
+				_comp_phase_left = round_left
+		else:
+			_objective = {}
+		_refresh_objective()
+		var comp_round_over: bool = active_room_mode != "competitive" or _comp_phase == COMPETITIVE_HUD.PHASE_MATCH_END
+		if round_left <= 0.0 and not _round_finished and comp_round_over and Time.get_ticks_msec() >= _ignore_round_end_until_ms:
 			_finish_round()
 	if state.has("members"):
 		var members: Array = state.get("members", [])
@@ -668,60 +973,211 @@ func _on_network_room_state(state: Dictionary) -> void:
 			]
 	_update_hud()
 
+## Takes the match dictionary of a reliable room state: remembers it, announces phase changes and applies
+## the local locks (no walking in freeze time, no shooting outside live rounds; the server enforces both).
+func _apply_comp_state(match_state: Dictionary) -> void:
+	var previous_phase := _comp_phase
+	_comp = match_state
+	_comp_phase = str(match_state.get("phase", ""))
+	active_room_mode = "competitive"
+	_comp_phase_left = float(match_state.get("phase_left", 0.0))
+	var toast: String = COMPETITIVE_HUD.transition_toast(previous_phase, match_state)
+	if not toast.is_empty() and not previous_phase.is_empty():
+		# The line under the clock already says buy time, the round winner, half-time and warm-up in words
+		# (COMPETITIVE_HUD.header), so only "GO!" is added as a notice.
+		if _comp_phase == COMPETITIVE_HUD.PHASE_LIVE:
+			_notice(toast, NOTICE_CENTER.IMPORTANT)
+		if is_instance_valid(_town):
+			_town.phase_change()
+	var cue: String = COMPETITIVE_HUD.transition_cue(previous_phase, match_state, _local_team_id)
+	if not cue.is_empty() and is_instance_valid(sfx):
+		sfx.play(cue)
+	if is_instance_valid(player):
+		player.movement_locked = COMPETITIVE_HUD.movement_locked(_comp_phase)
+		player.combat_locked = COMPETITIVE_HUD.combat_locked(_comp_phase)
+	_refresh_objective()
+
+
+## The one line under the clock in objective modes, short: what is happening to the bomb, otherwise what
+## the local player's side has to do. Competitive rounds put the round and the score in front of it.
+func _refresh_objective() -> void:
+	if not is_instance_valid(objective_label):
+		return
+	var text := ""
+	if active_room_mode == "king_of_the_hill":
+		var hill_owner := "RED" if hill_control >= 100.0 else ("BLUE" if hill_control <= -100.0 else ("CONTESTED" if absf(hill_control) > 0.1 else "NEUTRAL"))
+		var capture := "  •  %d%%" % int(absf(hill_control)) if hill_owner == "CONTESTED" else ""
+		text = "HILL %s%s  •  RED %d / BLUE %d" % [hill_owner, capture, int(hill_points_red), int(hill_points_blue)]
+	elif active_room_mode == "demolition" or active_room_mode == "competitive":
+		text = _bomb_line()
+		if active_room_mode == "competitive" and not _comp.is_empty():
+			text = COMPETITIVE_HUD.header(_comp, _comp_phase_left, text)
+	objective_label.text = text
+	objective_label.visible = not text.is_empty()
+	# A long line gets a smaller type before it gets a second line.
+	var fit := UI_THEME.SIZE_M
+	var font := objective_label.get_theme_font("font")
+	while fit > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > objective_label.size.x:
+		fit -= 1
+	objective_label.add_theme_font_size_override("font_size", fit)
+
+
+func _bomb_line() -> String:
+	var result := str(_objective.get("result", ""))
+	var action := str(_objective.get("action", ""))
+	var percent := int(float(_objective.get("progress", 0.0)) / 3.0 * 100.0)
+	var prompt := "  •  PRESS F" if _can_use_objective() and not UI_PLATFORM.is_touch() else ""
+	if bool(_objective.get("planted", false)):
+		var planted := "CORE AT %s  •  %d SEC" % [str(_objective.get("site", "")), int(ceil(float(_objective.get("fuse", 0.0))))]
+		if action == "defuse":
+			return planted + "  •  DEFUSING %d%%" % percent
+		return planted + prompt
+	if action.begins_with("plant"):
+		return "PLANTING AT %s  %d%%" % [action.get_slice("_", 1).to_upper(), percent]
+	# A finished round keeps its outcome on screen until the next one starts.
+	if result in ["CORE DETONATED", "ENERGY CORE DEFUSED", "ATTACKERS ELIMINATED", "DEFENDERS ELIMINATED", "DEFENDERS SURVIVED", "TIME EXPIRED • DEFENDERS HOLD"]:
+		return result
+	match _local_team_id:
+		"red":
+			if _local_carries_core():
+				return "YOU CARRY THE CORE  •  PLANT AT A OR B" + prompt + ("" if UI_PLATFORM.is_touch() else "  •  H DROPS")
+			if bool(_objective.get("dropped", false)):
+				return "CORE DROPPED  •  PICK IT UP" + prompt
+			return "ESCORT THE CORE CARRIER" if int(_objective.get("carrier", 0)) > 0 else "PLANT AT A OR B"
+		"blue":
+			return "DEFEND A AND B"
+	return ""
+
+
+## Whether pressing plant / defuse would do something here and now (the server has the final word).
+func _can_use_objective() -> bool:
+	if not (active_room_mode == "demolition" or active_room_mode == "competitive") or _objective.is_empty():
+		return false
+	if not is_instance_valid(player) or player.is_dead:
+		return false
+	if active_room_mode == "competitive" and _comp_phase != COMPETITIVE_HUD.PHASE_LIVE:
+		return false
+	var at: Vector3 = player.global_position
+	var above := Vector3(0.0, 1.5, 0.0)
+	if bool(_objective.get("planted", false)):
+		var site: Vector3 = MAP_WORLD_SCRIPT.objective_site(active_map_index, str(_objective.get("site", "A"))) + above
+		return _local_team_id == "blue" and at.distance_to(site) <= OBJECTIVE_REACH
+	if _local_team_id != "red":
+		return false
+	if bool(_objective.get("dropped", false)):
+		return at.distance_to(_objective.get("drop_position", Vector3.ZERO)) <= CORE_PICKUP_REACH
+	if not _local_carries_core():
+		return false
+	for site_name in ["A", "B"]:
+		if at.distance_to(MAP_WORLD_SCRIPT.objective_site(active_map_index, site_name) + above) <= OBJECTIVE_REACH:
+			return true
+	return false
+
+
+## True while the server says this player carries the Energy Core (the server decides; this only mirrors it).
+func _local_carries_core() -> bool:
+	var carrier := int(_objective.get("carrier", 0))
+	return is_instance_valid(network) and network.is_authenticated and carrier > 0 and carrier == _local_peer_id()
+
+
+## This client's peer id; `_local_peer_override` is a hook so HUD tests can play a peer without a connection.
+func _local_peer_id() -> int:
+	if _local_peer_override > 0:
+		return _local_peer_override
+	return multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 0
+
+
+## H and the phone's Drop button: ask the server to put the core down.
+func _request_core_drop() -> void:
+	if _local_carries_core():
+		network.request_objective_drop()
+
+
+## F and the phone's Use button: ask the server to plant, defuse or pick the core up.
+func _request_objective() -> void:
+	if is_instance_valid(network) and network.is_authenticated:
+		network.request_objective_interact()
+
+
+## A dropped Energy Core lies on the floor as a glowing orb with a tall beam so attackers can find it. Two meshes,
+## only while the server says it is dropped; its place comes from the snapshot, never from the client.
+func _update_dropped_core(state: Dictionary) -> void:
+	var carry: Dictionary = state.get("bomb_carry", {})
+	var dropped := bool(carry.get("dropped", false)) and str(state.get("mode", "")) in ["demolition", "competitive"]
+	if not dropped:
+		if is_instance_valid(_dropped_core_marker):
+			_dropped_core_marker.queue_free()
+		_dropped_core_marker = null
+		return
+	var at: Vector3 = carry.get("position", Vector3.ZERO)
+	if not is_instance_valid(_dropped_core_marker):
+		_dropped_core_marker = Node3D.new()
+		_dropped_core_marker.name = "DroppedCore"
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = UI_THEME.WARM
+		glow.emission_enabled = true
+		glow.emission = UI_THEME.WARM
+		glow.emission_energy_multiplier = 2.0
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var orb := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.24
+		sphere.height = 0.48
+		sphere.radial_segments = 12
+		sphere.rings = 6
+		orb.mesh = sphere
+		orb.material_override = glow
+		orb.position.y = 0.35
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dropped_core_marker.add_child(orb)
+		var beam_material := StandardMaterial3D.new()
+		beam_material.albedo_color = Color(UI_THEME.WARM, 0.28)
+		beam_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var beam := MeshInstance3D.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.07
+		tube.bottom_radius = 0.07
+		tube.height = 9.0
+		tube.radial_segments = 6
+		tube.rings = 1
+		tube.cap_top = false
+		tube.cap_bottom = false
+		beam.mesh = tube
+		beam.material_override = beam_material
+		beam.position.y = 4.5
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dropped_core_marker.add_child(beam)
+		add_child(_dropped_core_marker)
+	_dropped_core_marker.global_position = at
+
+
 func _update_objective_core(state: Dictionary) -> void:
-	if str(state.get("mode", "")) != "demolition" or not bool(state.get("bomb_planted", false)):
+	_update_dropped_core(state)
+	# The Energy Core's look comes only from the room snapshot (planting, armed, defusing, defused); see
+	# scripts/objective/energy_core_visual.gd. Phones get no dynamic light, only the glow quad and ground ring.
+	var phase: String = ENERGY_CORE_VISUAL.phase_of(state) if str(state.get("mode", "")) in ["demolition", "competitive"] else ENERGY_CORE_VISUAL.PHASE_HIDDEN
+	var site: String = ENERGY_CORE_VISUAL.site_of(state)
+	if phase == ENERGY_CORE_VISUAL.PHASE_HIDDEN or site.is_empty():
 		if is_instance_valid(_objective_core_visual):
 			_objective_core_visual.queue_free()
 		_objective_core_visual = null
 		_objective_core_site = ""
 		return
-	var site := str(state.get("bomb_site", "A"))
-	if is_instance_valid(_objective_core_visual) and _objective_core_site == site:
-		return
-	if is_instance_valid(_objective_core_visual):
-		_objective_core_visual.queue_free()
-	_objective_core_site = site
-	_objective_core_visual = Node3D.new()
-	_objective_core_visual.name = "PlantedEnergyCore_" + site
-	_objective_core_visual.global_position = ARENA_LAYOUT.objective_site(active_map_index, "A" if site == "A" else "B") + Vector3(0.0, 0.25, 0.0)
-	add_child(_objective_core_visual)
-	var core := MeshInstance3D.new()
-	var core_mesh := SphereMesh.new()
-	core_mesh.radius = 0.38
-	core_mesh.height = 0.76
-	core.mesh = core_mesh
-	core.position.y = 0.72
-	var core_material := StandardMaterial3D.new()
-	core_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_material.albedo_color = Color("#FF8A55")
-	core_material.emission_enabled = true
-	core_material.emission = Color("#FF713F")
-	core_material.emission_energy_multiplier = 3.0
-	core.material_override = core_material
-	_objective_core_visual.add_child(core)
-	var ring := MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.58
-	ring_mesh.outer_radius = 0.68
-	ring.mesh = ring_mesh
-	ring.position.y = 0.72
-	ring.rotation_degrees.x = 90.0
-	ring.material_override = core_material
-	_objective_core_visual.add_child(ring)
-	var light := OmniLight3D.new()
-	light.position.y = 0.8
-	light.light_color = Color("#FF8752")
-	light.light_energy = 2.8
-	light.omni_range = 8.0
-	_objective_core_visual.add_child(light)
-	var pulse := create_tween().set_loops()
-	pulse.tween_property(core, "scale", Vector3.ONE * 1.16, 0.42)
-	pulse.tween_property(core, "scale", Vector3.ONE * 0.88, 0.42)
-	var rotate_ring := create_tween().set_loops()
-	rotate_ring.tween_property(ring, "rotation:y", TAU, 2.0)
+	if not is_instance_valid(_objective_core_visual) or _objective_core_site != site:
+		if is_instance_valid(_objective_core_visual):
+			_objective_core_visual.queue_free()
+		_objective_core_site = site
+		_objective_core_visual = ENERGY_CORE_VISUAL.new()
+		_objective_core_visual.setup(site, not UI_PLATFORM.is_touch())
+		_objective_core_visual.position = ARENA_LAYOUT.objective_site(active_map_index, site) + ENERGY_CORE_VISUAL.GROUND_OFFSET
+		add_child(_objective_core_visual)
+	_objective_core_visual.apply_state(state)
 
 func _sync_sunshine(state: Dictionary) -> void:
-	if state.is_empty():
+	# The meme dictionary is shared by several events; only the sunshine one carries an impact flag.
+	if state.is_empty() or not state.has("impact"):
 		if is_instance_valid(_sunshine_fx):
 			_sunshine_fx.queue_free()
 			_sunshine_fx = null
@@ -739,6 +1195,20 @@ func _sync_sunshine(state: Dictionary) -> void:
 				crosshair.flash_damage(100.0)
 
 
+## The OX STAMPEDE picture follows the meme dictionary of the snapshot ({"kind": "stampede", ...}); no dictionary (or
+## another event's) removes it.
+func _sync_stampede(state: Dictionary) -> void:
+	if str(state.get("kind", "")) != "stampede":
+		if is_instance_valid(_stampede_fx):
+			_stampede_fx.queue_free()
+			_stampede_fx = null
+		return
+	if not is_instance_valid(_stampede_fx):
+		_stampede_fx = STAMPEDE_FX.new()
+		add_child(_stampede_fx)
+	_stampede_fx.sync_state(state)
+
+
 func _on_server_event_changed(event_id: String) -> void:
 	if is_instance_valid(event_fx):
 		event_fx.set_event(event_id)
@@ -748,9 +1218,11 @@ func _on_server_event_changed(event_id: String) -> void:
 		if is_instance_valid(remote):
 			remote.set_big_head(event_id == "BIG_HEAD")
 	if event_id == "REVERSE_PANIC":
-		_show_meme_toast("REVERSE CONTROLS PANIC • MOVEMENT REVERSED")
+		_notice("REVERSE CONTROLS PANIC • MOVEMENT REVERSED", NOTICE_CENTER.CRITICAL)
 	elif event_id == "SUNSHINE":
 		_show_meme_toast("LEBRON JAMES: YOU ARE MY SUNSHINE")
+	elif event_id == "OX_STAMPEDE":
+		_notice("OX STAMPEDE • CLEAR THE MARKED AVENUE", NOTICE_CENTER.CRITICAL)
 	if event_id.is_empty():
 		RenderingServer.set_default_clear_color(Color(0.015, 0.025, 0.055))
 		return
@@ -772,7 +1244,8 @@ func _on_server_event_changed(event_id: String) -> void:
 		"FREEZE_FRAME": "FREEZE FRAME: ALL MOVEMENT PAUSED"
 	}
 	if messages.has(event_id):
-		_show_meme_toast(str(messages[event_id]))
+		# A frozen screen needs explaining at once; the rest is flavour.
+		_notice(str(messages[event_id]), NOTICE_CENTER.CRITICAL if event_id == "FREEZE_FRAME" else NOTICE_CENTER.INFO)
 
 func _on_room_invite_received(owner_name: String, room_code: String) -> void:
 	if is_instance_valid(room_status_label):
@@ -969,7 +1442,12 @@ func _refresh_scoreboard() -> void:
 	)
 	var local_stats: Dictionary = match_stats.get(LOCAL_MATCH_PLAYER, {})
 	if is_instance_valid(scoreboard_local_stats):
-		scoreboard_local_stats.text = "YOU  •  K %d   D %d   SCORE %d" % [int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0))]
+		# Level and weapon mastery live here rather than on the fighting screen.
+		var career: Array[String] = []
+		if is_instance_valid(progression):
+			career.append("LEVEL %d  (%d / %d XP)" % [progression.level, progression.xp, progression.xp_for_next_level()])
+		career.append("FIREARMS %s  •  GRENADE %s" % [_weapon_mastery_rank(_blaster_mastery_xp), _weapon_mastery_rank(_grenade_mastery_xp)])
+		scoreboard_local_stats.text = "YOU  •  K %d   D %d   SCORE %d\n%s" % [int(local_stats.get("kills", 0)), int(local_stats.get("deaths", 0)), int(local_stats.get("score", 0)), "  •  ".join(career)]
 	var can_report: bool = is_instance_valid(network) and network.is_authenticated
 	SCOREBOARD_PANEL.fill(scoreboard_rows, entries, local_player_name, _on_report_flag_pressed if can_report else Callable())
 
@@ -1123,11 +1601,14 @@ func _begin_killcam(state: Dictionary) -> void:
 func _on_kill_feed_received(killer_name: String, victim_name: String, weapon_name: String) -> void:
 	if not is_instance_valid(kill_feed_container):
 		return
+	if is_instance_valid(_town):
+		_town.kill(_team_of_name(killer_name))
 	var entry := KILL_FEED_ENTRY.build(killer_name, victim_name, _kill_feed_icon(weapon_name), local_player_name)
 	kill_feed_container.add_child(entry)
 	# queue_free() keeps the child in the tree until the end of the frame, so the
 	# loop must detach it first or the child count never drops and it never ends.
-	while kill_feed_container.get_child_count() > 5:
+	var keep_rows := GAME_HUD.TOUCH_KILL_FEED_ROWS if is_instance_valid(_ui_root) and _ui_root.is_touch else 5
+	while kill_feed_container.get_child_count() > keep_rows:
 		var oldest: Node = kill_feed_container.get_child(0)
 		kill_feed_container.remove_child(oldest)
 		oldest.queue_free()
@@ -1155,9 +1636,19 @@ func _weapon_mastery_rank(xp_value: int) -> String:
 		return "BRONZE"
 	return "LEVEL 0"
 
+## The team a player belongs to ("red", "blue", or "" in free-for-all and for non-players like the herd).
+func _team_of_name(player_name: String) -> String:
+	for stats in match_stats.values():
+		if str(stats.get("name", "")) == player_name:
+			var team := str(stats.get("team_id", ""))
+			return team if team in ["red", "blue"] else ""
+	return ""
+
 func _on_killstreak_received(player_name: String, streak: int, bonus: int) -> void:
+	if is_instance_valid(_town):
+		_town.streak(_team_of_name(player_name))
 	var title := "DOMINATING" if streak >= 10 else ("UNSTOPPABLE" if streak >= 7 else ("RAMPAGE" if streak >= 5 else "KILL STREAK"))
-	_show_meme_toast("%s  •  %s x%d  •  +%d SCORE" % [player_name.to_upper(), title, streak, bonus])
+	_notice("%s  •  %s x%d  •  +%d SCORE" % [player_name.to_upper(), title, streak, bonus], NOTICE_CENTER.IMPORTANT)
 
 func _on_remote_player_left(peer_id: int) -> void:
 	var remote: Node = remote_players.get(peer_id)
@@ -1171,6 +1662,13 @@ func _on_remote_player_left(peer_id: int) -> void:
 		_queue_scoreboard_refresh()
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_notices):
+		_notices.held = _is_loading or _round_finished or (is_instance_valid(_match_start.count_label) and _match_start.count_label.visible)
+	if _is_loading:
+		return
+	var menu_open: bool = _round_finished or _is_pause_open() or (is_instance_valid(lobby_panel) and lobby_panel.visible) or (is_instance_valid(arsenal_panel) and arsenal_panel.visible)
+	if _match_start.update(Time.get_ticks_msec(), not menu_open) == "tick" and is_instance_valid(sfx):
+		sfx.play("tick")
 	if not _vote_panel.is_empty():
 		_vote_refresh_accum += delta
 		if _vote_refresh_accum >= 0.25:
@@ -1181,6 +1679,8 @@ func _process(delta: float) -> void:
 	if OS.get_cmdline_user_args().has("--server"):
 		return
 	_update_aim_assist()
+	if is_instance_valid(_town):
+		_town.set_countdown(-1.0 if _round_finished else round_left)
 	for grenade_id in _client_grenade_visuals.keys():
 		var entry: Dictionary = _client_grenade_visuals[grenade_id]
 		var grenade_node: Node3D = entry.get("node")
@@ -1222,6 +1722,12 @@ func _notification(what: int) -> void:
 		_toggle_pause_menu()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_loading:
+		return
+	if event.is_action_pressed("match_ready") and not event.is_echo() and _match_start.active() and not _is_pause_open():
+		_match_start.toggle_ready()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if is_instance_valid(lobby_panel) and lobby_panel.visible:
 			_toggle_lobby()
@@ -1263,7 +1769,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("objective_interact") and is_instance_valid(network) and network.is_authenticated:
-		network.request_objective_interact()
+		_request_objective()
+	if event.is_action_pressed("objective_drop"):
+		_request_core_drop()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and not event.echo and event.keycode == KEY_TAB:
@@ -1285,6 +1793,14 @@ func _cycle_weapon(direction: int) -> void:
 
 func _select_weapon(weapon_id: String) -> void:
 	if not WEAPON_ORDER.has(weapon_id) or not is_instance_valid(player):
+		return
+	if active_room_mode == "competitive" and not _comp_owned.has(weapon_id):
+		# Not owned yet: during buy time the key buys it (the server checks money and phase), otherwise say why not.
+		var action: Dictionary = COMPETITIVE_HUD.arsenal_action(weapon_id, false, false, _comp_money, _comp_phase in [COMPETITIVE_HUD.PHASE_FREEZE, COMPETITIVE_HUD.PHASE_WARMUP])
+		if str(action.action) == "buy" and is_instance_valid(network):
+			network.request_buy_weapon(weapon_id)
+		else:
+			_show_meme_toast("%s: %s" % [WEAPON_CATALOG.display_name(weapon_id), str(action.caption).to_upper()])
 		return
 	player.set_selected_weapon(weapon_id)
 	if is_instance_valid(network) and network.is_authenticated:
@@ -1334,6 +1850,8 @@ func _toggle_pause_menu() -> void:
 	if not is_instance_valid(pause_menu) or not is_instance_valid(player) or _round_finished:
 		return
 	var opening: bool = not pause_menu.visible
+	if opening:
+		pause_menu.set_practice(is_instance_valid(_practice))
 	pause_menu.visible = opening
 	player.ui_blocked = opening
 	if opening:
@@ -1592,8 +2110,6 @@ func _build_hud() -> void:
 	var row_height: float = maxf(_ui_root.touch_target, 44.0) if touch else 44.0
 	var parts: Dictionary = GAME_HUD.build(root, touch, _ui_root.touch_target, {"admin": admin_available})
 	score_label = parts.score_label
-	level_label = parts.level_label
-	xp_bar = parts.xp_bar
 	health_bar = parts.health_bar
 	stamina_bar = parts.stamina_bar
 	team_label = parts.team_label
@@ -1602,22 +2118,23 @@ func _build_hud() -> void:
 	event_icon = parts.event_icon
 	status_label = parts.status_label
 	objective_label = parts.objective_label
-	killstreak_label = parts.killstreak_label
+	_notices = parts.notices
 	kill_feed_container = parts.kill_feed_container
 	equipped_weapon_label = parts.equipped_weapon_label
-	weapon_role_label = parts.weapon_role_label
-	weapon_mastery_label = parts.weapon_mastery_label
+	money_label = parts.money_label
 	weapon_icon = parts.weapon_icon
 	grenade_button = parts.grenade_button
 	death_label = parts.death_label
 	lobby_button = parts.lobby_button
+	_match_start.build(root, touch, _ui_root.touch_target, parts.card_clearance)
+	_match_start.ready_pressed.connect(_on_ready_pressed)
 	grenade_button.pressed.connect(_request_grenade)
 	grenade_button.disabled = true
 	_refresh_weapon_card(player.selected_weapon_id if is_instance_valid(player) else WEAPON_ORDER[0])
 
 	var configured_server_host := _configured_server_host()
 	var lobby: Dictionary = LOBBY_PANEL.build(root, row_height, {
-		"modes": [["FREE FOR ALL", "ffa"], ["TEAM DEATHMATCH", "team_deathmatch"], ["KING OF THE HILL", "king_of_the_hill"]],
+		"modes": [["FREE FOR ALL", "ffa"], ["TEAM DEATHMATCH", "team_deathmatch"], ["KING OF THE HILL", "king_of_the_hill"], ["COMPETITIVE", "competitive"]],
 		"qualities": ["AUTO", "LOW", "MEDIUM", "HIGH", "ULTRA"],
 	})
 	lobby_panel = lobby.panel
@@ -1666,12 +2183,20 @@ func _build_hud() -> void:
 	pause_menu.leave_requested.connect(_on_leave_match_requested)
 	pause_menu.sensitivity_changed.connect(_on_sensitivity_changed)
 	pause_menu.input_settings_changed.connect(_on_input_settings_changed)
+	pause_menu.bot_level_changed.connect(_on_bot_level_changed)
 	hud_layer.add_child(pause_menu)
+	# What left the screen is one tap (or ESC) away.
+	if not touch:
+		pause_menu.add_shortcut("ScoresShortcut", "SCORES", "scoreboard", _toggle_scoreboard)
+	pause_menu.add_shortcut("ArsenalShortcut", "ARSENAL", "arsenal", _toggle_arsenal)
+	pause_menu.add_shortcut("LobbyShortcut", "LOBBY", "lobby", _toggle_lobby)
+	# Off by default: a 60 s measurement of this device (scripts/perf_probe.gd). Also starts with --perf / ?perf=1.
+	pause_menu.add_shortcut("PerfShortcut", "PERF TEST", "view", _start_perf_probe)
+	if PERF_PROBE.requested():
+		call_deferred("_start_perf_probe")
 	if touch:
-		pause_menu.add_shortcut("ArsenalShortcut", "ARSENAL", "arsenal", _toggle_arsenal)
-		pause_menu.add_shortcut("LobbyShortcut", "LOBBY", "lobby", _toggle_lobby)
 		# The third-person switch left the screen too (it is rarely needed in a fight): "toggle_view".
-		pause_menu.add_shortcut("ViewShortcut", "CAMERA VIEW", "view", func(): if is_instance_valid(player): player.toggle_third_person())
+		pause_menu.add_shortcut("ViewShortcut", "VIEW", "view", func(): if is_instance_valid(player): player.toggle_third_person())
 	_apply_hud_opacity()
 	_refresh_aim_assist_setting()
 	if touch:
@@ -1786,6 +2311,11 @@ func _preview_arsenal_weapon(weapon_id: String) -> void:
 	_arsenal_weapon_label.text = "%s\n%s\n%s" % [WEAPON_CATALOG.display_name(weapon_id), WEAPON_CATALOG.role(weapon_id), WEAPON_CATALOG.summary(weapon_id)]
 	_arsenal_equip.caption = "Equipped" if current else "Equip"
 	_arsenal_equip.disabled = current
+	if active_room_mode == "competitive":
+		var buy_action: Dictionary = COMPETITIVE_HUD.arsenal_action(weapon_id, _comp_owned.has(weapon_id), current, _comp_money, _comp_phase in [COMPETITIVE_HUD.PHASE_FREEZE, COMPETITIVE_HUD.PHASE_WARMUP])
+		_arsenal_equip.caption = str(buy_action.caption)
+		_arsenal_equip.disabled = bool(buy_action.disabled)
+		_arsenal_weapon_label.text += "\nPRICE $%d%s" % [WEAPON_CATALOG.price(weapon_id), "  •  OWNED" if _comp_owned.has(weapon_id) else ""]
 	for id in _arsenal_buttons.keys():
 		var weapon_button: Button = _arsenal_buttons[id]
 		weapon_button.selected = id == weapon_id
@@ -2136,13 +2666,45 @@ func _map_name() -> String:
 func _apply_map_variant() -> void:
 	var map_root: Node3D = MAP_WORLD_SCRIPT.build(self, active_map_index)
 	map_extras.append(map_root)
+	if not OS.get_cmdline_user_args().has("--server"):
+		# Before the static merge below: the town replaces the painted clock hands, which cannot be taken out of a batch.
+		_town = OX_TOWN.new()
+		add_child(_town)
+		_town.setup(map_root, OX_TOWN.density_for(OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()))
+		if is_instance_valid(graphics):
+			_town.set_detail(float(graphics.settings().crowd))
+		map_extras.append(_town)
 	# Footsteps: the base boxes and the generated map each get the map's ground (wood by name).
 	for body in arena_bodies:
 		if is_instance_valid(body):
 			FOOTSTEPS.tag_tree(body, active_map_index)
 	FOOTSTEPS.tag_tree(map_root, active_map_index)
 	if not OS.get_cmdline_user_args().has("--server"):
-		preload("res://scripts/static_world_batcher.gd").batch_boxes(map_root)
+		# Occluders first: they are read from the single boxes that the merge replaces.
+		var occluders: Dictionary = MAP_OCCLUDERS.build(self, [map_root] + arena_bodies)
+		if occluders.node != null:
+			map_extras.append(occluders.node)
+		# What a wall hides is not drawn. OXENWAR_OCCLUSION=0 turns this off to compare.
+		get_viewport().use_occlusion_culling = OS.get_environment("OXENWAR_OCCLUSION") != "0"
+		# Water and waterfalls are client-side visuals with their own shaders; the merge below leaves them alone.
+		# Ripple follows the quality tier (graphics_manager.gd); phones never get it.
+		preload("res://scripts/maps/water_visuals.gd").apply(map_root, not bool(graphics.settings().water_ripple), float(graphics.settings().water_detail_range))
+		# Plinth and cornice: render-only pieces that the merge below folds into the walls' own batches.
+		preload("res://scripts/maps/trim_visuals.gd").apply(map_root, int(graphics.settings().trim))
+		# Real relief on bricks, stone blocks and paving near the camera; scans the boxes the merge below replaces.
+		_relief = preload("res://scripts/maps/relief_visuals.gd").attach(map_root, graphics.settings())
+		# Water sound and pooled spray; the limits follow the quality tier, also when it changes mid-match.
+		_water_effects = preload("res://scripts/maps/water_effects.gd").attach(map_root, graphics.settings())
+		if not graphics.quality_changed.is_connected(_refresh_water_effects):
+			graphics.quality_changed.connect(_refresh_water_effects)
+		preload("res://scripts/static_world_batcher.gd").merge_static(map_root)
+
+func _refresh_water_effects(_quality: String = "") -> void:
+	if is_instance_valid(_relief) and is_instance_valid(graphics):
+		_relief.configure(graphics.settings())
+	if is_instance_valid(_water_effects) and is_instance_valid(graphics):
+		_water_effects.configure(graphics.settings())
+
 
 func _spawn_meteor_shower() -> void:
 	for i in range(7):
@@ -2182,12 +2744,13 @@ func _build_touch_controls(root: Control) -> void:
 	var m: float = maxf(_ui_root.touch_target, 56.0) if is_instance_valid(_ui_root) else 64.0
 	var primary := m * 1.2
 	var fire_size := m * 1.6
-	var gap := 8.0
-	var edge := 16.0
+	var gap := GAME_HUD.TOUCH_GAP
+	var edge := GAME_HUD.TOUCH_EDGE
 	var joystick := MobileJoystick.new()
 	joystick.name = "StandoffStyleMovementJoystick"
-	var stick := m * 2.6
-	GAME_HUD.place(joystick, 0.0, 1.0, 20.0, -(stick + 20.0), stick, stick)
+	# Never smaller than the joystick's own minimum size, or it would grow past the bottom edge.
+	var stick := maxf(m * 2.6, GAME_HUD.TOUCH_JOYSTICK_MIN)
+	GAME_HUD.place(joystick, 0.0, 1.0, edge, -(stick + edge), stick, stick)
 	joystick.vector_changed.connect(_set_mobile_move_input)
 	root.add_child(joystick)
 
@@ -2206,15 +2769,18 @@ func _build_touch_controls(root: Control) -> void:
 	GAME_HUD.place(use_button, 0.5, 1.0, -m * 0.7, -(96.0 + gap + m), m * 1.4, m)
 	use_button.visible = false
 	_touch_use_button = use_button
+	# The carrier can also put the core down: a small button left of Use, shown only while carrying.
+	_add_touch_button(root, "objective_drop", "interact", "Drop", Vector2(0.0, 0.0), Vector2(m * 1.1, m), false, UI_THEME.ACCENT)
+	var drop_button: Button = root.find_child("Touch_objective_drop", false, false)
+	GAME_HUD.place(drop_button, 0.5, 1.0, -m * 0.7 - gap - m * 1.1, -(96.0 + gap + m), m * 1.1, m)
+	drop_button.visible = false
+	_touch_drop_button = drop_button
 	# Two small switches in the top-right corner, under the system icons.
 	var row_top := m + 26.0
-	var row_x := 12.0
+	var row_x := edge
 	_add_touch_button(root, "weapon_next", "weapon_next", "Swap", Vector2(row_x, row_top), Vector2(m, m), false, UI_THEME.ACCENT, true)
 	row_x += m + gap
 	_build_emote_wheel(root, Vector2(row_x, row_top), m)
-	if is_instance_valid(kill_feed_container):
-		GAME_HUD.place(kill_feed_container, 1.0, 0.0, -352.0, row_top + m + 8.0, 340.0, 4.0 * 24.0)
-		kill_feed_container.clip_contents = true
 	_enable_multitouch(root)
 
 ## Every HUD button reads its own finger, so a thumb on the stick never blocks the other buttons.
@@ -2249,7 +2815,7 @@ func _on_touch_jump_down() -> void:
 func _release_all_touch_actions() -> void:
 	if is_instance_valid(_touch_aim_button) and _touch_aim_button.button_pressed:
 		_touch_aim_button.button_pressed = false
-	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "dash", "sprint", "slide", "fire", "throw_grenade", "objective_interact"]:
+	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "dash", "sprint", "slide", "fire", "throw_grenade", "objective_interact", "objective_drop"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
@@ -2332,8 +2898,34 @@ func _select_mobile_emote(emote_id: String) -> void:
 	if is_instance_valid(emote_wheel):
 		emote_wheel.visible = false
 
+## In-game phone buttons rest translucent (the scene shows through) and fill up under a finger.
+const TOUCH_REST_OPACITY := 0.62
+
+
+## Passive (dim) phone buttons: the ones whose action would be refused for lack of stamina right now. They stay
+## pressable, the server decides; this only tells the player why nothing happens. The numbers are the same costs
+## the player and the server body check.
+func _update_touch_button_states() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(_ui_root) or not _ui_root.is_touch:
+		return
+	var stamina: float = player.stamina
+	var states := {
+		"Touch_slide": stamina < player.SLIDE_STAMINA_COST,
+		"Touch_jump": stamina < 8.0,
+	}
+	for button_name: String in states:
+		# Looked up once per HUD build, not by searching the whole interface every frame.
+		var button: Button = _touch_state_buttons.get(button_name)
+		if not is_instance_valid(button):
+			button = _ui_root.find_child(button_name, true, false) as Button
+			_touch_state_buttons[button_name] = button
+		if button != null and "passive" in button:
+			button.passive = bool(states[button_name]) and not player.is_dead
+
+
 func _add_touch_button(root: Control, action: String, icon: String, caption: String, offset: Vector2, button_size: Vector2, hold_action: bool, tint: Color, top_right: bool = false) -> void:
 	var button: Button = GAME_HUD.button(root, "Touch_" + action, icon, caption, "", tint, button_size)
+	button.rest_opacity = TOUCH_REST_OPACITY
 	if top_right:
 		# offset.x is the distance from the right edge, offset.y the distance from the top.
 		GAME_HUD.place(button, 1.0, 0.0, -(offset.x + button_size.x), offset.y, button_size.x, button_size.y)
@@ -2347,6 +2939,11 @@ func _add_touch_button(root: Control, action: String, icon: String, caption: Str
 		button.button_down.connect(func(): Input.action_press(action))
 		button.button_up.connect(func(): Input.action_release(action))
 		button.tree_exiting.connect(func(): Input.action_release(action))
+		if action == "objective_interact":
+			# Input.action_press() raises no input event, so _unhandled_input never sees this button.
+			button.button_down.connect(_request_objective)
+		if action == "objective_drop":
+			button.button_down.connect(_request_core_drop)
 		if action == "jump":
 			button.button_down.connect(_on_touch_jump_down)
 		if action == "fire":
@@ -2370,8 +2967,6 @@ func _request_grenade() -> void:
 func _refresh_weapon_card(weapon_id: String) -> void:
 	if is_instance_valid(equipped_weapon_label):
 		equipped_weapon_label.text = WEAPON_CATALOG.display_name(weapon_id)
-	if is_instance_valid(weapon_role_label):
-		weapon_role_label.text = WEAPON_CATALOG.role(weapon_id).to_upper()
 	if is_instance_valid(weapon_icon) and UI_ICONS.has(UI_ICONS.weapon_name(weapon_id)):
 		weapon_icon.texture = UI_ICONS.texture(UI_ICONS.weapon_name(weapon_id))
 
@@ -2398,7 +2993,8 @@ func _on_round_phase_state(state: Dictionary) -> void:
 		_time_of_day_shown = tod
 		if is_instance_valid(graphics):
 			graphics.set_time_of_day(tod)
-		if not first_time:
+		# A new round names the time of day itself (_begin_next_round).
+		if not first_time and int(state.get("round_no", 1)) <= _round_no_seen:
 			_show_meme_toast("TIME OF DAY: %s" % TIME_OF_DAY.label(tod))
 	var round_no := int(state.get("round_no", 1))
 	var phase := str(state.get("phase", "playing"))
@@ -2441,6 +3037,8 @@ func _begin_next_round(round_no: int) -> void:
 	round_left = ROUND_SECONDS
 	match_stats.clear()
 	_last_objective_result = ""
+	_objective = {}
+	_streak_seen = 0
 	hill_points_red = 0.0
 	hill_points_blue = 0.0
 	if is_instance_valid(spectate):
@@ -2448,7 +3046,9 @@ func _begin_next_round(round_no: int) -> void:
 	if is_instance_valid(player):
 		player.ui_blocked = false
 	_restore_mouse_capture()
-	_show_meme_toast("ROUND %d  •  %s" % [round_no, TIME_OF_DAY.label(_time_of_day_shown)])
+	_notice("ROUND %d  •  %s" % [round_no, TIME_OF_DAY.label(_time_of_day_shown)], NOTICE_CENTER.IMPORTANT)
+	if is_instance_valid(_town):
+		_town.round_start()
 
 
 func _finish_round() -> void:
@@ -2492,7 +3092,9 @@ func _finish_round() -> void:
 	if active_room_mode == "king_of_the_hill":
 		team_totals.red = int(round(hill_points_red))
 		team_totals.blue = int(round(hill_points_blue))
-	if active_room_mode == "demolition":
+	if active_room_mode == "competitive":
+		team_winner = COMPETITIVE_HUD.match_banner(_comp)
+	elif active_room_mode == "demolition":
 		team_winner = _last_objective_result if not _last_objective_result.is_empty() else "ROUND COMPLETE"
 	elif active_room_mode in ["team_deathmatch", "king_of_the_hill"]:
 		if int(team_totals.red) > int(team_totals.blue):
@@ -2516,6 +3118,8 @@ func _finish_round() -> void:
 	var accuracy := 100.0 * float(hits) / float(shots) if shots > 0 else 0.0
 	var banner := ""
 	var banner_color: Color = UI_THEME.ACCENT
+	if is_instance_valid(_town):
+		_town.round_end("red" if team_winner.begins_with("RED") else ("blue" if team_winner.begins_with("BLUE") else ""))
 	if not team_winner.is_empty():
 		banner = team_winner
 		if team_winner.begins_with("RED"):
@@ -2643,42 +3247,30 @@ func _on_level_up(new_level: int, reward: String) -> void:
 	_update_hud()
 
 func _show_meme_toast(message: String) -> void:
-	if not is_instance_valid(hud_layer):
-		return
-	# Toasts stack in one column so simultaneous messages (server verified + map name,
-	# kill streak + level up) no longer draw on top of each other.
-	if not is_instance_valid(toast_stack):
-		toast_stack = VBoxContainer.new()
-		toast_stack.name = "ToastStack"
-		toast_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		toast_stack.anchor_left = 0.12
-		toast_stack.anchor_right = 0.88
-		toast_stack.anchor_top = 0.30
-		toast_stack.anchor_bottom = 0.30
-		toast_stack.alignment = BoxContainer.ALIGNMENT_BEGIN
-		toast_stack.add_theme_constant_override("separation", 4)
-		hud_layer.add_child(toast_stack)
-	while toast_stack.get_child_count() >= 3:
-		var oldest: Node = toast_stack.get_child(0)
-		toast_stack.remove_child(oldest)
-		oldest.queue_free()
-	var toast := Label.new()
-	toast.text = message
-	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	toast.modulate.a = 0.0
-	toast.add_theme_font_size_override("font_size", 23)
-	toast.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
-	toast.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-	toast.add_theme_constant_override("shadow_offset_x", 2)
-	toast.add_theme_constant_override("shadow_offset_y", 2)
-	toast_stack.add_child(toast)
-	var tween := toast.create_tween()
-	tween.tween_property(toast, "modulate:a", 1.0, 0.12)
-	tween.tween_interval(2.0)
-	tween.tween_property(toast, "modulate:a", 0.0, 0.55)
-	tween.tween_callback(toast.queue_free)
+	_notice(message, NOTICE_CENTER.INFO)
+
+
+## One place for every short message: see notice_center.gd for how priority decides what shows.
+func _notice(message: String, priority: int) -> void:
+	if is_instance_valid(_notices):
+		_notices.push(message, priority)
+
+
+## The local player's own kill streak. Streaks of 3, 5, 7 and 10 are announced to the whole room by the
+## server (_on_killstreak_received), so only the others are mentioned here.
+func _on_local_streak(streak: int) -> void:
+	if streak > _streak_seen and streak >= 2 and not streak in [3, 5, 7, 10]:
+		_show_meme_toast("KILL STREAK  x%d" % streak)
+	_streak_seen = streak
+
+
+func _start_perf_probe() -> void:
+	if not is_instance_valid(_perf_probe):
+		_perf_probe = PERF_PROBE.new()
+		_perf_probe.name = "PerfProbe"
+		add_child(_perf_probe)
+	_perf_probe.start(self)
+
 
 func _on_graphics_selected(index: int) -> void:
 	var options := ["AUTO", "LOW", "MEDIUM", "HIGH", "ULTRA"]
@@ -2689,6 +3281,8 @@ func _refresh_graphics_materials(_new_quality: String = "") -> void:
 	for i in range(arena_meshes.size()):
 		if is_instance_valid(arena_meshes[i]):
 			arena_meshes[i].material_override = graphics.make_material(arena_colors[i])
+	if is_instance_valid(_town):
+		_town.set_detail(float(graphics.settings().crowd))
 
 func _on_collected(_points: int) -> void:
 	_update_hud()
@@ -2696,29 +3290,38 @@ func _on_collected(_points: int) -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(score_label):
 		return
-	score_label.text = "SCORE %04d" % player.score
-	if is_instance_valid(progression) and is_instance_valid(level_label):
-		level_label.text = "LEVEL %d  •  %d / %d XP" % [progression.level, progression.xp, progression.xp_for_next_level()]
-		xp_bar.maximum = float(progression.xp_for_next_level())
-		xp_bar.set_value(float(progression.xp))
+	score_label.text = "%d" % player.score
 	stamina_bar.set_value(player.stamina)
+	_update_touch_button_states()
+	# Out of breath: the bar turns red and shows where the sprint comes back (STAMINA lock, stamina_model.gd).
+	stamina_bar.locked = player.stamina_model.exhausted
+	stamina_bar.lock_marker = StaminaModel.RECOVER_AT / StaminaModel.MAX
 	if is_instance_valid(health_bar):
 		health_bar.set_value(player.health)
 	if is_instance_valid(death_label):
 		death_label.visible = player.is_dead
 		death_label.text = "K.O.  •  RESPAWNING IN %d" % ceili(player.respawn_left) if player.is_dead else ""
-	if active_event.is_empty():
-		var event_countdown := ceili(event_clock)
-		event_label.text = "EVENT %02ds" % event_countdown if is_instance_valid(_ui_root) and _ui_root.is_touch else "NEXT EVENT %02d" % event_countdown
-		event_icon.texture = UI_ICONS.texture("e_confetti_storm")
-	else:
-		event_label.text = "%s  %02d" % [EVENT_NAMES.get(active_event, active_event), ceili(event_left)]
+	var event_line := ""
+	if not active_event.is_empty():
+		event_line = "%s  %02d" % [EVENT_NAMES.get(active_event, active_event), ceili(event_left)]
 		var event_texture := UI_ICONS.texture(UI_ICONS.event_name(active_event))
 		if event_texture != null:
 			event_icon.texture = event_texture
 	if is_instance_valid(round_label):
 		var seconds := ceili(_active_bomb_fuse if _active_bomb_fuse >= 0.0 else round_left)
 		round_label.text = "%02d:%02d" % [int(seconds / 60), seconds % 60]
+	# Warm-up and countdown take over the clock plate; there is no round or objective yet.
+	var waiting: Array[String] = _match_start.clock_lines(Time.get_ticks_msec())
+	if not waiting.is_empty():
+		round_label.text = waiting[0]
+		event_line = waiting[1]
+		if is_instance_valid(objective_label):
+			objective_label.visible = false
+	else:
+		_refresh_objective()
+	event_icon.visible = waiting.is_empty() and not active_event.is_empty()
+	event_label.text = event_line
+	event_label.visible = not event_line.is_empty()
 	if status_label:
 		status_label.text = "LOW GRAVITY ACTIVE" if active_event == "LOW_GRAVITY" else _callout_text()
 		status_label.add_theme_color_override("font_color", UI_THEME.MUTED if active_event == "LOW_GRAVITY" else _callout_color)
@@ -2727,7 +3330,22 @@ func _update_hud() -> void:
 		grenade_button.disabled = not online
 		var remaining := GRENADE_COOLDOWN_MS - (Time.get_ticks_msec() - _grenade_used_ms)
 		grenade_button.cooldown = clampf(float(remaining) / float(GRENADE_COOLDOWN_MS), 0.0, 1.0) if online else 0.0
-	if is_instance_valid(_touch_use_button) and is_instance_valid(objective_label):
-		_touch_use_button.visible = objective_label.visible
+	if is_instance_valid(_touch_use_button):
+		var usable := _can_use_objective() and waiting.is_empty()
+		if _touch_use_button.visible != usable:
+			_touch_use_button.visible = usable
+			if not usable:
+				# Hidden under a finger: no release event arrives, so let go here.
+				Input.action_release("objective_interact")
+				if _touch_use_button.has_method("release"):
+					_touch_use_button.call("release")
+	if is_instance_valid(_touch_drop_button):
+		var can_drop := _local_carries_core() and waiting.is_empty() and not bool(_objective.get("planted", false))
+		if _touch_drop_button.visible != can_drop:
+			_touch_drop_button.visible = can_drop
+			if not can_drop:
+				Input.action_release("objective_drop")
+				if _touch_drop_button.has_method("release"):
+					_touch_drop_button.call("release")
 	if is_instance_valid(lobby_button):
 		lobby_button.badge = UI_THEME.OK if is_instance_valid(network) and network.is_authenticated else UI_THEME.WARM

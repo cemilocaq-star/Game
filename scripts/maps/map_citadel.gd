@@ -10,6 +10,7 @@ extends RefCounted
 ##   citadel_kit.gd   palette, per-side mirroring state, materials, boxes/ramps/walls/rooms
 ##   models/          one file per model (house, bridge, bell tower, town hall, inn, stall, lamp, tree, ...)
 ##   zones/           one file per area of the map (perimeter, canal, plaza, avenue, bomb sites, base, lanes, ...)
+##                    ground_dressing_zone.gd fills the four yards that tools/qa/measure_map_emptiness.gd reports as empty
 
 const K := preload("res://scripts/maps/citadel/citadel_kit.gd")
 const AVENUE_ZONE := preload("res://scripts/maps/citadel/zones/avenue_zone.gd")
@@ -19,6 +20,7 @@ const CANAL_ZONE := preload("res://scripts/maps/citadel/zones/canal_zone.gd")
 const DETAILS_MORE_ZONE := preload("res://scripts/maps/citadel/zones/details_more_zone.gd")
 const DETAILS_PROPS_ZONE := preload("res://scripts/maps/citadel/zones/details_props_zone.gd")
 const DETAILS_ZONE := preload("res://scripts/maps/citadel/zones/details_zone.gd")
+const GROUND_DRESSING_ZONE := preload("res://scripts/maps/citadel/zones/ground_dressing_zone.gd")
 const INN_MODEL := preload("res://scripts/maps/citadel/models/inn_model.gd")
 const MARKET_ZONE := preload("res://scripts/maps/citadel/zones/market_zone.gd")
 const MID_BLOCKS_ZONE := preload("res://scripts/maps/citadel/zones/mid_blocks_zone.gd")
@@ -76,6 +78,7 @@ static func build(root: Node3D, include_landmarks: bool) -> void:
 		DETAILS_ZONE.build_side()
 		DETAILS_MORE_ZONE.build_side()
 		DETAILS_PROPS_ZONE.build_side()
+		GROUND_DRESSING_ZONE.build_side()
 	K._root = null
 
 

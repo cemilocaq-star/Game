@@ -127,6 +127,11 @@ jobs:
           python3 tests/validate_assets.py
           python3 tests/test_android_version.py
 
+      - name: Test map audit tool (synthetic geometry and committed audit)
+        run: |
+          python3 -m pip install numpy
+          python3 tests/test_map_audit.py
+
       - name: Test Render health endpoint and WebSocket tunnel
         run: |
           python3 -m py_compile server/render_entrypoint.py tests/test_render_entrypoint.py
@@ -264,6 +269,64 @@ jobs:
       - name: Test Bomb Rush plant and defuse state machine
         run: timeout 45s godot --headless --path . --script tests/test_bomb_rush_objective.gd
 
+      - name: Test Energy Core carry, drop, pick-up and fuzz
+        run: timeout 90s godot --headless --path . --script tests/test_bomb_carry.gd
+
+      - name: "Test wall trim (plinth, cornice): visual only, no collision, no new draw calls"
+        run: timeout 90s godot --headless --path . --script tests/test_trim_visuals.gd
+
+      - name: Relief (real brick, ashlar and paving geometry near the camera)
+        run: timeout 180s godot --headless --path . --script tests/test_relief_visuals.gd
+
+      - name: Server compatibility check (protocol, full, stuck, legacy answers)
+        run: timeout 120s godot --headless --path . --script tests/test_server_compat.gd
+
+      - name: Server status data (counts only, no room codes or ids)
+        run: timeout 120s godot --headless --path . --script tests/test_server_status.gd
+
+      - name: Practice bots (hit maths, walking graph on the real collision, simulated fight)
+        run: timeout 300s godot --headless --path . --script tests/test_practice_bots.gd
+
+      - name: Practice bots in the real game script (offline start, avatars, kill cam, stop on online room)
+        run: timeout 180s godot --headless --path . --script tests/test_practice_integration.gd
+
+      - name: Test water sound and pooled spray (tier limits, sound paths, seamless loops)
+        run: timeout 90s godot --headless --path . --script tests/test_water_effects.gd
+
+      - name: Test LOD chains (water twins and ranges, spray pool reach)
+        run: timeout 90s godot --headless --path . --script tests/test_lod_chains.gd
+
+      - name: Test Energy Core budget, states and clients agreeing
+        run: timeout 45s godot --headless --path . --script tests/test_energy_core.gd
+
+      - name: Test first-person viewmodel projection, arms and materials
+        run: timeout 60s godot --headless --path . --script tests/test_viewmodel.gd
+
+      - name: Test first-person arm rig (elbow, wrist, reload hand, no gaps)
+        run: timeout 90s godot --headless --path . --script tests/test_viewmodel_rig.gd
+
+      - name: Test character art direction (hitbox fit, budget, team colour, poses)
+        run: timeout 120s godot --headless --path . --script tests/test_art_direction.gd
+
+      - name: Test masonry textures, normal maps and batching
+        run: timeout 90s godot --headless --path . --script tests/test_wall_textures.gd
+
+      - name: Test water and waterfall visuals
+        run: timeout 90s godot --headless --path . --script tests/test_water_visuals.gd
+
+      - name: Test quality profiles
+        run: timeout 90s godot --headless --path . --script tests/test_quality_profiles.gd
+
+      - name: Test map classification and z-fight bias
+        run: |
+          python3 tests/test_map_classify.py
+          timeout 120s godot --headless --path . --script tests/test_zfight_bias.gd
+
+      - name: Test perf probe (?perf=1)
+        run: |
+          timeout 90s godot --headless --path . --script tests/test_perf_probe.gd
+          timeout 120s godot --headless --path . --script tests/test_perf_probe_game.gd
+
       - name: Test movement and grenade physics
         run: timeout 60s godot --headless --path . --script tests/test_movement_physics.gd
 
@@ -314,6 +377,63 @@ jobs:
 
       - name: Test sound paths (around corners, through doors, muffled behind walls)
         run: timeout 90s godot --headless --path . --script tests/test_sound_paths.gd
+
+      - name: "Test competitive match rules (rounds, economy, half-time)"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_match.gd
+
+      - name: "Test competitive room glue (buying, freeze lock, late joiners)"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_room.gd
+
+      - name: "Test pre-match rules (ready, countdown, auto start, load timeout)"
+        run: timeout 90s godot --headless --path . --script tests/test_pre_match.gd
+
+      - name: "Test pre-match rooms (unscored warm-up, clean start, late join, next round)"
+        run: timeout 120s godot --headless --path . --script tests/test_pre_match_room.gd
+
+      - name: "Test render detail (tiers, phone profile, crowd share, occluders, culling)"
+        run: timeout 120s godot --headless --path . --script tests/test_render_detail.gd
+
+      - name: "Test static map merge (geometry, colours, collisions, no coplanar floors)"
+        run: timeout 120s godot --headless --path . --script tests/test_static_world_batcher.gd
+
+      - name: "Test HUD overlap, notices, plant/defuse prompt and menu shortcuts (PC and phones)"
+        run: timeout 180s godot --headless --path . --script tests/test_hud_overlap.gd
+
+      - name: "Test competitive HUD text and locks"
+        run: timeout 90s godot --headless --path . --script tests/test_competitive_hud.gd
+
+      - name: "Test counter-strafe and accuracy curve"
+        run: timeout 90s godot --headless --path . --script tests/test_counter_strafe.gd
+
+      - name: "Test stamina and sprint (drain, exhausted lock, recovery, game states, client/server parity)"
+        run: timeout 150s godot --headless --path . --script tests/test_stamina.gd
+
+      - name: "Test emote interrupts (an emote ends on movement, jump, slide, dash and hits)"
+        run: timeout 90s godot --headless --path . --script tests/test_emote_interrupt.gd
+
+      - name: "Test camera feel (smooth FOV, limits, frame-rate independence, respawn reset)"
+        run: timeout 90s godot --headless --path . --script tests/test_camera_feel.gd
+
+      - name: "Test soldier meshes (skinned geometry, normals, UVs, weights, gear clearance, face, skin in animation, PBR textures)"
+        run: timeout 300s godot --headless --path . --script tests/test_soldier_meshes.gd
+
+      - name: "Test phone layout (four aspect ratios, edges, gaps, HUD overlap)"
+        run: timeout 150s godot --headless --path . --script tests/test_touch_layout.gd
+
+      - name: "Test avatar transitions (lean, landing dip, weight shift, emote start)"
+        run: timeout 90s godot --headless --path . --script tests/test_avatar_transitions.gd
+
+      - name: "Test phone buttons (translucent at rest, passive states, shared icons)"
+        run: timeout 90s godot --headless --path . --script tests/test_touch_buttons.gd
+
+      - name: "Test touch look (joystick and look together, stray drag cap)"
+        run: timeout 90s godot --headless --path . --script tests/test_touch_look.gd
+
+      - name: "Test soldier faces (rules, expressions, gameplay triggers, LOD)"
+        run: timeout 120s godot --headless --path . --script tests/test_face_expression.gd
+
+      - name: "Test soldier faces over the network (same snapshots, same faces)"
+        run: timeout 120s godot --headless --path . --script tests/test_face_sync.gd
 
       - name: Test footsteps (surface per map, remote players)
         run: timeout 90s godot --headless --path . --script tests/test_footsteps.gd
@@ -378,6 +498,7 @@ jobs:
         shell: bash
         run: |
           export OXENWAR_SERVER_SECRET="ci-smoke-test-only-not-production"
+          export OXENWAR_OFFLINE=1
           output="$(godot --headless --path . --quit-after 5 -- --server --smoke-test 2>&1)"
           printf '%s\n' "$output"
           grep -q "OxenWar authoritative server listening on UDP 2456" <<< "$output"
@@ -391,18 +512,35 @@ jobs:
         shell: bash
         run: timeout 180s bash tests/run_online_test.sh godot
 
+      - name: "Competitive online test (round-based match - freeze lock, buying, kill, round result, round 2)"
+        shell: bash
+        run: timeout 180s bash tests/run_competitive_test.sh godot
+
+      - name: "Stamina online test (server snapshots show the drain, the exhausted lock and the recovery)"
+        shell: bash
+        run: timeout 120s bash tests/run_stamina_online_test.sh godot
+
       - name: Abuse test (idle sockets, ghost players, sign-in and room spam, room cap)
         shell: bash
         run: timeout 330s bash tests/run_abuse_test.sh godot "$RUNNER_TEMP/abuse"
+
+      - name: "Pre-match online test (warm-up, synchronized countdown, late join)"
+        shell: bash
+        run: timeout 180s bash tests/run_prematch_test.sh godot
 
       - name: Open server test (no secret, two guests find it by room code over LAN discovery)
         shell: bash
         run: timeout 150s bash tests/run_open_server_test.sh godot
 
+      - name: "Planned shutdown test (drain request: warning, refusal with a reason, status draining, clean exit)"
+        shell: bash
+        run: timeout 120s bash tests/run_drain_test.sh godot
+
       - name: Start dedicated WebSocket server smoke test
         shell: bash
         run: |
           export OXENWAR_SERVER_SECRET="ci-smoke-test-only-not-production"
+          export OXENWAR_OFFLINE=1
           export OXENWAR_TRANSPORT="websocket"
           export OXENWAR_PORT="18081"
           output="$(godot --headless --path . --quit-after 5 -- --server --smoke-test 2>&1)"
@@ -464,6 +602,10 @@ jobs:
           grep -Fq "versionCode='$GITHUB_RUN_NUMBER'" build/android-badging.txt
           "$APKSIGNER" verify --verbose --print-certs build/OxenWar.apk | tee build/android-signature.txt
           sha256sum build/OxenWar.apk | tee build/OxenWar.apk.sha256
+          # Screenshots and other non-game files once made the APK 138 MB; keep that from coming back.
+          size=$(stat -c%s build/OxenWar.apk)
+          echo "APK size: $((size / 1000000)) MB"
+          test "$size" -lt 80000000
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
@@ -502,7 +644,7 @@ jobs:
         run: |
           docker run -d --name oxenwar -p 10000:10000 \
             -e PORT=10000 -e OXENWAR_TRANSPORT=websocket -e OXENWAR_PORT=8081 \
-            -e OXENWAR_OPEN_MODE=1 -e OXENWAR_SERVER_SECRET=ci-only-secret \
+            -e OXENWAR_OPEN_MODE=1 -e OXENWAR_SERVER_SECRET=ci-only-secret -e OXENWAR_OFFLINE=1 \
             oxenwar-server
           ok=0
           for i in $(seq 1 60); do

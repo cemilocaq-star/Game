@@ -13,6 +13,8 @@ const USER_SETTINGS_SCRIPT = preload("res://scripts/user_settings.gd")
 const AUDIO_BUSES = preload("res://scripts/audio_buses.gd")
 const WEAPON_VIEW_ANIM = preload("res://scripts/weapon_viewmodel_anim.gd")
 const WEAPON_HOLD = preload("res://scripts/weapon_hold.gd")
+const VIEWMODEL_FX = preload("res://scripts/viewmodel_fx.gd")
+const VIEWMODEL_ARMS = preload("res://scripts/viewmodel_arms.gd")
 const WEAPON_AUDIO = preload("res://scripts/weapon_audio.gd")
 const SFX_BANK_PLAYER = preload("res://scripts/sfx_bank.gd")
 
@@ -22,6 +24,8 @@ const WEAPON_STATS := WEAPON_CATALOG.WEAPONS
 
 signal collected(points: int)
 signal reload_requested(weapon_id: String)
+## An offline shot (no server): origin, aimed direction (spread applied) and weapon, for the practice bots to judge.
+signal offline_shot(origin: Vector3, direction: Vector3, weapon_id: String)
 
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 9.0
@@ -40,7 +44,17 @@ const SLIDE_STAMINA_COST := 12.0
 var look_sensitivity := 0.0022
 var _recoil_scale := 1.0
 var pitch := 0.0
-var stamina := MAX_STAMINA
+## Stamina rules are shared with the server body (scripts/stamina_model.gd). `stamina` stays a plain number
+## for the HUD and everything that spends it; the exhausted lock lives in the model.
+var stamina_model := StaminaModel.new()
+var stamina: float:
+	get:
+		return stamina_model.value
+	set(next):
+		stamina_model.value = next
+## True while the player really sprints: asked for it, pushes forward, not exhausted. The weapon pose and
+## the HUD read this instead of the raw key.
+var sprint_active := false
 var health := 100.0
 var is_dead := false
 var respawn_left := 0.0
@@ -89,7 +103,12 @@ var _blaster_cooldown := 0.0
 ## First-person weapon presentation (sway, bob, ADS, recoil springs, reload, raise). The model sits
 ## under _weapon_pivot, which receives this layer's pose; the model keeps its own tweens.
 var _view_anim = WEAPON_VIEW_ANIM.new()
+## Owns the camera FOV and eye height (scripts/camera_feel.gd); nothing else writes them while in first person.
+var _camera_feel := CameraFeel.new()
 var _weapon_pivot: Node3D
+## 0..1 how far the weapon is pulled back from a close wall (visual only).
+var _wall_blend := 0.0
+var _view_arms: Node3D
 var _prev_look := Vector2.ZERO
 ## The weapon the character carries in the world (seen in third person and the intro).
 var _tp_weapon: Node3D
@@ -118,6 +137,9 @@ var selected_weapon_id := WEAPON_CATALOG.DEFAULT_ID
 var arsenal_open := false
 ## Set by the HUD while a full-screen overlay (results, pause) is open: no firing or looking.
 var ui_blocked := false
+## Competitive match: no walking during freeze time, no shooting outside live rounds (the server enforces both).
+var movement_locked := false
+var combat_locked := false
 var active_emote := ""
 var _emote_clock := 0.0
 var _emote_music: AudioStreamPlayer
@@ -284,7 +306,9 @@ func set_swimming(enabled: bool) -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(_camera):
-		_camera.fov = lerpf(86.0, 68.0, _view_anim.fov_blend())
+		_camera.fov = _camera_feel.step(delta, _view_anim.fov_blend(), Vector2(velocity.x, velocity.z).length(), sprint_active and not ui_blocked and not is_dead, _is_sliding, is_on_floor(), velocity.y)
+		if not is_external_view():
+			_camera.position.y = _camera_feel.eye_height()
 	for emote_key in EMOTE_CATALOG.IDS:
 		if InputMap.has_action(EMOTE_CATALOG.action_name(emote_key)) and Input.is_action_just_pressed(EMOTE_CATALOG.action_name(emote_key)):
 			play_emote(emote_key)
@@ -326,7 +350,7 @@ func _process(delta: float) -> void:
 	# A raw mouse click on a HUD button must not fire: on desktop only shoot while the
 	# mouse is captured. Touch devices fire through the on-screen FIRE button instead.
 	var fire_input_allowed := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.is_touchscreen_available()
-	if Input.is_action_pressed("fire") and _blaster_cooldown <= 0.0 and not arsenal_open and not ui_blocked and fire_input_allowed:
+	if Input.is_action_pressed("fire") and _blaster_cooldown <= 0.0 and not arsenal_open and not ui_blocked and not combat_locked and fire_input_allowed:
 		_fire_blaster()
 	_update_camera_view(delta)
 
@@ -357,7 +381,7 @@ func _update_camera_view(delta: float) -> void:
 		if _view_was_external:
 			_view_was_external = false
 			_camera.cull_mask = 1
-			_camera.position = Vector3(0.0, 1.05 if _is_sliding else 1.55, -0.34)
+			_camera.position = Vector3(0.0, _camera_feel.eye_height(), -0.34)
 			_camera.rotation = Vector3(pitch, 0.0, 0.0)
 			if is_instance_valid(_blaster_model):
 				_blaster_model.visible = not is_dead
@@ -419,6 +443,8 @@ func _update_weapon_view(delta: float) -> void:
 	_prev_look = Vector2(rotation.y, pitch)
 	_look_primed = true
 	if InputMap.has_action("reload") and Input.is_action_just_pressed("reload"):
+		if active_emote != "":
+			stop_emote() # reloading ends an emote
 		request_reload()
 	var move_input := Vector2.ZERO
 	if not ui_blocked:
@@ -428,12 +454,35 @@ func _update_weapon_view(delta: float) -> void:
 		"speed": Vector2(velocity.x, velocity.z).length(),
 		"vertical_speed": velocity.y,
 		"on_floor": is_on_floor(),
-		"sprinting": Input.is_action_pressed("sprint") and stamina > 0.0 and not ui_blocked,
+		"sprinting": sprint_active and not ui_blocked,
 		"sliding": _is_sliding,
 		"aiming": _weapon_aim_allowed(),
 		"move_input": move_input
 	})
-	_weapon_pivot.transform = WEAPON_VIEW_ANIM.pivot_transform(WEAPON_REST, pose)
+	_update_wall_pullback(delta)
+	if is_instance_valid(_view_arms):
+		# Aiming down the sights: the arms sink out of the sight picture instead of framing it.
+		_view_arms.position = VIEWMODEL_ARMS.AIM_SINK * _view_anim.ads_eased()
+		_view_arms.call("drive", _view_anim.reload_t, clampf(_view_anim.switch_t / maxf(_view_anim.switch_time, 0.01), 0.0, 1.0) if _view_anim.switch_t >= 0.0 else -1.0)
+	_weapon_pivot.transform = VIEWMODEL_FX.wall_pose(_wall_blend) * WEAPON_VIEW_ANIM.pivot_transform(WEAPON_REST, pose)
+
+
+## Read-only ray along the view axis: when a wall is close the weapon is pulled back and tipped up so it
+## does not look like it is stuck in the wall (the viewmodel projection already stops it being cut).
+## Visual only; it never changes collision, movement or any networked state.
+func _update_wall_pullback(delta: float) -> void:
+	var target := 0.0
+	if _camera != null and _camera.is_inside_tree() and not is_external_view():
+		var space := get_world_3d().direct_space_state
+		var from := _camera.global_position
+		var to := from - _camera.global_transform.basis.z * VIEWMODEL_FX.WALL_REACH
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = 1 # world only, same layer as the camera collision ray
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			target = VIEWMODEL_FX.wall_blend(from.distance_to(hit.position as Vector3))
+	_wall_blend = move_toward(_wall_blend, target, delta * (7.0 if target > _wall_blend else 4.0))
 
 
 ## Plays the reload animation. There is no ammo system yet, so this is presentation only; firing
@@ -568,10 +617,30 @@ func view_camera() -> Camera3D:
 	return _camera
 
 
+## Stamina from the server snapshot (value and the exhausted lock). The server is the authority; the local
+## prediction only fills the gaps between snapshots.
+func apply_server_stamina(value: float, exhausted: bool) -> void:
+	stamina_model.apply_server(value, exhausted)
+
+
+## Health from the server: a drop makes the third-person body wince (the hurt face and flinch other players see).
+func apply_server_health(value: float) -> void:
+	if value < health - 0.5 and not is_dead and is_instance_valid(_avatar):
+		_avatar.flinch(Vector3.ZERO, clampf((health - value) / 40.0, 0.4, 1.3))
+	if value < health - 0.5 and active_emote != "":
+		stop_emote() # a hit ends an emote
+	health = value
+
+
 func set_combat_dead(dead: bool) -> void:
 	if dead == is_dead:
 		return
 	is_dead = dead
+	# No hard cut of the view: dying lets the FOV and eye fade out, a respawn opens the view gently.
+	if dead:
+		_camera_feel.begin_death()
+	else:
+		_camera_feel.begin_respawn()
 	if is_instance_valid(_avatar):
 		_avatar.set_dead(dead)
 	_aim_held = false
@@ -642,6 +711,10 @@ func _setup_blaster() -> void:
 	_blaster_model.position = WEAPON_REST
 	_blaster_model.scale = Vector3.ONE * VIEW_SCALE
 	_blaster_model.visible = not is_dead
+	# Arms are separate meshes riding on the weapon; both are drawn with the viewmodel projection
+	# (fixed FOV, compressed depth) so they never clip walls and never change size with the camera FOV.
+	_view_arms = VIEWMODEL_ARMS.attach(_blaster_model, CharacterVisuals.suit_color_for(cosmetic_outfit, cosmetic_color), Color("#1E2230"), str(weapon_data["class"]))
+	VIEWMODEL_FX.apply(_blaster_model)
 	_weapon_pivot.add_child(_blaster_model)
 	var sight := _blaster_model.get_node_or_null("SightLine") as Node3D
 	_view_anim.configure(str(weapon_data["class"]), str(weapon_data["reload"]), float(weapon_data.cooldown), (sight.position * VIEW_SCALE) if sight != null else Vector3(0.0, 0.05, 0.0), WEAPON_REST)
@@ -716,6 +789,8 @@ func inspect_weapon() -> void:
 
 
 func _fire_blaster() -> void:
+	if active_emote != "":
+		stop_emote()
 	if is_dead or not is_instance_valid(_camera) or _blaster_cooldown > 0.0 or _weapon_pose_locked() or _intro_left > 0.0 or _view_anim.is_reloading():
 		return
 	_blaster_cooldown = float(WEAPON_CATALOG.data(selected_weapon_id).get("cooldown", 0.24))
@@ -760,6 +835,7 @@ func _fire_blaster() -> void:
 		net.call("request_blaster_fire", selected_weapon_id, aim_direction, aiming_now)
 	else:
 		_show_blaster_beam(origin, endpoint)
+		offline_shot.emit(origin, direction, selected_weapon_id)
 	if is_instance_valid(_blaster_audio):
 		# A different layered variant each shot, so repeated fire never sounds identical.
 		_blaster_audio.stream = WEAPON_AUDIO.stream(selected_weapon_id, WEAPON_AUDIO.OWN, randi() % WEAPON_AUDIO.VARIANTS)
@@ -812,9 +888,10 @@ func _show_blaster_beam(origin: Vector3, endpoint: Vector3) -> void:
 	get_tree().create_timer(0.085).timeout.connect(beam.queue_free)
 
 func _physics_process(delta: float) -> void:
-	if is_dead or ui_blocked:
+	if is_dead or ui_blocked or movement_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
+		sprint_active = false
 		if not is_on_floor():
 			velocity.y = CharacterMovement.apply_gravity(velocity.y, GRAVITY, event_gravity_scale, delta)
 		move_and_slide()
@@ -863,6 +940,9 @@ func _physics_process(delta: float) -> void:
 		_coyote_left = 0.0
 
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# An emote is a pose for standing still: moving, jumping, sliding or dashing ends it (same rule as the server).
+	if active_emote != "" and EMOTE_CATALOG.is_interrupted(input_vector, is_on_floor(), _is_sliding, Input.is_action_pressed("jump") or Input.is_action_pressed("slide") or Input.is_action_pressed("dash") or dash_left > 0.0):
+		stop_emote()
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
@@ -871,18 +951,18 @@ func _physics_process(delta: float) -> void:
 
 	if dash_left > 0.0:
 		_set_sliding(false)
+		sprint_active = false
 		velocity.x = _dash_direction.x * DASH_SPEED * event_speed_scale
 		velocity.z = _dash_direction.z * DASH_SPEED * event_speed_scale
 	else:
+		# The same rules as the server body: forward input, rested player, drain, exhausted lock.
+		sprint_active = not _is_sliding and stamina_model.can_sprint(Input.is_action_pressed("sprint"), input_vector)
 		var target_speed := WALK_SPEED
 		if _is_sliding:
 			target_speed = SLIDE_SPEED
-			stamina = maxf(0.0, stamina - 5.0 * delta)
-		elif Input.is_action_pressed("sprint") and stamina > 0.0:
+		elif sprint_active:
 			target_speed = SPRINT_SPEED
-			stamina = maxf(0.0, stamina - 15.0 * delta)
-		else:
-			stamina = minf(MAX_STAMINA, stamina + 20.0 * delta)
+		stamina_model.tick(delta, sprint_active, _is_sliding)
 
 		target_speed *= event_speed_scale
 		var next_horizontal := CharacterMovement.step_horizontal(Vector2(velocity.x, velocity.z), Vector2(direction.x, direction.z), target_speed, is_on_floor(), _is_sliding, active_event_ice(), delta)
@@ -895,9 +975,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	set_swimming(MapWorldBuilder.in_swim_zone(swim_map_index, global_position))
 	_update_footsteps(delta)
-	if _camera and not is_external_view():
-		var target_camera_height := 1.05 if _is_sliding else 1.55
-		_camera.position.y = move_toward(_camera.position.y, target_camera_height, 5.5 * delta)
 
 	if OS.has_feature("android"):
 		apply_gyro(Input.get_gyroscope(), delta)
@@ -931,9 +1008,7 @@ func _play_surface_footstep() -> void:
 	_footstep_player.play()
 
 func apply_server_slide(enabled: bool) -> void:
-	_set_sliding(enabled)
-	if is_instance_valid(_camera):
-		_camera.position.y = 1.05 if enabled else 1.55
+	_set_sliding(enabled) # the camera follows through CameraFeel (smoothed), not with a jump
 
 func _set_sliding(enabled: bool) -> void:
 	if _is_sliding == enabled:
@@ -1020,6 +1095,8 @@ func apply_event(event_id: String) -> void:
 		var head := _character_detail_root.get_node_or_null("HeadPivot") as Node3D
 		if head:
 			head.scale = Vector3.ONE * (1.65 if event_id == "BIG_HEAD" else 1.0)
+	if is_instance_valid(_avatar):
+		_avatar.set_big_head(event_id == "BIG_HEAD")
 	event_gravity_scale = 0.55 if event_id == "LOW_GRAVITY" else 1.0
 	match event_id:
 		"BONK_MODE":

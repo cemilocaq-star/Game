@@ -1,0 +1,22 @@
+== run_online_test
+ONLINE_RESULT A PASS checks=20
+ONLINE_RESULT B PASS checks=17
+ONLINE TEST PASSED
+== run_competitive_test
+ONLINE_RESULT A PASS checks=34
+ONLINE_RESULT B PASS checks=23
+COMPETITIVE ONLINE TEST PASSED
+== run_open_server_test
+OPEN_RESULT A PASS
+OPEN_RESULT B PASS
+OPEN SERVER TEST PASSED
+== run_abuse_test
+ONLINE_RESULT watcher PASS checks=5
+ONLINE_RESULT votea PASS checks=16
+ONLINE_RESULT voteb PASS checks=15
+ABUSE TEST PASSED
+== run_reconnect_test
+ONLINE_RESULT RECONNECT PASS checks=9
+== run_stamina_online_test
+ONLINE_RESULT stamina PASS checks=15
+STAMINA ONLINE TEST PASSED

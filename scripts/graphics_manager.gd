@@ -4,6 +4,13 @@ class_name GraphicsManager
 signal quality_changed(new_quality: String)
 
 const TIME_OF_DAY := preload("res://scripts/time_of_day.gd")
+const UI_PLATFORM := preload("res://scripts/ui/ui_platform.gd")
+
+## Share of the tribune crowd that is drawn on each tier (on top of the thinner crowd phones are built with).
+const CROWD_DETAIL := {"LOW": 0.5, "MEDIUM": 0.75, "HIGH": 1.0, "ULTRA": 1.0}
+## Phones and tablets draw the 3D picture smaller on the low tiers and let the screen scale it up; the HUD stays
+## sharp. Fill rate is what a phone runs out of first.
+const TOUCH_RENDER_SCALE := {"LOW": 0.75, "MEDIUM": 0.9, "HIGH": 1.0, "ULTRA": 1.0}
 
 const SHADER_PATH := "res://shaders/neon_surface.gdshader"
 const SETTINGS_PATH := "user://game_settings.cfg"
@@ -19,6 +26,46 @@ var time_of_day := TIME_OF_DAY.DEFAULT
 var _sample_timer := 0.0
 var _low_fps_time := 0.0
 var _high_fps_time := 0.0
+## Phones and tablets get their own, leaner version of every tier.
+var touch_profile := UI_PLATFORM.is_touch()
+
+
+## What a tier switches on. Nothing here touches the HUD, the players or the event warnings: those are the same
+## on every tier.
+static func settings_for(quality: String, touch: bool) -> Dictionary:
+	var high := quality in ["HIGH", "ULTRA"]
+	return {
+		"shadows": high,
+		"shadow_splits": 4 if high and not touch else 2,
+		"shadow_distance": (45.0 if touch else 80.0) if high else 52.0,
+		"glow": high and not touch,
+		"render_scale": float(TOUCH_RENDER_SCALE.get(quality, 1.0)) if touch else 1.0,
+		"crowd": float(CROWD_DETAIL.get(quality, 1.0)),
+		# Water ripple is the one extra per-pixel step of the water shader: desktop above the lowest tier only.
+		"water_ripple": not touch and quality != "LOW",
+		# Wall trim (maps/trim_visuals.gd): 1 = cornice only, 2 = plinth and cornice. Built with the map, so it follows the tier the match starts in.
+		"trim": 1 if quality == "LOW" else 2,
+		# Water LOD (maps/water_visuals.gd): metres beyond which falls, spray discs and foam are not drawn; the ripple surface turns flat at 60 % of it.
+		"water_detail_range": 45.0 if quality == "LOW" else (75.0 if quality == "MEDIUM" else 120.0),
+		# Real brick / ashlar / paving relief around the camera (maps/relief_visuals.gd): metres within which units are real geometry.
+		"relief_range": 6.0 if quality == "LOW" else 9.0 if quality == "MEDIUM" else (12.0 if touch else 16.0),
+		# Water sound and spray (maps/water_effects.gd): simultaneous voices, pooled spray systems, particles per system. Fixed per tier, whatever the map holds.
+		"water_voices": 2 if quality == "LOW" else (3 if quality == "MEDIUM" else 4),
+		"splash_systems": 1 if quality == "LOW" else (2 if (quality == "MEDIUM" or touch) else 3),
+		"splash_amount": 8 if quality == "LOW" else ((12 if touch else 14) if quality == "MEDIUM" else (18 if touch else 28)),
+	}
+
+
+## Name of a tier on a platform, as used in the visual overhaul docs: phones are "Mobile-<tier>", the rest "Desktop-<tier>".
+## The three profiles the overhaul measures are Mobile-Low (phone LOW), Mobile-Mid (phone MEDIUM) and Desktop-High (desktop HIGH).
+static func profile_name(quality: String, touch: bool) -> String:
+	var tiers := {"LOW": "Low", "MEDIUM": "Mid", "HIGH": "High", "ULTRA": "Ultra"}
+	return ("Mobile-" if touch else "Desktop-") + str(tiers.get(quality, "Mid"))
+
+
+func settings() -> Dictionary:
+	return settings_for(resolved_quality, touch_profile)
+
 
 func load_settings() -> void:
 	var config := ConfigFile.new()
@@ -105,25 +152,27 @@ func set_time_of_day(id: String) -> void:
 
 
 func _apply_quality() -> void:
+	# Other systems (the soldiers' face detail) read the tier without needing this manager.
+	Engine.set_meta("oxenwar_low_quality", resolved_quality == "LOW")
 	var base_sun := 0.0
 	var base_ambient := 0.0
 	var base_fog := 0.0
+	var tier := settings()
 	if is_instance_valid(sunlight):
-		sunlight.shadow_enabled = resolved_quality in ["HIGH", "ULTRA"]
+		sunlight.shadow_enabled = bool(tier.shadows)
 		sunlight.light_energy = 0.9 if resolved_quality in ["HIGH", "ULTRA"] else 0.85
 		sunlight.light_color = Color("#FFE6BF") # warm sun against the cool ambient fill
-		# Citadel is 120 m long: on the higher tiers the shadows reach across the plaza (4 cascades, 80 m) so
-		# buildings and crates ground each other like in a competitive map; lower tiers keep the cheap setup.
-		var wide_shadows := resolved_quality in ["HIGH", "ULTRA"]
-		sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if wide_shadows else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sunlight.directional_shadow_max_distance = 80.0 if wide_shadows else 52.0
+		# Citadel is 120 m long: on the higher PC tiers the shadows reach across the plaza (4 cascades, 80 m) so
+		# buildings and crates ground each other like in a competitive map; phones and lower tiers keep a cheap setup.
+		sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(tier.shadow_splits) == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sunlight.directional_shadow_max_distance = float(tier.shadow_distance)
 		_apply_antialiasing()
 		base_sun = sunlight.light_energy
 	if is_instance_valid(environment):
 		var high_quality := resolved_quality in ["HIGH", "ULTRA"]
 		environment.ambient_light_energy = 0.48 if high_quality else (0.48 if resolved_quality == "MEDIUM" else 0.48)
 		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		environment.glow_enabled = high_quality
+		environment.glow_enabled = bool(tier.glow)
 		environment.glow_intensity = 0.72 if resolved_quality == "ULTRA" else 0.52
 		environment.glow_bloom = 0.12
 		environment.glow_hdr_threshold = 1.15
@@ -157,6 +206,7 @@ func _apply_antialiasing() -> void:
 			"HIGH":
 				mode = Viewport.MSAA_2X
 	viewport.msaa_3d = mode
+	viewport.scaling_3d_scale = float(settings().render_scale)
 
 
 func make_material(color: Color) -> Material:

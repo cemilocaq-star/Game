@@ -1,0 +1,69 @@
+{
+  "characters": {
+    "ghost": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    },
+    "neon": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    },
+    "operator": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    },
+    "scout": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    },
+    "sentinel": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    },
+    "vanguard": {
+      "animations": "d498e3217a1075d0731d84148718c36c15649ab23913a2b3ede14a251df3b9c8",
+      "bone_count": 47,
+      "clip_count": 76,
+      "rest_pose": "402e07282ae535edb0e02835a8d8f83589c3ffcd67b2c506436f13d389b3e195",
+      "skeleton": "fba2e2bfc86f3020bcb5e8ddc47657024524de89804abc348117284f6fc8da6e"
+    }
+  },
+  "collision_base": {
+    "geometry_sha256": "b7a2fb3af90215f7642425f96432c6b2162db98c412777053e9f774739cf75ab",
+    "geometry_sha256_source": "computed with tools/verify_invariants/probe.gd on commit 471a20a (before every overhaul change)",
+    "sha256": "5dcc868bb104d2a439c3c7eba10307c9c50e3f99891aea2533161b2d2cd5dfbb",
+    "shapes": 876
+  },
+  "collision_full": {
+    "geometry_sha256": "b7a2fb3af90215f7642425f96432c6b2162db98c412777053e9f774739cf75ab",
+    "geometry_sha256_source": "computed with tools/verify_invariants/probe.gd on commit 471a20a (before every overhaul change)",
+    "sha256": "34ae9bf0611d374c9a12db25f47539ce22626442aa4bad4e60ea0be6544ce280",
+    "shapes": 876
+  },
+  "face_and_emotes": "d67761efd08ffa365af8be5d0356e032029bf6ce6a52c1b20060c2a96b96b1c2",
+  "gameplay_points": "de457d1dd19ecc7c25f7157d4df63d7b3c3fdee771e91c846554b871c9ec35eb",
+  "network_schema": {
+    "rpc_count": 36,
+    "sha256": "81646272cf193ea66e027b2da2a0b2a350b2610e6f0c1bf95a2ec060e168c27f",
+    "note": "IP-3 (second task) adds the server RPC _server_objective_drop and a trailing optional bomb_carry argument on the state snapshot; everything else is the pre-IP-3 schema (network_schema_pre_ip3)."
+  },
+  "network_schema_pre_ip3": {
+    "rpc_count": 35,
+    "sha256": "52d803ef9d40da45431a375477afe5908c4879acac46e361e46a2873270e94f1"
+  }
+}

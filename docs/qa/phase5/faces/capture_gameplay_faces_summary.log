@@ -1,0 +1,11 @@
+GAMEFACE ground [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+GAMEFACE corridor origin=(-15.0, 1.7, 45.0) dir=(1.0, 0.0, 0.0) open=35 m
+GAMEFACE distance=3 m scene=citadel faces_with_detail=6/6 visible_face_parts=57
+GAMEFACE distance=6 m scene=citadel faces_with_detail=6/6 visible_face_parts=57
+GAMEFACE distance=12 m scene=citadel faces_with_detail=6/6 visible_face_parts=57
+GAMEFACE distance=25 m scene=citadel faces_with_detail=6/6 visible_face_parts=57
+GAMEFACE distance=45 m scene=floor faces_with_detail=0/6 visible_face_parts=0
+GAMEFACE distance=70 m scene=floor faces_with_detail=0/6 visible_face_parts=0
+GAMEFACE distance=85 m scene=floor faces_with_detail=0/6 visible_face_parts=0
+GAMEFACE video group=0 frames=413
+GAMEFACE video group=3 frames=413

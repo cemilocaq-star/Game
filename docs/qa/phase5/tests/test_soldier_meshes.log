@@ -1,0 +1,16 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+operator: 6048 triangles, 4682 vertices, 2 surfaces, 65 parts, height 1.59
+operator skin: edge ratio 0.50..1.63 (last extreme: Boot 0.5s in Cheer), forearm clearance 1.65
+scout: 4948 triangles, 3779 vertices, 2 surfaces, 53 parts, height 1.61
+scout skin: edge ratio 0.54..1.91 (last extreme: Forearm 0.3s in 2H_Ranged_Reload), forearm clearance 2.04
+neon: 5560 triangles, 4267 vertices, 3 surfaces, 57 parts, height 1.63
+neon skin: edge ratio 0.54..1.68 (last extreme: Leg 0.2s in Jump_Idle), forearm clearance 1.54
+ghost: 5824 triangles, 4477 vertices, 3 surfaces, 62 parts, height 1.63
+ghost skin: edge ratio 0.59..1.97 (last extreme: Leg 0.2s in Jump_Idle), forearm clearance 1.71
+vanguard: 5928 triangles, 4561 vertices, 3 surfaces, 59 parts, height 1.62
+vanguard skin: edge ratio 0.52..1.87 (last extreme: Boot 0.3s in Sit_Floor_Idle), forearm clearance 1.24
+sentinel: 5496 triangles, 4121 vertices, 3 surfaces, 55 parts, height 1.64
+sentinel skin: edge ratio 0.59..2.01 (last extreme: Boot 0.5s in Cheer), forearm clearance 1.59
+324 mesh checks
+PASS: six skinned soldier meshes: valid geometry, distinct bodies, clear gear, stable skin, visible faces, PBR textures
